@@ -5,7 +5,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include <atomic>
 #include <cerrno>
 #include <cstdint>
 #include <filesystem>
@@ -15,6 +14,7 @@
 #include <string_view>
 #include <utility>
 
+#include "mocktail/atomic_file.h"
 #include "mocktail/scoped_file_descriptor.h"
 
 namespace mocktail {
@@ -25,7 +25,6 @@ constexpr int kSchemaVersion = 1;
 constexpr std::uintmax_t kMaximumStateBytes = 32U * 1024U;
 constexpr int kMaximumExtent = 16384;
 constexpr int kMaximumCoordinateMagnitude = 131072;
-std::atomic<std::uint64_t> g_temporary_sequence{0};
 
 Status InvalidState(std::string message) {
   return Status::Error(StatusCode::kInvalidArgument, std::move(message));
@@ -33,25 +32,6 @@ Status InvalidState(std::string message) {
 
 Status PlatformError(std::string message) {
   return Status::Error(StatusCode::kPlatformError, std::move(message));
-}
-
-bool WriteAll(int descriptor, std::string_view bytes) {
-  std::size_t offset = 0;
-  while (offset < bytes.size()) {
-    const ssize_t written =
-        write(descriptor, bytes.data() + offset, bytes.size() - offset);
-    if (written < 0) {
-      if (errno == EINTR) {
-        continue;
-      }
-      return false;
-    }
-    if (written == 0) {
-      return false;
-    }
-    offset += static_cast<std::size_t>(written);
-  }
-  return true;
 }
 
 bool IsValidState(const PersistedWindowState& state) {
@@ -197,22 +177,6 @@ Status StoreWindowState(const std::filesystem::path& path,
     return InvalidState("window state geometry is out of range");
   }
 
-  std::error_code filesystem_error;
-  if (!std::filesystem::create_directories(path.parent_path(),
-                                           filesystem_error) &&
-      filesystem_error) {
-    return PlatformError("cannot create window state directory");
-  }
-  const std::filesystem::file_status target_status =
-      std::filesystem::symlink_status(path, filesystem_error);
-  if (!filesystem_error && std::filesystem::is_symlink(target_status)) {
-    return InvalidState("window state target is a symlink");
-  }
-  if (filesystem_error != std::errc::no_such_file_or_directory &&
-      filesystem_error) {
-    return PlatformError("cannot inspect window state target");
-  }
-
   nlohmann::json windowed = {
       {"has_position", state.has_position},
       {"width", state.width},
@@ -236,32 +200,28 @@ Status StoreWindowState(const std::filesystem::path& path,
   }
   const std::string bytes = encoded.dump();
 
-  const std::filesystem::path temporary =
-      path.parent_path() /
-      (".mocktail-window-state.tmp." + std::to_string(getpid()) + "." +
-       std::to_string(g_temporary_sequence.fetch_add(1)));
-  const int descriptor =
-      open(temporary.c_str(),
-           O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
-  if (descriptor < 0) {
-    return PlatformError("cannot create temporary window state");
+  // No fsync: this runs on the game's event loop, and a lost window
+  // position only falls back to the default. The rename keeps readers from
+  // seeing a partial file; a crash before writeback can leave it empty.
+  file::AtomicWriteOptions options;
+  options.sync_file = false;
+  options.sync_directory = false;
+  const file::AtomicWriteResult written =
+      file::WriteFileAtomically(path, bytes, options);
+  switch (written.stage) {
+    case file::AtomicWriteStage::kNone:
+      return Status::Ok();
+    case file::AtomicWriteStage::kCreateDirectory:
+      return PlatformError("cannot create window state directory");
+    case file::AtomicWriteStage::kInspectTarget:
+      return PlatformError("cannot inspect window state target");
+    case file::AtomicWriteStage::kSymlinkTarget:
+      return InvalidState("window state target is a symlink");
+    case file::AtomicWriteStage::kCreateTemporary:
+      return PlatformError("cannot create temporary window state");
+    default:
+      return PlatformError("cannot atomically store window state");
   }
-  bool stored = false;
-  {
-    const ScopedFileDescriptor file(descriptor);
-    // No fsync: this runs on the game's event loop, and a lost window
-    // position only falls back to the default. The rename keeps readers from
-    // seeing a partial file; a crash before writeback can leave it empty.
-    stored = fchmod(file.get(), S_IRUSR | S_IWUSR) == 0 &&
-             WriteAll(file.get(), bytes);
-  }
-  if (!stored || rename(temporary.c_str(), path.c_str()) != 0) {
-    const int saved_errno = errno;
-    (void)unlink(temporary.c_str());
-    errno = saved_errno;
-    return PlatformError("cannot atomically store window state");
-  }
-  return Status::Ok();
 }
 
 }  // namespace window

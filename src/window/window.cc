@@ -35,6 +35,8 @@
 #include "window/right_drag_motion_trace.h"
 #include "window/roblox_fullscreen_menu_request_gate.h"
 #include "window/video_driver_policy.h"
+#include "window/window_env.h"
+#include "window/window_video_driver.h"
 #include "window/vulkan_present_progress_gate.h"
 #include "window/vulkan_surface_recovery_gate.h"
 #include "window/window_fullscreen_request_gate.h"
@@ -276,26 +278,6 @@ bool SdlEventTraceEnabled() {
   return enabled;
 }
 
-const char* GetEnvNonEmpty(const char* name) {
-  if (name == nullptr) {
-    return nullptr;
-  }
-  const char* raw = std::getenv(name);
-  return raw != nullptr && raw[0] != '\0' ? raw : nullptr;
-}
-
-bool IsEnabledEnv(const char* name) {
-  const char* value = GetEnvNonEmpty(name);
-  return value != nullptr && std::strcmp(value, "0") != 0;
-}
-
-bool IsDisabledEnv(const char* name) {
-  const char* value = GetEnvNonEmpty(name);
-  return value != nullptr &&
-         (std::strcmp(value, "0") == 0 || std::strcmp(value, "false") == 0 ||
-          std::strcmp(value, "FALSE") == 0);
-}
-
 bool WindowStatePersistenceSuppressed() {
   return IsEnabledEnv("MOCKTAIL_RESIZE_READINESS") ||
          IsEnabledEnv("MOCKTAIL_FULLSCREEN_READINESS") ||
@@ -427,11 +409,6 @@ void MaybeSynchronizeRestoredFullscreenState() {
   }
 }
 
-bool StringEquals(const char* value, const char* expected) {
-  return value != nullptr && expected != nullptr &&
-         std::strcmp(value, expected) == 0;
-}
-
 bool ParsePositiveInt(const char* name, int fallback, int* value) {
   if (value == nullptr) {
     return false;
@@ -456,110 +433,8 @@ bool IsAutoGraphicsBackend(const char* backend) {
   return backend == nullptr || StringEquals(backend, "auto");
 }
 
-bool StartsWith(const char* value, const char* prefix) {
-  if (value == nullptr || prefix == nullptr) {
-    return false;
-  }
-  return std::strncmp(value, prefix, std::strlen(prefix)) == 0;
-}
-
 bool FileExists(const char* path) {
   return path != nullptr && path[0] != '\0' && access(path, R_OK) == 0;
-}
-
-bool ShouldUseAngleBackend() {
-  const char* backend = GetEnvNonEmpty("MOCKTAIL_GRAPHICS_BACKEND");
-  return StartsWith(backend, "angle") ||
-         GetEnvNonEmpty("MOCKTAIL_ANGLE_LIB_DIR") != nullptr;
-}
-
-bool ShouldUseNativeVulkanBackend() {
-  const char* backend = GetEnvNonEmpty("MOCKTAIL_GRAPHICS_BACKEND");
-  return StringEquals(backend, "vulkan") ||
-         StringEquals(backend, "native-vulkan") ||
-         StringEquals(backend, "direct-vulkan");
-}
-
-bool ShouldUseAngleVulkanBackend() {
-  const char* backend = GetEnvNonEmpty("MOCKTAIL_GRAPHICS_BACKEND");
-  return StringEquals(backend, "angle-vulkan") ||
-         StringEquals(backend, "angle-swiftshader");
-}
-
-bool ShouldUseAngleSwiftShader() {
-  return StringEquals(GetEnvNonEmpty("MOCKTAIL_GRAPHICS_BACKEND"),
-                      "angle-swiftshader");
-}
-
-bool HasWaylandSession() {
-  return GetEnvNonEmpty("WAYLAND_DISPLAY") != nullptr &&
-         GetEnvNonEmpty("XDG_RUNTIME_DIR") != nullptr;
-}
-
-VideoDriverChoice ResolveConfiguredVideoDriverChoice() {
-  VideoDriverPolicyInput input;
-  input.has_explicit_sdl_driver =
-      GetEnvNonEmpty("SDL_VIDEODRIVER") != nullptr ||
-      GetEnvNonEmpty("SDL_VIDEO_DRIVER") != nullptr;
-  input.force_wayland = IsEnabledEnv("MOCKTAIL_FORCE_WAYLAND");
-  input.force_x11 = IsEnabledEnv("MOCKTAIL_FORCE_X11") ||
-                    IsEnabledEnv("MOCKTAIL_ANGLE_FORCE_X11");
-  input.prefer_wayland =
-      !IsDisabledEnv("MOCKTAIL_PREFER_WAYLAND") &&
-      !StringEquals(GetEnvNonEmpty("MOCKTAIL_FORCE_WAYLAND"), "0");
-  input.has_wayland_session = HasWaylandSession();
-  input.has_x11_display = GetEnvNonEmpty("DISPLAY") != nullptr;
-  return ResolveVideoDriverChoice(input);
-}
-
-std::vector<std::string_view> AvailableSdlVideoDrivers() {
-  std::vector<std::string_view> drivers;
-  const int count = SDL_GetNumVideoDrivers();
-  if (count > 0) {
-    drivers.reserve(static_cast<std::size_t>(count));
-  }
-  for (int index = 0; index < count; ++index) {
-    const char* driver = SDL_GetVideoDriver(index);
-    if (driver != nullptr && driver[0] != '\0') {
-      drivers.emplace_back(driver);
-    }
-  }
-  return drivers;
-}
-
-bool DropUnavailableSdlVideoDriverOverride(
-    const char* variable,
-    const std::vector<std::string_view>& available_drivers) {
-  const char* requested = std::getenv(variable);
-  if (requested == nullptr || requested[0] == '\0' ||
-      HasAvailableVideoDriverCandidate(requested, available_drivers)) {
-    return false;
-  }
-  if (unsetenv(variable) != 0) {
-    std::fprintf(stderr,
-                 "  [window] cannot clear unavailable %s override: %s\n",
-                 variable, std::strerror(errno));
-    return false;
-  }
-  std::fprintf(stderr,
-               "  [window] ignoring unavailable %s override; using SDL "
-               "automatic video-driver detection\n",
-               variable);
-  return true;
-}
-
-void SanitizeSdlVideoDriverOverrides() {
-  const std::vector<std::string_view> available_drivers =
-      AvailableSdlVideoDrivers();
-  if (available_drivers.empty()) {
-    return;
-  }
-  (void)DropUnavailableSdlVideoDriverOverride("SDL_VIDEODRIVER",
-                                              available_drivers);
-  if (DropUnavailableSdlVideoDriverOverride("SDL_VIDEO_DRIVER",
-                                            available_drivers)) {
-    SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
-  }
 }
 
 bool ShouldShowWindowImmediately() {

@@ -29,6 +29,10 @@ namespace graphics {
 namespace {
 
 constexpr std::uint64_t kMaximumOverlayBytes = 256ULL * 1024ULL * 1024ULL;
+// Total RGBA8 storage for all cached layer textures. Hidden overlays release
+// their textures and slots no longer used by the current frame are dropped,
+// so resident layer memory stays within this budget.
+constexpr std::uint64_t kMaximumResidentOverlayBytes = kMaximumOverlayBytes;
 
 using OverlayQueryFn = bool (*)(MocktailTextOverlayFrameInfo* frame);
 using OverlayCopyFn = bool (*)(std::uint64_t revision, void* rgba,
@@ -133,6 +137,16 @@ void LibplaceboLog(void*, enum pl_log_level level, const char* message) {
   }
 }
 
+bool ValidFrameGeometry(const MocktailTextOverlayFrameInfo& frame) {
+  return frame.width != 0 && frame.height != 0 && frame.row_bytes != 0 &&
+         frame.rgba_bytes != 0 &&
+         frame.rgba_bytes <= kMaximumOverlayBytes &&
+         frame.rgba_bytes <= std::numeric_limits<std::size_t>::max() &&
+         frame.row_bytes == static_cast<std::uint64_t>(frame.width) * 4ULL &&
+         frame.rgba_bytes ==
+             static_cast<std::uint64_t>(frame.row_bytes) * frame.height;
+}
+
 }  // namespace
 
 struct VulkanTextOverlayCompositor::Impl {
@@ -187,10 +201,12 @@ struct VulkanTextOverlayCompositor::Impl {
       std::uint32_t height = 0;
     };
     std::array<Layer, kNightcapTextOverlayMaxLayers> layers{};
-    // Reused for every upload; cleared after each, but keeps its capacity.
+    // Reused for every upload; cleared after each, but keeps its capacity
+    // until the overlay hides.
     std::vector<std::uint8_t> source_pixels;
     bool enabled = true;
     bool dispatch_failure_logged = false;
+    bool texture_budget_logged = false;
     std::vector<QueueState> queues;
     std::vector<std::unique_ptr<SwapchainState>> swapchains;
   };
@@ -369,6 +385,57 @@ struct VulkanTextOverlayCompositor::Impl {
     swapchain->wrapped = false;
   }
 
+  void ReleaseLayer(DeviceState* device, DeviceState::Layer* layer) {
+    if (layer == nullptr) {
+      return;
+    }
+    if (layer->texture != nullptr && device != nullptr &&
+        device->vulkan != nullptr) {
+      // The compositor may have submitted work reading this layer on the
+      // previous present. Drain libplacebo before freeing its Vulkan image.
+      (void)pl_gpu_finish(device->vulkan->gpu);
+      pl_tex_destroy(device->vulkan->gpu, &layer->texture);
+    }
+    layer->texture = nullptr;
+    layer->revision = 0;
+    layer->width = 0;
+    layer->height = 0;
+  }
+
+  void ReleaseUnusedLayers(DeviceState* device,
+                           const std::array<bool, kNightcapTextOverlayMaxLayers>&
+                               used_slots) {
+    if (device == nullptr) {
+      return;
+    }
+    for (std::size_t slot = 0; slot < device->layers.size(); ++slot) {
+      if (!used_slots[slot]) {
+        ReleaseLayer(device, &device->layers[slot]);
+      }
+    }
+  }
+
+  void ReleaseAllLayers(DeviceState* device) {
+    if (device == nullptr) {
+      return;
+    }
+    std::array<bool, kNightcapTextOverlayMaxLayers> unused{};
+    ReleaseUnusedLayers(device, unused);
+    SecureClear(&device->source_pixels);
+    std::vector<std::uint8_t>().swap(device->source_pixels);
+  }
+
+  void ReleaseInactiveOverlayTextures() {
+    std::lock_guard<std::mutex> lock(mutex);
+    for (const auto& device : devices) {
+      if (device == nullptr || device->vulkan == nullptr) {
+        continue;
+      }
+      std::lock_guard<std::mutex> overlay_lock(device->overlay_mutex);
+      ReleaseAllLayers(device.get());
+    }
+  }
+
   void DestroyDeviceResources(DeviceState* device) {
     if (device == nullptr) {
       return;
@@ -405,12 +472,7 @@ struct VulkanTextOverlayCompositor::Impl {
       return true;
     }
 
-    if (frame.width == 0 || frame.height == 0 || frame.row_bytes == 0 ||
-        frame.rgba_bytes == 0 || frame.rgba_bytes > kMaximumOverlayBytes ||
-        frame.rgba_bytes > std::numeric_limits<std::size_t>::max() ||
-        frame.row_bytes != static_cast<std::uint64_t>(frame.width) * 4ULL ||
-        frame.rgba_bytes !=
-            static_cast<std::uint64_t>(frame.row_bytes) * frame.height) {
+    if (!ValidFrameGeometry(frame)) {
       return false;
     }
 
@@ -418,6 +480,7 @@ struct VulkanTextOverlayCompositor::Impl {
     pixels.resize(static_cast<std::size_t>(frame.rgba_bytes));
     if (!overlay_copy(frame.revision, pixels.data(), pixels.size())) {
       SecureClear(&pixels);
+      ReleaseLayer(device, layer);
       return false;
     }
 
@@ -431,9 +494,7 @@ struct VulkanTextOverlayCompositor::Impl {
       transfer.no_import = true;
       uploaded = pl_tex_upload(device->vulkan->gpu, &transfer);
     } else {
-      if (layer->texture != nullptr) {
-        pl_tex_destroy(device->vulkan->gpu, &layer->texture);
-      }
+      ReleaseLayer(device, layer);
       const pl_fmt format = pl_find_fmt(device->vulkan->gpu, PL_FMT_UNORM, 4, 8,
                                         8, PL_FMT_CAP_SAMPLEABLE);
       if (format != nullptr) {
@@ -450,9 +511,7 @@ struct VulkanTextOverlayCompositor::Impl {
     }
     SecureClear(&pixels);
     if (!uploaded) {
-      layer->revision = 0;
-      layer->width = 0;
-      layer->height = 0;
+      ReleaseLayer(device, layer);
       return false;
     }
     layer->revision = frame.revision;
@@ -584,6 +643,16 @@ struct VulkanTextOverlayCompositor::Impl {
 
   void SetOverlayActive(bool active) {
     has_active_overlay.store(active, std::memory_order_release);
+  }
+
+  void DeactivateOverlayAndRelease() {
+    if (!has_active_overlay.load(std::memory_order_acquire)) {
+      return;
+    }
+    // Release while the active flag still serializes queue access, then let
+    // other queue commands take the inactive fast path.
+    ReleaseInactiveOverlayTextures();
+    has_active_overlay.store(false, std::memory_order_release);
   }
 
   std::mutex* LookupSharedQueueMutex(VkQueue queue) {
@@ -1010,7 +1079,7 @@ VkResult VulkanTextOverlayCompositor::QueuePresent(
   // an overlay is actually compositing.
   if (impl_->overlay_may_present != nullptr &&
       !impl_->overlay_may_present()) {
-    impl_->SetOverlayActive(false);
+    impl_->DeactivateOverlayAndRelease();
     return fallback(queue, present_info);
   }
   if (impl_->overlay_may_present != nullptr) {
@@ -1057,9 +1126,25 @@ VkResult VulkanTextOverlayCompositor::QueuePresent(
   for (std::uint32_t index = 0; index < queried; ++index) {
     const MocktailTextOverlayFrameInfo& frame = frames[index];
     if (frame.abi_version == MocktailTextOverlayFrameInfo::kAbiVersion &&
-        frame.visible != 0 && frame.revision != 0) {
+        frame.visible != 0 && frame.revision != 0 &&
+        ValidFrameGeometry(frame)) {
       frames[count++] = frame;
     }
+  }
+  bool budget_dropped = false;
+  count = TrimOverlayLayersToBudget(frames.data(), count,
+                                    kMaximumResidentOverlayBytes,
+                                    &budget_dropped);
+  if (budget_dropped && !device->texture_budget_logged) {
+    device->texture_budget_logged = true;
+    std::fprintf(stderr,
+                 "  [vulkan-overlay] text overlay layers exceed the texture "
+                 "budget\n");
+  }
+  if (count == 0) {
+    impl_->ReleaseAllLayers(device);
+    return impl_->CallFallback(shared_queue_mutex, queue, present_info,
+                               fallback);
   }
   std::array<std::uint64_t, kNightcapTextOverlayMaxLayers> held{};
   for (std::size_t slot = 0; slot < held.size(); ++slot) {
@@ -1069,6 +1154,11 @@ VkResult VulkanTextOverlayCompositor::QueuePresent(
   }
   const OverlaySlots assigned =
       AssignOverlaySlots(held, frames.data(), count);
+  std::array<bool, kNightcapTextOverlayMaxLayers> used_slots{};
+  for (std::uint32_t index = 0; index < count; ++index) {
+    used_slots[assigned[index]] = true;
+  }
+  impl_->ReleaseUnusedLayers(device, used_slots);
   OverlaySlots slots{};
   std::uint32_t ready = 0;
   for (std::uint32_t index = 0; index < count; ++index) {

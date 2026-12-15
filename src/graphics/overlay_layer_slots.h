@@ -39,6 +39,27 @@ inline OverlaySlots AssignOverlaySlots(
   return slots;
 }
 
+// Keeps the visible layers whose RGBA8 storage fits the remaining budget,
+// preserving bottom-to-top order. `dropped` reports whether any layer was
+// left out so the caller can surface a failure without drawing over budget.
+inline std::uint32_t TrimOverlayLayersToBudget(
+    MocktailTextOverlayFrameInfo* frames, std::uint32_t count,
+    std::uint64_t budget_bytes, bool* dropped) {
+  if (dropped != nullptr) *dropped = false;
+  std::uint32_t accepted = 0;
+  std::uint64_t total = 0;
+  for (std::uint32_t i = 0; i < count; ++i) {
+    const std::uint64_t bytes = frames[i].rgba_bytes;
+    if (bytes > budget_bytes - total) {
+      if (dropped != nullptr) *dropped = true;
+      continue;
+    }
+    total += bytes;
+    frames[accepted++] = frames[i];
+  }
+  return accepted;
+}
+
 }  // namespace mocktail::graphics
 
 #endif

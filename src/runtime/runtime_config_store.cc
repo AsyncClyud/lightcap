@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "mocktail/atomic_file.h"
 #include "runtime/environment.h"
 #include "runtime/runtime_config_file.h"
 
@@ -32,23 +33,6 @@ class NoEnvironment final : public Environment {
 
 std::string ErrorMessage(std::string_view action, int error_number) {
   return std::string(action) + ": " + std::strerror(error_number);
-}
-
-bool WriteAll(int file, std::string_view contents) {
-  const char* next = contents.data();
-  std::size_t remaining = contents.size();
-  while (remaining != 0) {
-    const ssize_t written = write(file, next, remaining);
-    if (written < 0) {
-      if (errno == EINTR) {
-        continue;
-      }
-      return false;
-    }
-    next += written;
-    remaining -= static_cast<std::size_t>(written);
-  }
-  return true;
 }
 
 // Reads `path` as text. When `missing` is not null, a file that does not
@@ -131,59 +115,38 @@ RuntimeConfigSaveResult Save(const std::filesystem::path& config_file,
     return result;
   }
 
-  std::filesystem::path parent = config_file.parent_path();
-  if (parent.empty()) {
-    parent = ".";
+  file::AtomicWriteOptions options;
+  options.create_parent_directories = false;
+  options.reject_symlink = false;
+  options.temporary_prefix = "." + config_file.filename().string() + ".tmp.";
+  options.directory_sync_failure_is_error = false;
+  options.validate = check;
+  const file::AtomicWriteResult written =
+      file::WriteFileAtomically(config_file, text, options);
+  switch (written.stage) {
+    case file::AtomicWriteStage::kNone:
+      return result;
+    case file::AtomicWriteStage::kValidation:
+      result.error = written.message;
+      return result;
+    case file::AtomicWriteStage::kCreateTemporary:
+      result.error =
+          name + ErrorMessage("cannot create a temporary file",
+                              written.error_number);
+      return result;
+    case file::AtomicWriteStage::kWrite:
+      result.error =
+          name + ErrorMessage("cannot write the temporary file",
+                              written.error_number);
+      return result;
+    case file::AtomicWriteStage::kRename:
+      result.error = name + ErrorMessage("cannot replace the file",
+                                         written.error_number);
+      return result;
+    default:
+      result.error = name + "cannot save the file";
+      return result;
   }
-  const std::string temporary_pattern =
-      (parent / ("." + config_file.filename().string() + ".tmp.XXXXXX"))
-          .string();
-  std::vector<char> temporary_path(temporary_pattern.begin(),
-                                   temporary_pattern.end());
-  temporary_path.push_back('\0');
-  const int temporary_file = mkstemp(temporary_path.data());
-  if (temporary_file < 0) {
-    result.error =
-        name + ErrorMessage("cannot create a temporary file", errno);
-    return result;
-  }
-  const auto discard_temporary = [&temporary_path]() {
-    (void)unlink(temporary_path.data());
-  };
-
-  const bool written = fcntl(temporary_file, F_SETFD, FD_CLOEXEC) == 0 &&
-                       fchmod(temporary_file, S_IRUSR | S_IWUSR) == 0 &&
-                       WriteAll(temporary_file, text) &&
-                       fsync(temporary_file) == 0;
-  const int write_error = errno;
-  if (close(temporary_file) != 0 || !written) {
-    result.error = name + ErrorMessage("cannot write the temporary file",
-                                       written ? errno : write_error);
-    discard_temporary();
-    return result;
-  }
-
-  // The bytes that would be published are the bytes that get checked.
-  result.error = check(temporary_path.data());
-  if (!result.error.empty()) {
-    discard_temporary();
-    return result;
-  }
-
-  if (rename(temporary_path.data(), config_file.c_str()) != 0) {
-    result.error = name + ErrorMessage("cannot replace the file", errno);
-    discard_temporary();
-    return result;
-  }
-  // The rename is what a reader sees. Flushing the directory only makes it
-  // survive a power cut, so a failure here does not undo the save.
-  const int directory =
-      open(parent.c_str(), O_RDONLY | O_CLOEXEC | O_DIRECTORY);
-  if (directory >= 0) {
-    (void)fsync(directory);
-    (void)close(directory);
-  }
-  return result;
 }
 
 }  // namespace

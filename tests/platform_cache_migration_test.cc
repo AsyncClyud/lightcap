@@ -15,45 +15,15 @@
 
 #include "runtime/environment.h"
 #include "runtime/runtime_paths.h"
+#include "support/test_support.h"
 
 namespace mocktail {
 namespace runtime {
 namespace {
 
-class MapEnvironment final : public Environment {
- public:
-  explicit MapEnvironment(
-      std::unordered_map<std::string, std::string> values = {})
-      : values_(std::move(values)) {}
-
-  std::optional<std::string> Get(std::string_view name) const override {
-    const auto found = values_.find(std::string(name));
-    return found == values_.end() ? std::nullopt : std::optional(found->second);
-  }
-
- private:
-  std::unordered_map<std::string, std::string> values_;
-};
-
-class TemporaryDirectory final {
- public:
-  TemporaryDirectory() {
-    char pattern[] = "/tmp/mocktail_platform_cache_XXXXXX";
-    char* created = mkdtemp(pattern);
-    if (created != nullptr) {
-      path_ = created;
-    }
-  }
-  ~TemporaryDirectory() {
-    std::error_code error;
-    std::filesystem::remove_all(path_, error);
-  }
-
-  const std::filesystem::path& path() const { return path_; }
-
- private:
-  std::filesystem::path path_;
-};
+using nightcap_test::MapEnvironment;
+using nightcap_test::ReadFile;
+using nightcap_test::TemporaryDirectory;
 
 bool WriteJson(const std::filesystem::path& path, const nlohmann::json& value) {
   std::error_code error;
@@ -68,12 +38,6 @@ bool WriteJson(const std::filesystem::path& path, const nlohmann::json& value) {
 nlohmann::json ReadJson(const std::filesystem::path& path) {
   std::ifstream input(path);
   return nlohmann::json::parse(input, nullptr, false, true);
-}
-
-std::string ReadFile(const std::filesystem::path& path) {
-  std::ifstream input(path, std::ios::binary);
-  return std::string(std::istreambuf_iterator<char>(input),
-                     std::istreambuf_iterator<char>());
 }
 
 mode_t FileMode(const std::filesystem::path& path) {

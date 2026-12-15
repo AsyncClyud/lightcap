@@ -10,7 +10,12 @@
 #include <string>
 #include <vector>
 
+#include "support/test_support.h"
+
 namespace {
+
+using nightcap_test::TemporaryDirectory;
+using nightcap_test::WriteFile;
 
 using mocktail::services::CursorAssetId;
 using mocktail::services::CursorPictureSource;
@@ -19,29 +24,6 @@ using mocktail::services::HttpRequest;
 using mocktail::services::HttpResponse;
 using mocktail::services::LocalCursorAssetPath;
 using mocktail::services::LocalCursorPictureCandidates;
-
-class TemporaryDirectory {
- public:
-  TemporaryDirectory() {
-    char pattern[] = "/tmp/mocktail_cursor_picture_source_XXXXXX";
-    if (char* created = mkdtemp(pattern); created != nullptr) {
-      path_ = created;
-    }
-  }
-  ~TemporaryDirectory() {
-    std::error_code error;
-    std::filesystem::remove_all(path_, error);
-  }
-  const std::filesystem::path& path() const { return path_; }
-
- private:
-  std::filesystem::path path_;
-};
-
-void WriteFile(const std::filesystem::path& path, const std::string& bytes) {
-  std::filesystem::create_directories(path.parent_path());
-  std::ofstream(path, std::ios::binary) << bytes;
-}
 
 // Reads the saved sign-in the way the runtime's reader does: the whole file.
 std::function<std::string()> CookieReader(std::filesystem::path path) {

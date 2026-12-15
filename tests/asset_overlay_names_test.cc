@@ -10,39 +10,18 @@
 #include <string_view>
 #include <vector>
 
+#include "support/test_support.h"
+
 namespace {
+
+using nightcap_test::TemporaryDirectory;
+using nightcap_test::WriteFile;
 
 using mocktail::runtime::DisableAssetNameMappings;
 using mocktail::runtime::OverlayRbxAssetNames;
 using mocktail::runtime::OverlayHasCustomSky;
 using mocktail::runtime::OverlayHasSkyBody;
 using mocktail::runtime::WithoutShippedAssets;
-
-class TemporaryDirectory {
- public:
-  TemporaryDirectory() {
-    char pattern[] = "/tmp/mocktail_asset_overlay_names_XXXXXX";
-    char* created = mkdtemp(pattern);
-    if (created != nullptr) {
-      path_ = created;
-    }
-  }
-
-  ~TemporaryDirectory() {
-    std::error_code error;
-    std::filesystem::remove_all(path_, error);
-  }
-
-  const std::filesystem::path& path() const { return path_; }
-
- private:
-  std::filesystem::path path_;
-};
-
-void WriteFile(const std::filesystem::path& path) {
-  std::filesystem::create_directories(path.parent_path());
-  std::ofstream(path) << "x";
-}
 
 // Joins strings the way a string table stores them: each followed by a NUL.
 std::vector<std::uint8_t> StringTable(
@@ -62,10 +41,10 @@ std::string TextAt(const std::vector<std::uint8_t>& table, std::size_t offset) {
 TEST(AssetOverlayNamesTest, ListsFilesUnderContentAsRbxAssetNames) {
   TemporaryDirectory overlay;
   ASSERT_FALSE(overlay.path().empty());
-  WriteFile(overlay.path() / "content/textures/MouseLockedCursor.png");
+  WriteFile(overlay.path() / "content/textures/MouseLockedCursor.png", "x");
   WriteFile(overlay.path() /
-            "content/textures/Cursors/KeyboardMouse/IBeamCursor.png");
-  WriteFile(overlay.path() / "notes.txt");
+            "content/textures/Cursors/KeyboardMouse/IBeamCursor.png", "x");
+  WriteFile(overlay.path() / "notes.txt", "x");
   std::filesystem::create_directories(overlay.path() / "content/empty");
 
   EXPECT_EQ(OverlayRbxAssetNames(overlay.path()),
@@ -87,7 +66,7 @@ TEST(AssetOverlayNamesTest, MissingOverlayFolderHasNoNames) {
 TEST(AssetOverlayNamesTest, NoFolderListsNothingFromTheWorkingDirectory) {
   TemporaryDirectory working;
   ASSERT_FALSE(working.path().empty());
-  WriteFile(working.path() / "content/textures/MouseLockedCursor.png");
+  WriteFile(working.path() / "content/textures/MouseLockedCursor.png", "x");
   const std::filesystem::path previous = std::filesystem::current_path();
   std::filesystem::current_path(working.path());
   const std::vector<std::string> names = OverlayRbxAssetNames({});
@@ -137,8 +116,8 @@ TEST(AssetOverlayNamesTest, LeavesDataAloneWithoutAMatch) {
 TEST(AssetOverlayNamesTest, KeepsNamesOfFilesRobloxShipsMapped) {
   TemporaryDirectory assets;
   ASSERT_FALSE(assets.path().empty());
-  WriteFile(assets.path() / "content/sky/sun.jpg");
-  WriteFile(assets.path() / "ExtraContent/textures/sky/white.png");
+  WriteFile(assets.path() / "content/sky/sun.jpg", "x");
+  WriteFile(assets.path() / "ExtraContent/textures/sky/white.png", "x");
   const std::vector<std::string> names = {
       "rbxasset://sky/sun.jpg",
       "rbxasset://textures/MouseLockedCursor.png",
@@ -160,7 +139,7 @@ TEST(AssetOverlayNamesTest, KeepsNamesOfFilesRobloxShipsMapped) {
 void WriteFaces(const std::filesystem::path& overlay, const char* prefix) {
   for (const char* face : {"bk", "dn", "ft", "lf", "rt", "up"}) {
     WriteFile(overlay / "content/android/textures/sky" /
-              (std::string(prefix) + face + ".tex"));
+              (std::string(prefix) + face + ".tex"), "x");
   }
 }
 
@@ -179,7 +158,7 @@ TEST(CustomSkyTest, NeedsAllSixSkyAndIndoorFaces) {
 TEST(CustomSkyTest, FindsASunOrMoonOnItsOwn) {
   TemporaryDirectory temporary;
   EXPECT_FALSE(OverlayHasSkyBody(temporary.path(), "sun"));
-  WriteFile(temporary.path() / "content/sky/sun.jpg");
+  WriteFile(temporary.path() / "content/sky/sun.jpg", "x");
   EXPECT_TRUE(OverlayHasSkyBody(temporary.path(), "sun"));
   EXPECT_FALSE(OverlayHasSkyBody(temporary.path(), "moon"));
   EXPECT_FALSE(OverlayHasSkyBody({}, "sun"));

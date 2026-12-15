@@ -16,35 +16,14 @@
 #include <thread>
 #include <vector>
 
+#include "support/test_support.h"
+
 namespace mocktail {
 namespace graphics {
 namespace {
 
-class TemporaryDirectory final {
- public:
-  TemporaryDirectory() {
-    char pattern[] = "/tmp/mocktail_chrome_trace_XXXXXX";
-    const char* created = mkdtemp(pattern);
-    if (created != nullptr) root_ = created;
-  }
-
-  ~TemporaryDirectory() {
-    std::error_code error;
-    std::filesystem::remove_all(root_, error);
-  }
-
-  const std::filesystem::path& root() const { return root_; }
-
- private:
-  std::filesystem::path root_;
-};
-
-std::string ReadFile(const std::filesystem::path& path) {
-  std::ifstream input(path, std::ios::binary);
-  std::ostringstream content;
-  content << input.rdbuf();
-  return content.str();
-}
+using nightcap_test::ReadFile;
+using nightcap_test::TemporaryDirectory;
 
 nlohmann::json ParseTrace(const std::filesystem::path& path) {
   return nlohmann::json::parse(ReadFile(path));

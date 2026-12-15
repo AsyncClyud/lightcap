@@ -20,37 +20,12 @@
 #include "mocktail/audio/sdl_audio_capture.h"
 #include "mocktail/audio/sdl_audio_sink.h"
 #include "mocktail/audio/webrtc_jni_audio_bridge.h"
+#include "support/test_support.h"
 
 namespace mocktail::audio {
 namespace {
 
-class ScopedEnvironment final {
-public:
-  ScopedEnvironment(const char *name, const char *value) : name_(name) {
-    const char *current = std::getenv(name);
-    if (current != nullptr) {
-      had_value_ = true;
-      previous_ = current;
-    }
-    setenv(name, value, 1);
-  }
-
-  ~ScopedEnvironment() {
-    if (had_value_) {
-      setenv(name_.c_str(), previous_.c_str(), 1);
-    } else {
-      unsetenv(name_.c_str());
-    }
-  }
-
-  ScopedEnvironment(const ScopedEnvironment &) = delete;
-  ScopedEnvironment &operator=(const ScopedEnvironment &) = delete;
-
-private:
-  std::string name_;
-  std::string previous_;
-  bool had_value_ = false;
-};
+using nightcap_test::ScopedEnvironment;
 
 class ScopedSdlAudioShutdown final {
 public:

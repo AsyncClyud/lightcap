@@ -1,6 +1,7 @@
 #include "runtime/single_instance_lock.h"
 
 #include <gtest/gtest.h>
+
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -16,9 +17,13 @@
 #include <unordered_map>
 #include <utility>
 
+#include "support/test_support.h"
+
 namespace mocktail {
 namespace runtime {
 namespace {
+
+using nightcap_test::MapEnvironment;
 
 constexpr char kNamespaceProbeDescriptor[] =
     "MOCKTAIL_TEST_NAMESPACE_PROBE_DESCRIPTOR";
@@ -26,21 +31,6 @@ constexpr char kNamespaceProbeMutationAppDir[] =
     "MOCKTAIL_TEST_NAMESPACE_PROBE_MUTATION_APPDIR";
 constexpr char kNamespaceProbeMutationAppImage[] =
     "MOCKTAIL_TEST_NAMESPACE_PROBE_MUTATION_APPIMAGE";
-
-class MapEnvironment final : public Environment {
- public:
-  explicit MapEnvironment(std::unordered_map<std::string, std::string> values)
-      : values_(std::move(values)) {}
-
-  std::optional<std::string> Get(std::string_view name) const override {
-    const auto found = values_.find(std::string(name));
-    return found == values_.end() ? std::nullopt
-                                  : std::optional<std::string>(found->second);
-  }
-
- private:
-  std::unordered_map<std::string, std::string> values_;
-};
 
 struct NamespaceProbeOptions {
   std::optional<std::string> app_image;

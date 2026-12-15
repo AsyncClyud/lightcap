@@ -14,6 +14,10 @@ namespace mocktail::graphics {
 namespace {
 
 constexpr std::uint64_t kMaximumOverlayBytes = 64ULL * 1024ULL * 1024ULL;
+// Total RGBA8 storage for all cached layer textures. Hidden overlays release
+// their textures and slots no longer used by the current frame are dropped,
+// so resident layer memory stays within this budget.
+constexpr std::uint64_t kMaximumResidentOverlayBytes = kMaximumOverlayBytes;
 
 #define OVERLAY_GL_FUNCTIONS(F)                                                \
   F(PFNGLACTIVETEXTUREPROC, ActiveTexture)                                     \
@@ -52,6 +56,7 @@ constexpr std::uint64_t kMaximumOverlayBytes = 64ULL * 1024ULL * 1024ULL;
   F(PFNGLSHADERSOURCEPROC, ShaderSource)                                       \
   F(PFNGLTEXIMAGE2DPROC, TexImage2D)                                           \
   F(PFNGLTEXPARAMETERIPROC, TexParameteri)                                     \
+  F(PFNGLTEXSUBIMAGE2DPROC, TexSubImage2D)                                     \
   F(PFNGLUNIFORM1IPROC, Uniform1i)                                             \
   F(PFNGLUNIFORM4FPROC, Uniform4f)                                             \
   F(PFNGLUSEPROGRAMPROC, UseProgram)                                           \
@@ -175,6 +180,14 @@ bool ValidFrame(const MocktailTextOverlayFrameInfo &frame) {
 } // namespace
 
 struct GlesTextOverlayCompositor::Impl {
+  struct Layer {
+    GLuint texture = 0;
+    bool uploaded = false;
+    std::uint64_t revision = 0;
+    std::uint32_t width = 0, height = 0;
+    std::uint64_t bytes = 0;
+  };
+
   explicit Impl(GlesTextOverlaySource input) : source(input) {}
   ~Impl() {
     if (context != nullptr && SDL_GL_GetCurrentContext() == context) {
@@ -187,6 +200,24 @@ struct GlesTextOverlayCompositor::Impl {
       if (program != 0)
         gl.DeleteProgram(program);
     }
+  }
+
+  void ReleaseLayer(Layer &layer) {
+    if (layer.texture != 0)
+      gl.DeleteTextures(1, &layer.texture);
+    layer = {};
+  }
+
+  void ReleaseAllLayers() {
+    for (Layer &layer : layers)
+      ReleaseLayer(layer);
+  }
+
+  void ReleaseAllLayersIfCurrent() {
+    if (!initialized || context == nullptr ||
+        SDL_GL_GetCurrentContext() != context)
+      return;
+    ReleaseAllLayers();
   }
 
   bool Fail(const char *message) {
@@ -262,43 +293,43 @@ void main() { color = texture(image, uv); }
     bounds_location = gl.GetUniformLocation(program, "bounds");
     image_location = gl.GetUniformLocation(program, "image");
     gl.GenVertexArrays(1, &vertex_array);
-    bool textures = true;
-    for (Layer &layer : layers) {
-      gl.GenTextures(1, &layer.texture);
-      textures = textures && layer.texture != 0;
-    }
     gl.GetIntegerv(GL_MAX_TEXTURE_SIZE, &max_texture_size);
-    return vertex_array != 0 && textures && bounds_location >= 0 &&
-           image_location >= 0;
+    return vertex_array != 0 && bounds_location >= 0 && image_location >= 0;
   }
 
-  struct Layer {
-    GLuint texture = 0;
-    bool uploaded = false;
-    std::uint64_t revision = 0;
-    std::uint32_t width = 0, height = 0;
-  };
-
   bool Upload(Layer &layer, const MocktailTextOverlayFrameInfo &frame) {
+    if (layer.texture == 0) {
+      gl.GenTextures(1, &layer.texture);
+      if (layer.texture == 0)
+        return false;
+    }
     gl.BindTexture(GL_TEXTURE_2D, layer.texture);
     if (layer.uploaded && layer.revision == frame.revision &&
         layer.width == frame.width && layer.height == frame.height)
       return true;
     PixelCopy copy(static_cast<std::size_t>(frame.rgba_bytes));
     if (!source.copy(frame.revision, copy.pixels.data(), copy.pixels.size())) {
-      layer.uploaded = false;
+      // Do not keep a stale full-size texture resident after a failed copy.
+      ReleaseLayer(layer);
       return false;
     }
-    gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, frame.width, frame.height, 0,
-                  GL_RGBA, GL_UNSIGNED_BYTE, copy.pixels.data());
-    gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    if (layer.bytes != 0 && layer.width == frame.width &&
+        layer.height == frame.height) {
+      gl.TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, frame.width, frame.height,
+                       GL_RGBA, GL_UNSIGNED_BYTE, copy.pixels.data());
+    } else {
+      gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, frame.width, frame.height, 0,
+                    GL_RGBA, GL_UNSIGNED_BYTE, copy.pixels.data());
+      gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+      gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+      gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+      gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
     layer.revision = frame.revision;
     layer.width = frame.width;
     layer.height = frame.height;
     layer.uploaded = true;
+    layer.bytes = frame.rgba_bytes;
     return true;
   }
 
@@ -320,11 +351,15 @@ GlesTextOverlayCompositor::~GlesTextOverlayCompositor() = default;
 bool GlesTextOverlayCompositor::Draw(SDL_Window *window) {
   Impl &state = *impl_;
   const GlesTextOverlaySource &source = state.source;
-  if (source.may_present != nullptr && !source.may_present())
+  if (source.may_present != nullptr && !source.may_present()) {
+    state.ReleaseAllLayersIfCurrent();
     return true;
+  }
   if ((source.query == nullptr && source.query_layers == nullptr) ||
-      source.copy == nullptr)
+      source.copy == nullptr) {
+    state.ReleaseAllLayersIfCurrent();
     return true;
+  }
   std::array<MocktailTextOverlayFrameInfo, kNightcapTextOverlayMaxLayers>
       frames{};
   std::uint32_t count = 0;
@@ -344,8 +379,10 @@ bool GlesTextOverlayCompositor::Draw(SDL_Window *window) {
     }
     frames[shown++] = frames[i];
   }
-  if (shown == 0)
+  if (shown == 0) {
+    state.ReleaseAllLayersIfCurrent();
     return ok;
+  }
   int pixel_width = 0, pixel_height = 0;
   if (window == nullptr ||
       !SDL_GetWindowSizeInPixels(window, &pixel_width, &pixel_height) ||
@@ -371,6 +408,27 @@ bool GlesTextOverlayCompositor::Draw(SDL_Window *window) {
     }
     state.initialized = true;
   }
+  const auto max_side = static_cast<std::uint32_t>(state.max_texture_size);
+  std::uint32_t accepted = 0;
+  for (std::uint32_t i = 0; i < shown; ++i) {
+    if (frames[i].width > max_side || frames[i].height > max_side) {
+      ok = state.Fail("text overlay exceeds GL_MAX_TEXTURE_SIZE");
+      continue;
+    }
+    frames[accepted++] = frames[i];
+  }
+  shown = accepted;
+  bool budget_dropped = false;
+  shown = TrimOverlayLayersToBudget(frames.data(), shown,
+                                    kMaximumResidentOverlayBytes,
+                                    &budget_dropped);
+  if (budget_dropped) {
+    ok = state.Fail("text overlay layers exceed the GLES texture budget");
+  }
+  if (shown == 0) {
+    state.ReleaseAllLayers();
+    return ok;
+  }
   gl.BindSampler(0, 0);
   gl.BindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
   gl.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -381,13 +439,15 @@ bool GlesTextOverlayCompositor::Draw(SDL_Window *window) {
   for (std::size_t slot = 0; slot < held.size(); ++slot)
     held[slot] = state.layers[slot].uploaded ? state.layers[slot].revision : 0;
   const OverlaySlots slots = AssignOverlaySlots(held, frames.data(), shown);
+  std::array<bool, kNightcapTextOverlayMaxLayers> used_slots{};
+  for (std::uint32_t i = 0; i < shown; ++i)
+    used_slots[slots[i]] = true;
+  for (std::size_t slot = 0; slot < state.layers.size(); ++slot) {
+    if (!used_slots[slot])
+      state.ReleaseLayer(state.layers[slot]);
+  }
   std::array<bool, kNightcapTextOverlayMaxLayers> ready{};
   for (std::uint32_t i = 0; i < shown; ++i) {
-    const auto max_side = static_cast<std::uint32_t>(state.max_texture_size);
-    if (frames[i].width > max_side || frames[i].height > max_side) {
-      ok = state.Fail("text overlay exceeds GL_MAX_TEXTURE_SIZE");
-      continue;
-    }
     ready[i] = state.Upload(state.layers[slots[i]], frames[i]);
     ok = ok && ready[i];
   }

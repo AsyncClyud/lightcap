@@ -13,15 +13,13 @@
 #include <future>
 #include <nlohmann/json.hpp>
 
+#include "support/test_support.h"
+
 namespace mocktail {
 namespace services {
 namespace {
 
-std::string ReadFile(const std::filesystem::path& path) {
-  std::ifstream input(path, std::ios::binary);
-  return std::string(std::istreambuf_iterator<char>(input),
-                     std::istreambuf_iterator<char>());
-}
+using nightcap_test::ReadFile;
 
 class FakeHttpClient final : public HttpClient {
  public:

@@ -74,12 +74,14 @@
 #include "runtime/failure_dialog.h"
 #include "runtime/server_history_recorder.h"
 #include "runtime/server_info_overlay.h"
+#include "runtime/list_env_parser.h"
 #include "runtime/luau_codegen_switch.h"
 #include "runtime/jnivm_platform_web_callbacks.h"
 #include "runtime/owned_pthread.h"
 #include "runtime/platform_cache_migration.h"
 #include "runtime/asset_overlay_names.h"
 #include "runtime/custom_font.h"
+#include "runtime/roblox_cookie_header.h"
 #include "runtime/roblox_cookie_store.h"
 #include "runtime/roblox_cursor_hook.h"
 #include "runtime/roblox_sky_hook.h"
@@ -124,6 +126,10 @@ std::atomic<const mocktail::compat::HostAbiProfile*>
     g_active_host_abi_profile{nullptr};
 
 namespace {
+
+using mocktail::runtime::CookieForJNICookieManager;
+using mocktail::runtime::IndexRangeListContains;
+using mocktail::runtime::OffsetListContains;
 
 void* ResolveRobloxCapabilitySymbol(void* context, const char* symbol_name) {
   if (context == nullptr || symbol_name == nullptr) {
@@ -1589,32 +1595,6 @@ bool InitializeActiveHostAbiThread() {
 
 static uintptr_t NullVtableStub() { return 0; }
 
-bool OffsetListContains(const char* skip_list, uintptr_t offset) {
-  if (skip_list == nullptr || *skip_list == '\0') {
-    return false;
-  }
-  const char* cursor = skip_list;
-  while (*cursor != '\0') {
-    while (*cursor == ',' || std::isspace(static_cast<unsigned char>(*cursor))) {
-      ++cursor;
-    }
-    if (*cursor == '\0') {
-      break;
-    }
-    char* end = nullptr;
-    errno = 0;
-    unsigned long long parsed = std::strtoull(cursor, &end, 0);
-    if (end == cursor) {
-      break;
-    }
-    if (errno == 0 && static_cast<uintptr_t>(parsed) == offset) {
-      return true;
-    }
-    cursor = end;
-  }
-  return false;
-}
-
 extern "C" int mocktail_recover_stack_chk_fail() {
   if (g_init_with_params_recovery_in_progress != 0) {
     g_init_with_params_recovery_in_progress = 0;
@@ -1644,50 +1624,6 @@ extern "C" int mocktail_recover_stack_chk_fail() {
       "  [patch] stack check bridge had no active recovery target\n";
   write(2, msg, sizeof(msg) - 1);
   return 0;
-}
-
-bool IndexRangeListContains(const char* range_list, size_t index) {
-  if (range_list == nullptr || *range_list == '\0') {
-    return false;
-  }
-
-  const char* cursor = range_list;
-  while (*cursor != '\0') {
-    while (*cursor == ',' || std::isspace(static_cast<unsigned char>(*cursor))) {
-      ++cursor;
-    }
-    if (*cursor == '\0') {
-      break;
-    }
-
-    char* end = nullptr;
-    unsigned long long start = std::strtoull(cursor, &end, 0);
-    if (end == cursor) {
-      break;
-    }
-
-    unsigned long long stop = start;
-    cursor = end;
-    if (*cursor == '-') {
-      ++cursor;
-      char* range_end = nullptr;
-      stop = std::strtoull(cursor, &range_end, 0);
-      if (range_end == cursor) {
-        break;
-      }
-      cursor = range_end;
-    }
-
-    if (start <= index && index <= stop) {
-      return true;
-    }
-
-    while (*cursor != '\0' && *cursor != ',') {
-      ++cursor;
-    }
-  }
-
-  return false;
 }
 
 // Constructors run once per libroblox load and nothing sets these variables
@@ -2443,39 +2379,6 @@ jstring NewStringFromEnvDefault(JNIEnv* env, const char* env_name,
 
 std::string MocktailCookiePath() {
   return MocktailConfigRoot() + "/cookie";
-}
-
-bool CookieHasAttribute(const std::string& cookie, const char* attribute) {
-  std::string lower_cookie = cookie;
-  std::string lower_attribute = attribute ? attribute : "";
-  std::transform(lower_cookie.begin(), lower_cookie.end(),
-                 lower_cookie.begin(), [](unsigned char ch) {
-                   return static_cast<char>(std::tolower(ch));
-                 });
-  std::transform(lower_attribute.begin(), lower_attribute.end(),
-                 lower_attribute.begin(), [](unsigned char ch) {
-                   return static_cast<char>(std::tolower(ch));
-                 });
-  return !lower_attribute.empty() &&
-         lower_cookie.find(lower_attribute) != std::string::npos;
-}
-
-std::string CookieForJNICookieManager(std::string_view cookie_header,
-                                      const std::string& domain) {
-  if (cookie_header.empty()) {
-    return {};
-  }
-  std::string cookie(cookie_header);
-  if (!CookieHasAttribute(cookie, "domain=")) {
-    if (!cookie.empty() && cookie.back() != ';') {
-      cookie += "; ";
-    } else if (!cookie.empty()) {
-      cookie += ' ';
-    }
-    cookie += "Domain=";
-    cookie += domain.empty() ? "roblox.com" : domain;
-  }
-  return cookie;
 }
 
 void ApplyAuthStartupDefaults(bool credential_available,

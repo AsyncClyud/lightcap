@@ -20,23 +20,18 @@
 #include "plugins/launch_layers.h"
 #include "plugin_tls_server.h"
 
+#include "support/test_support.h"
+
 // Each capability: the allowed path, the refused path and the limit, run
 // through the real helper.
 namespace nightcap::plugins {
 namespace {
 
+using nightcap_test::ReadFile;
+using nightcap_test::WriteFile;
+
 namespace fs = std::filesystem;
 using std::chrono::milliseconds;
-
-void WriteFile(const fs::path& path, const std::string& text) {
-  fs::create_directories(path.parent_path());
-  std::ofstream(path) << text;
-}
-
-std::string ReadFile(const fs::path& path) {
-  std::ifstream in(path);
-  return std::string(std::istreambuf_iterator<char>(in), {});
-}
 
 class PluginCapabilitiesTest : public ::testing::Test {
  protected:

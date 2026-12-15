@@ -9,29 +9,13 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
+#include "support/test_support.h"
+
 namespace mocktail {
 namespace runtime {
 namespace {
 
-class TemporaryDirectory final {
- public:
-  TemporaryDirectory() {
-    char pattern[] = "/tmp/mocktail_desktop_policy_XXXXXX";
-    char* created = mkdtemp(pattern);
-    if (created != nullptr) {
-      path_ = created;
-    }
-  }
-  ~TemporaryDirectory() {
-    std::error_code error;
-    std::filesystem::remove_all(path_, error);
-  }
-
-  const std::filesystem::path& path() const { return path_; }
-
- private:
-  std::filesystem::path path_;
-};
+using nightcap_test::TemporaryDirectory;
 
 bool WriteJson(const std::filesystem::path& path, const nlohmann::json& value) {
   std::error_code error;

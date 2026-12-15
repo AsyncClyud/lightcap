@@ -138,6 +138,7 @@ if(BUILD_TESTING AND TARGET GTest::gtest_main)
   )
   target_include_directories(gles_text_overlay_compositor_test PRIVATE
     ${MOCKTAIL_GLES3_INCLUDE_DIR}
+    ${MOCKTAIL_PLATFORM_GRAPHICS_ROOT}/src/graphics
   )
   target_link_libraries(gles_text_overlay_compositor_test PRIVATE
     Mocktail::GlesTextOverlay

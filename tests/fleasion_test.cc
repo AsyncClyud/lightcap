@@ -2,6 +2,7 @@
 
 #include <arpa/inet.h>
 #include <gtest/gtest.h>
+
 #include <netinet/in.h>
 #include <nlohmann/json.hpp>
 #include <sys/socket.h>
@@ -13,26 +14,14 @@
 #include <string_view>
 #include <unordered_map>
 
+#include "support/test_support.h"
+
 namespace mocktail::runtime {
 namespace {
 
+using nightcap_test::MapEnvironment;
+
 constexpr char kFlag[] = "FFlagAssetProviderUseAssetDeliveryV3";
-
-class MapEnvironment final : public Environment {
- public:
-  explicit MapEnvironment(
-      std::unordered_map<std::string, std::string> values = {})
-      : values_(std::move(values)) {}
-
-  std::optional<std::string> Get(std::string_view name) const override {
-    const auto found = values_.find(std::string(name));
-    return found == values_.end() ? std::nullopt
-                                  : std::optional<std::string>(found->second);
-  }
-
- private:
-  std::unordered_map<std::string, std::string> values_;
-};
 
 bool NeedsFreshLaunch(const char* enabled, const char* clear) {
   return WebsiteJoinNeedsFreshLaunch(RuntimeConfig::FromEnvironment(

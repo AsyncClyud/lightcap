@@ -15,6 +15,7 @@
 #include <cstring>
 #include <deque>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -1517,16 +1518,18 @@ void ReleaseEtc2PoolCommandBuffers(VkDevice device,
 constexpr VkPipelineStageFlags kEtc2WaitStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
 
 // Holds the arrays a rewritten submit points at, so they outlive the call.
-// Deques keep earlier elements addressable as later ones are appended.
 struct Etc2SubmitRewrite {
-  std::deque<std::vector<VkSemaphore>> wait_semaphores;
-  std::deque<std::vector<VkPipelineStageFlags>> wait_stages;
-  std::deque<std::vector<std::uint64_t>> wait_values;
-  std::deque<std::vector<std::uint64_t>> signal_values;
+  // The inner buffers keep their addresses when one of these outer vectors
+  // grows; only `timelines`, whose elements' addresses go into pNext chains,
+  // needs stable element addresses.
+  std::vector<std::vector<VkSemaphore>> wait_semaphores;
+  std::vector<std::vector<VkPipelineStageFlags>> wait_stages;
+  std::vector<std::vector<std::uint64_t>> wait_values;
+  std::vector<std::vector<std::uint64_t>> signal_values;
   std::deque<VkTimelineSemaphoreSubmitInfo> timelines;
-  std::deque<std::vector<VkSemaphoreSubmitInfo>> wait_infos;
-  std::deque<std::vector<VkCommandBuffer>> command_buffers;
-  std::deque<std::vector<VkCommandBufferSubmitInfo>> command_infos;
+  std::vector<std::vector<VkSemaphoreSubmitInfo>> wait_infos;
+  std::vector<std::vector<VkCommandBuffer>> command_buffers;
+  std::vector<std::vector<VkCommandBufferSubmitInfo>> command_infos;
   std::vector<VkSubmitInfo> rewritten;
   std::vector<VkSubmitInfo2> rewritten2;
 };
@@ -1546,7 +1549,8 @@ void FinishEtc2Encoder(VkQueue queue) {
 const VkSubmitInfo* PrepareEtc2Submit(VkQueue queue, std::uint32_t submit_count,
                                       const VkSubmitInfo* submits,
                                       Etc2SubmitRewrite* rewrite) {
-  if (submits == nullptr || submit_count == 0) {
+  if (submits == nullptr || submit_count == 0 ||
+      !State().etc2.HasCommands()) {
     return submits;
   }
   bool rewritten_any = false;
@@ -1628,22 +1632,28 @@ const VkSubmitInfo2* PrepareEtc2Submit2(VkQueue queue,
                                         std::uint32_t submit_count,
                                         const VkSubmitInfo2* submits,
                                         Etc2SubmitRewrite* rewrite) {
-  if (submits == nullptr || submit_count == 0) {
+  if (submits == nullptr || submit_count == 0 ||
+      !State().etc2.HasCommands()) {
     return submits;
   }
   bool rewritten_any = false;
   for (std::uint32_t index = 0; index < submit_count; ++index) {
     const VkSubmitInfo2& original = submits[index];
-    std::vector<VkCommandBuffer> command_buffers;
-    command_buffers.reserve(original.commandBufferInfoCount);
+    constexpr std::uint32_t kInlineCommandBuffers = 16;
+    VkCommandBuffer inline_buffers[kInlineCommandBuffers];
+    std::vector<VkCommandBuffer> heap_buffers;
+    VkCommandBuffer* command_buffers = inline_buffers;
+    if (original.commandBufferInfoCount > kInlineCommandBuffers) {
+      heap_buffers.resize(original.commandBufferInfoCount);
+      command_buffers = heap_buffers.data();
+    }
     for (std::uint32_t info = 0; info < original.commandBufferInfoCount;
          ++info) {
-      command_buffers.push_back(
-          original.pCommandBufferInfos[info].commandBuffer);
+      command_buffers[info] =
+          original.pCommandBufferInfos[info].commandBuffer;
     }
     const mocktail::graphics::Etc2SubmitWait wait = State().etc2.PrepareSubmit(
-        command_buffers.data(),
-        static_cast<std::uint32_t>(command_buffers.size()), true, queue);
+        command_buffers, original.commandBufferInfoCount, true, queue);
     if (wait.semaphore == VK_NULL_HANDLE && wait.decode_commands.empty()) {
       continue;
     }
@@ -3146,9 +3156,11 @@ VKAPI_ATTR VkResult VKAPI_CALL vkQueueSubmit(
                                        "vkQueueSubmit", "submit");
   scope.Arg("submits", submit_count);
   FinishEtc2Encoder(queue);
-  Etc2SubmitRewrite rewrite;
+  std::optional<Etc2SubmitRewrite> rewrite;
   const VkSubmitInfo* prepared =
-      PrepareEtc2Submit(queue, submit_count, submits, &rewrite);
+      State().etc2.HasCommands()
+          ? PrepareEtc2Submit(queue, submit_count, submits, &rewrite.emplace())
+          : submits;
   const VkResult result = State().text_overlay.QueueSubmit(
       queue, submit_count, prepared, fence, host_submit);
   observation.SetResult(result);
@@ -3169,9 +3181,12 @@ VKAPI_ATTR VkResult VKAPI_CALL vkQueueSubmit2(
                                        "vkQueueSubmit2", "submit");
   scope.Arg("submits", submit_count);
   FinishEtc2Encoder(queue);
-  Etc2SubmitRewrite rewrite;
+  std::optional<Etc2SubmitRewrite> rewrite;
   const VkSubmitInfo2* prepared =
-      PrepareEtc2Submit2(queue, submit_count, submits, &rewrite);
+      State().etc2.HasCommands()
+          ? PrepareEtc2Submit2(queue, submit_count, submits,
+                               &rewrite.emplace())
+          : submits;
   const VkResult result = State().text_overlay.QueueSubmit2(
       queue, submit_count, prepared, fence, host_submit);
   observation.SetResult(result);
@@ -3192,9 +3207,12 @@ VKAPI_ATTR VkResult VKAPI_CALL vkQueueSubmit2KHR(
                                        "vkQueueSubmit2KHR", "submit");
   scope.Arg("submits", submit_count);
   FinishEtc2Encoder(queue);
-  Etc2SubmitRewrite rewrite;
+  std::optional<Etc2SubmitRewrite> rewrite;
   const VkSubmitInfo2* prepared =
-      PrepareEtc2Submit2(queue, submit_count, submits, &rewrite);
+      State().etc2.HasCommands()
+          ? PrepareEtc2Submit2(queue, submit_count, submits,
+                               &rewrite.emplace())
+          : submits;
   const VkResult result = State().text_overlay.QueueSubmit2(
       queue, submit_count, prepared, fence,
       reinterpret_cast<PFN_vkQueueSubmit2>(host_submit));

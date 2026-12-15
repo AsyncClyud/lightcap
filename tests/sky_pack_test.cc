@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+#include "support/test_support.h"
+
 namespace {
 
 std::string g_fail_to;
@@ -43,6 +45,8 @@ extern "C" int rename(const char* from, const char* to) noexcept {
 namespace mocktail {
 namespace ui {
 namespace {
+
+using nightcap_test::ReadFile;
 
 struct FailRename {
   FailRename(std::string from, std::string to) {
@@ -419,11 +423,6 @@ Entries PackEntries(const std::string& folder, const std::string& bytes) {
                          bytes + std::string(face));
   }
   return entries;
-}
-
-std::string ReadFile(const std::filesystem::path& path) {
-  std::ifstream in(path, std::ios::binary);
-  return {std::istreambuf_iterator<char>(in), {}};
 }
 
 TEST_F(SkyPackTest, ImportsAFolderUnderItsName) {

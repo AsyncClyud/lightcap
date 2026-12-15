@@ -7,29 +7,13 @@
 #include <filesystem>
 #include <fstream>
 
+#include "support/test_support.h"
+
 namespace mocktail {
 namespace window {
 namespace {
 
-class TemporaryDirectory final {
- public:
-  TemporaryDirectory() {
-    char pattern[] = "/tmp/mocktail_window_state_XXXXXX";
-    char* created = mkdtemp(pattern);
-    if (created != nullptr) {
-      path_ = created;
-    }
-  }
-  ~TemporaryDirectory() {
-    std::error_code error;
-    std::filesystem::remove_all(path_, error);
-  }
-
-  const std::filesystem::path& path() const { return path_; }
-
- private:
-  std::filesystem::path path_;
-};
+using nightcap_test::TemporaryDirectory;
 
 mode_t FileMode(const std::filesystem::path& path) {
   struct stat status{};

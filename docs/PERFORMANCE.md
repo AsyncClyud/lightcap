@@ -242,11 +242,35 @@ the render thread. In the trace this is the `etc2 decode` slice on its own
 thread, with only a negligible `etc2 gather` left on the submitting one. A
 device without that feature decodes inline as before.
 
+Completed decode batches keep their grow-only gather and decode buffers for
+reuse during a loading burst, then release them once the dispatcher has been
+idle for two seconds, so a large texture load does not stay resident in RAM
+for the rest of the session. Submits with no emulated ETC2 command buffers
+skip building the rewrite tables entirely.
+
 Set it for one run:
 
 ```bash
 MOCKTAIL_SMALL_TEXTURE_UPSCALE=1 mocktail
 ```
+
+## Overlay textures
+
+On the OpenGL ES backend, Nightcap's host-drawn text and HUD layers are
+uploaded as RGBA8 textures. Their combined storage is capped at 64 MiB,
+matching the single-layer frame limit; layers past the budget are skipped and
+logged once instead of growing GPU memory without bound. Textures for layers
+that disappear or for an overlay that hides are deleted immediately, so a
+closed text box or HUD panel does not keep its texture resident for the rest
+of the session. A layer whose pixels change at the same size updates its
+existing texture storage instead of reallocating it. Reopening or restoring a
+layer re-uploads its pixels.
+
+The Vulkan overlay compositor applies the same lifetime rules to its cached
+layer textures, with a total resident budget of 256 MiB matching its
+single-layer frame limit. Hidden overlays also release the reusable pixel-copy
+scratch buffer, and unused layers are dropped from the cache on the next
+present.
 
 ## Native code in the menus
 

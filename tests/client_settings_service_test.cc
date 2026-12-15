@@ -8,9 +8,15 @@
 #include <iterator>
 #include <string>
 
+#include "support/test_support.h"
+
 namespace mocktail {
 namespace services {
 namespace {
+
+using nightcap_test::ReadFile;
+using nightcap_test::TemporaryDirectory;
+using nightcap_test::WriteFile;
 
 class FakeHttpClient final : public HttpClient {
  public:
@@ -25,39 +31,6 @@ class FakeHttpClient final : public HttpClient {
 
   HttpRequest last_request;
 };
-
-class TemporaryDirectory {
- public:
-  TemporaryDirectory() {
-    char pattern[] = "/tmp/mocktail_client_settings_XXXXXX";
-    char* created = mkdtemp(pattern);
-    if (created != nullptr) {
-      path_ = created;
-    }
-  }
-  ~TemporaryDirectory() {
-    std::error_code error;
-    std::filesystem::remove_all(path_, error);
-  }
-  const std::filesystem::path& path() const { return path_; }
-
- private:
-  std::filesystem::path path_;
-};
-
-void WriteFile(const std::filesystem::path& path, const std::string& content) {
-  std::error_code error;
-  std::filesystem::create_directories(path.parent_path(), error);
-  ASSERT_FALSE(error);
-  std::ofstream output(path, std::ios::binary | std::ios::trunc);
-  output << content;
-}
-
-std::string ReadFile(const std::filesystem::path& path) {
-  std::ifstream input(path, std::ios::binary);
-  return std::string((std::istreambuf_iterator<char>(input)),
-                     std::istreambuf_iterator<char>());
-}
 
 TEST(ClientSettingsServiceTest, ExplicitJsonHasHighestPrecedence) {
   FakeHttpClient http;

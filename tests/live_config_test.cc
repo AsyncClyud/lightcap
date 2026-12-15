@@ -4,27 +4,17 @@
 
 #include <filesystem>
 #include <fstream>
-#include <map>
 #include <memory>
 #include <string>
 #include <unistd.h>
+#include <unordered_map>
+
+#include "support/test_support.h"
 
 namespace mocktail::runtime {
 namespace {
 
-class MapEnvironment final : public Environment {
- public:
-  explicit MapEnvironment(std::map<std::string, std::string> values = {})
-      : values_(std::move(values)) {}
-  std::optional<std::string> Get(std::string_view name) const override {
-    const auto found = values_.find(std::string(name));
-    if (found == values_.end()) return std::nullopt;
-    return found->second;
-  }
-
- private:
-  std::map<std::string, std::string> values_;
-};
+using nightcap_test::MapEnvironment;
 
 class LiveConfigTest : public ::testing::Test {
  protected:
@@ -41,7 +31,8 @@ class LiveConfigTest : public ::testing::Test {
     std::filesystem::rename(next, file_);
   }
 
-  LiveConfigReloader Reloader(std::map<std::string, std::string> values = {}) {
+  LiveConfigReloader Reloader(
+      std::unordered_map<std::string, std::string> values = {}) {
     auto environment = std::make_shared<MapEnvironment>(std::move(values));
     const auto written = OverlayConfigReloader::Snapshot(file_).written;
     const auto launched = LoadRuntimeConfig(*environment, file_);

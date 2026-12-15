@@ -183,6 +183,15 @@ add_library(Mocktail::BionicStdio ALIAS mocktail_bionic_stdio_runtime)
 target_include_directories(mocktail_bionic_stdio_runtime PUBLIC include)
 mocktail_apply_compile_options(mocktail_bionic_stdio_runtime)
 
+# Shared durable-write primitive used by runtime, update and window state.
+add_library(mocktail_file_io STATIC
+  src/runtime/atomic_file.cc
+)
+add_library(Mocktail::FileIo ALIAS mocktail_file_io)
+target_include_directories(mocktail_file_io PUBLIC include)
+target_link_libraries(mocktail_file_io PUBLIC Threads::Threads)
+mocktail_apply_compile_options(mocktail_file_io)
+
 find_package(CURL REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(PkgConfig REQUIRED)
@@ -232,6 +241,7 @@ target_link_libraries(mocktail_update PUBLIC
   PkgConfig::CAPSTONE
   nlohmann_json::nlohmann_json
   Threads::Threads
+  PRIVATE Mocktail::FileIo
 )
 mocktail_apply_compile_options(mocktail_update)
 
@@ -342,15 +352,18 @@ add_library(mocktail_runtime STATIC
   src/runtime/runtime_config_bootstrap.cc
   src/runtime/runtime_config_editor.cc
   src/runtime/runtime_config_store.cc
+  src/runtime/roblox_cookie_header.cc
   src/runtime/runtime_config_file.cc
   src/runtime/runtime_paths.cc
   src/runtime/running_instance.cc
   src/runtime/server_info.cc
   src/runtime/server_history.cc
   src/runtime/launcher.cc
+  src/runtime/list_env_parser.cc
   src/runtime/live_config.cc
   src/runtime/session_log.cc
   src/runtime/single_instance_lock.cc
+  src/runtime/startup_restart.cc
   src/runtime/launch_program.cc
   src/runtime/startup_state_machine.cc
   src/runtime/supported_launch_policy.cc
@@ -398,6 +411,7 @@ target_link_libraries(mocktail_runtime PRIVATE
   PkgConfig::LIBYAML
   PkgConfig::LIBPNG
   ${CMAKE_DL_LIBS}
+  Mocktail::FileIo
 )
 
 # Keep GTK out of the process that loads Android libraries.
@@ -518,6 +532,7 @@ add_executable(mocktail_settings
   src/ui/launcher_pages.cc
   src/ui/mocktail_settings.cc
   src/ui/plugins_page.cc
+  src/ui/settings_style.cc
 )
 target_include_directories(mocktail_settings PRIVATE
   ${MOCKTAIL_PLATFORM_GENERATED_INCLUDE_DIR}
@@ -589,6 +604,7 @@ mocktail_apply_compile_options(mocktail_webview_helper)
 
 add_library(mocktail_auth_runtime_composition STATIC
   src/runtime/auth_runtime_composition.cc
+  src/runtime/first_launch_sign_in.cc
   src/runtime/webview_roblox_cookie.cc
 )
 add_library(Mocktail::AuthRuntimeComposition ALIAS
@@ -598,6 +614,7 @@ target_link_libraries(mocktail_auth_runtime_composition PUBLIC
   mocktail_legacy_jnivm
   mocktail_runtime
   mocktail_services
+  PRIVATE Mocktail::WebViewLauncher
 )
 mocktail_apply_compile_options(mocktail_auth_runtime_composition)
 
@@ -640,6 +657,7 @@ add_library(mocktail_window STATIC
   src/window/roblox_fullscreen_menu_request_gate.cc
   src/window/video_driver_policy.cc
   src/window/window.cc
+  src/window/window_video_driver.cc
   src/window/window_creation_policy.cc
   src/window/window_fullscreen_request_gate.cc
   src/window/window_game_surface_bridge.cc
@@ -658,6 +676,7 @@ target_link_libraries(mocktail_window PUBLIC
   SDL3::SDL3
   ${CMAKE_DL_LIBS}
   PRIVATE Mocktail::Runtime Mocktail::GlesTextOverlay Mocktail::GraphicsFoundation
+          Mocktail::FileIo
 )
 
 add_library(mocktail_roblox_output_device_runtime STATIC

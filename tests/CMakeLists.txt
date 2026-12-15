@@ -32,6 +32,22 @@ target_link_libraries(runtime_config_test PRIVATE
   GTest::gtest_main
 )
 
+add_executable(list_env_parser_test list_env_parser_test.cc)
+target_link_libraries(list_env_parser_test PRIVATE
+  Mocktail::Runtime
+  GTest::gtest_main
+)
+mocktail_apply_compile_options(list_env_parser_test)
+gtest_discover_tests(list_env_parser_test)
+
+add_executable(roblox_cookie_header_test roblox_cookie_header_test.cc)
+target_link_libraries(roblox_cookie_header_test PRIVATE
+  Mocktail::Runtime
+  GTest::gtest_main
+)
+mocktail_apply_compile_options(roblox_cookie_header_test)
+gtest_discover_tests(roblox_cookie_header_test)
+
 add_executable(fleasion_probe fleasion_probe.cc)
 target_link_libraries(fleasion_probe PRIVATE Mocktail::Services libc_shim)
 mocktail_apply_compile_options(fleasion_probe)
@@ -105,6 +121,14 @@ target_link_libraries(sky_pack_test PRIVATE
   Mocktail::SettingsModel
   GTest::gtest_main
 )
+
+add_executable(atomic_file_test atomic_file_test.cc)
+target_link_libraries(atomic_file_test PRIVATE
+  Mocktail::FileIo
+  GTest::gtest_main
+)
+mocktail_apply_compile_options(atomic_file_test)
+gtest_discover_tests(atomic_file_test)
 
 add_executable(runtime_config_store_test runtime_config_store_test.cc)
 target_link_libraries(runtime_config_store_test PRIVATE
@@ -745,6 +769,9 @@ target_link_libraries(webview_helper_policy_test PRIVATE
   Mocktail::WebViewHelperPolicy
   GTest::gtest_main
 )
+target_include_directories(webview_helper_policy_test PRIVATE
+  ${PROJECT_SOURCE_DIR}/include
+)
 mocktail_apply_compile_options(webview_helper_policy_test)
 
 add_executable(webview_roblox_cookie_test webview_roblox_cookie_test.cc)
@@ -1054,7 +1081,7 @@ target_include_directories(etc2_gpu_decoder_test PRIVATE
   ${PROJECT_SOURCE_DIR}/include
 )
 target_link_libraries(etc2_gpu_decoder_test PRIVATE GTest::gtest_main
-  Threads::Threads dl)
+  Vulkan::Headers Threads::Threads dl)
 mocktail_apply_compile_options(etc2_gpu_decoder_test)
 
 add_executable(etc2_gpu_transcode_test
@@ -1068,7 +1095,7 @@ target_include_directories(etc2_gpu_transcode_test PRIVATE
   ${PROJECT_SOURCE_DIR}/include
 )
 target_link_libraries(etc2_gpu_transcode_test PRIVATE GTest::gtest_main
-  Threads::Threads dl)
+  Vulkan::Headers Threads::Threads dl)
 mocktail_apply_compile_options(etc2_gpu_transcode_test)
 
 pkg_check_modules(LIBPNG REQUIRED IMPORTED_TARGET libpng)
@@ -1180,7 +1207,7 @@ target_include_directories(vulkan_etc2_emulation_test PRIVATE
   ${PROJECT_SOURCE_DIR}/include
 )
 target_link_libraries(vulkan_etc2_emulation_test PRIVATE GTest::gtest_main
-  Threads::Threads PkgConfig::LIBPNG)
+  Vulkan::Headers Threads::Threads PkgConfig::LIBPNG)
 mocktail_apply_compile_options(vulkan_etc2_emulation_test)
 
 add_executable(vulkan_etc2_gpu_emulation_test
@@ -1196,7 +1223,7 @@ target_include_directories(vulkan_etc2_gpu_emulation_test PRIVATE
   ${PROJECT_SOURCE_DIR}/include
 )
 target_link_libraries(vulkan_etc2_gpu_emulation_test PRIVATE
-  GTest::gtest_main Threads::Threads PkgConfig::LIBPNG dl)
+  GTest::gtest_main Vulkan::Headers Threads::Threads PkgConfig::LIBPNG dl)
 mocktail_apply_compile_options(vulkan_etc2_gpu_emulation_test)
 
 add_executable(video_driver_policy_test

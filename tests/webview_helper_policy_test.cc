@@ -8,37 +8,13 @@
 #include <string>
 #include <string_view>
 
+#include "support/test_support.h"
+
 namespace mocktail {
 namespace webview {
 namespace {
 
-class ScopedEnvironment final {
- public:
-  ScopedEnvironment(const char* name, const char* value) : name_(name) {
-    const char* current = std::getenv(name);
-    if (current != nullptr) {
-      had_value_ = true;
-      old_value_ = current;
-    }
-    setenv(name, value, 1);
-  }
-
-  ~ScopedEnvironment() {
-    if (had_value_) {
-      setenv(name_.c_str(), old_value_.c_str(), 1);
-    } else {
-      unsetenv(name_.c_str());
-    }
-  }
-
-  ScopedEnvironment(const ScopedEnvironment&) = delete;
-  ScopedEnvironment& operator=(const ScopedEnvironment&) = delete;
-
- private:
-  std::string name_;
-  std::string old_value_;
-  bool had_value_ = false;
-};
+using nightcap_test::ScopedEnvironment;
 
 class JavaScriptContext final {
  public:

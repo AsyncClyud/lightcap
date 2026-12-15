@@ -1,0 +1,11 @@
+# Nightcap project style. Keep changes scoped: format touched lines, not
+# whole legacy files, so upstream merges stay manageable.
+BasedOnStyle: Google
+Language: Cpp
+Standard: c++17
+ColumnLimit: 80
+IndentWidth: 2
+PointerAlignment: Left
+DerivePointerAlignment: false
+SortIncludes: Never
+AllowShortFunctionsOnASingleLine: Inline

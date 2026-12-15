@@ -674,8 +674,10 @@ constexpr VkDeviceSize kStagingAlignment = 256;
 // Empty blocks kept for reuse, counted in block sizes; the rest are
 // destroyed.
 constexpr VkDeviceSize kIdleStagingBlocks = 4;
-// Decode batches kept for their buffers once they complete.
+// Decode batches kept for their buffers once they complete, and how long an
+// idle dispatcher holds their grow-only buffers before releasing them.
 constexpr std::size_t kMaxSpareBatches = 8;
+constexpr std::chrono::seconds kSpareBatchIdleTime(2);
 // Device-local staging for one GPU upload is capped at this many blocks,
 // 128 MiB at the default block size.
 constexpr VkDeviceSize kMaxGpuStagingBlocks = 8;
@@ -692,6 +694,10 @@ class RawBuffer {
     // new[] on a trivial type default-initializes, so nothing is zeroed.
     data_.reset(new std::uint8_t[bytes]);
     size_ = bytes;
+  }
+  void Release() {
+    data_.reset();
+    size_ = 0;
   }
   std::uint8_t* data() { return data_.get(); }
   std::size_t size() const { return size_; }
@@ -3414,17 +3420,35 @@ struct VulkanEtc2Emulation::State {
   void RunDispatcher() {
     for (;;) {
       std::unique_ptr<DecodeBatch> batch;
+      std::vector<std::unique_ptr<DecodeBatch>> expired;
       {
         std::unique_lock<std::mutex> lock(queue_mutex);
-        queue_ready.wait(lock, [this] { return stopping || !queue.empty(); });
+        if (queue.empty() && !stopping) {
+          if (spare_batches.empty()) {
+            queue_ready.wait(lock,
+                             [this] { return stopping || !queue.empty(); });
+          } else if (!queue_ready.wait_for(
+                         lock, kSpareBatchIdleTime,
+                         [this] { return stopping || !queue.empty(); })) {
+            expired.swap(spare_batches);
+          }
+        }
         if (queue.empty()) {
           if (stopping) {
             return;
           }
-          continue;
+        } else {
+          batch = std::move(queue.front());
+          queue.pop_front();
         }
-        batch = std::move(queue.front());
-        queue.pop_front();
+      }
+      // Destroying these can free large buffers; do it outside the queue lock.
+      if (!expired.empty()) {
+        expired.clear();
+        ReleaseScratch();
+      }
+      if (!batch) {
+        continue;
       }
       RunBatch(*batch);
       {
@@ -3813,6 +3837,13 @@ struct VulkanEtc2Emulation::State {
     if (found != deferred_reads.end() && found->second <= ticket) {
       deferred_reads.erase(found);
     }
+  }
+
+  // Releases the synchronous decode scratch after an idle dispatcher.
+  void ReleaseScratch() {
+    std::lock_guard<std::mutex> lock(scratch_mutex);
+    scratch_source.Release();
+    std::vector<std::uint8_t>().swap(scratch_decoded);
   }
 
   // Blocks until nothing is queued or in flight.

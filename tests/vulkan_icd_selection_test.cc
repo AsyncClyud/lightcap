@@ -12,28 +12,13 @@
 
 #include "compat/guest_abi.h"
 
+#include "support/test_support.h"
+
 namespace mocktail {
 namespace runtime {
 namespace {
 
-class TemporaryDirectory final {
- public:
-  TemporaryDirectory() {
-    char pattern[] = "/tmp/mocktail_icd_XXXXXX";
-    const char* created = mkdtemp(pattern);
-    if (created != nullptr) root_ = created;
-  }
-
-  ~TemporaryDirectory() {
-    std::error_code error;
-    std::filesystem::remove_all(root_, error);
-  }
-
-  const std::filesystem::path& root() const { return root_; }
-
- private:
-  std::filesystem::path root_;
-};
+using nightcap_test::TemporaryDirectory;
 
 void WriteManifest(const std::filesystem::path& path) {
   std::filesystem::create_directories(path.parent_path());

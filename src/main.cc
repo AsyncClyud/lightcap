@@ -41,6 +41,7 @@
 #include "runtime/environment.h"
 #include "runtime/external_launch_broker.h"
 #include "runtime/failure_dialog.h"
+#include "runtime/first_launch_sign_in.h"
 #include "runtime/fleasion.h"
 #include "runtime/game_mode.h"
 #include "runtime/graphics_launch_policy.h"
@@ -65,6 +66,7 @@
 #include "runtime/session_log.h"
 #include "runtime/running_instance.h"
 #include "runtime/settings_launcher.h"
+#include "runtime/startup_restart.h"
 #include "runtime/roblox_cache.h"
 #include "runtime/android_device_id.h"
 #include "runtime/launch_program.h"
@@ -74,7 +76,6 @@
 #include "runtime/support_bundle.h"
 #include "runtime/supported_launch_policy.h"
 #include "runtime/system_proxy.h"
-#include "runtime/webview_helper_launcher.h"
 #include "services/auth_service.h"
 #include "services/browser_tracker_service.h"
 #include "services/client_settings_service.h"
@@ -82,9 +83,18 @@
 #include "window/window.h"
 #include "plugins/launch_layers.h"
 
-namespace {
+using mocktail::runtime::AccountSwitchRestartRequested;
+using mocktail::runtime::AddLauncherLink;
+using mocktail::runtime::ConfigureRestartPaths;
+using mocktail::runtime::ForgetLauncherLink;
+using mocktail::runtime::OtaPatchBackupDirectory;
+using mocktail::runtime::OtaPatchRestartWatch;
+using mocktail::runtime::RestartNightcap;
+using mocktail::runtime::SetLauncherLink;
+using mocktail::runtime::WasRestartedAfterOtaPatches;
+using mocktail::runtime::WasSignedOutRestart;
 
-constexpr char kOtaRestartedVariable[] = "MOCKTAIL_OTA_RESTARTED";
+namespace {
 
 struct AndroidWindowBridgeContext {};
 
@@ -110,13 +120,6 @@ class ExternalLaunchBrokerScope final {
   std::shared_ptr<mocktail::runtime::ExternalLaunchBroker> broker_;
 };
 
-void SecureErase(char* data, std::size_t size) {
-  volatile char* bytes = data;
-  for (std::size_t index = 0; bytes != nullptr && index < size; ++index) {
-    bytes[index] = '\0';
-  }
-}
-
 bool QueueAndroidWindowFlags(void*, int flags, int mask) {
   return mocktail::window::RequestFullscreenFromAndroidWindowFlags(flags, mask);
 }
@@ -132,294 +135,6 @@ mocktail::Status ShutdownPlatformBridges(jnivm::VM* vm) {
   const mocktail::Status playback_status =
       mocktail::audio::ShutdownFmodJniAudioBridge(vm);
   return !voice_status.ok() ? voice_status : playback_status;
-}
-
-std::filesystem::path OtaPatchBackupDirectory(
-    const std::filesystem::path& app_storage_file) {
-  return app_storage_file.parent_path().parent_path() / "OTAPatchBackups";
-}
-
-class OtaPatchRestartWatch final {
- public:
-  ~OtaPatchRestartWatch() { Stop(); }
-
-  // `no_restart` runs on the watch's thread when it ends without asking for
-  // the restart.
-  void Start(std::filesystem::path app_storage_file,
-             std::vector<mocktail::runtime::OtaPatchSeed> patches,
-             std::function<void()> no_restart) {
-    thread_ = std::thread([this, app_storage_file = std::move(app_storage_file),
-                           patches = std::move(patches),
-                           no_restart = std::move(no_restart)] {
-      const std::filesystem::path backups =
-          OtaPatchBackupDirectory(app_storage_file);
-      const auto deadline =
-          std::chrono::steady_clock::now() + std::chrono::seconds(30);
-      while (!stop_ && std::chrono::steady_clock::now() < deadline) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(250));
-        if (mocktail::runtime::CountUnrecordedOtaPatches(
-                app_storage_file, backups, patches) == 0) {
-          continue;
-        }
-        const auto settle =
-            std::chrono::steady_clock::now() + std::chrono::seconds(3);
-        while (!stop_ && std::chrono::steady_clock::now() < settle) {
-          std::this_thread::sleep_for(std::chrono::milliseconds(100));
-        }
-        if (stop_) {
-          break;
-        }
-        restart_requested_ = true;
-        std::cout << "  [runtime] restarting once to load the Roblox UI "
-                     "downloaded on first launch\n"
-                  << std::flush;
-        kill(getpid(), SIGTERM);
-        return;
-      }
-      no_restart();
-    });
-  }
-
-  void Stop() {
-    stop_ = true;
-    if (thread_.joinable()) {
-      thread_.join();
-    }
-  }
-
-  bool restart_requested() const { return restart_requested_; }
-
- private:
-  std::atomic<bool> stop_{false};
-  std::atomic<bool> restart_requested_{false};
-  std::thread thread_;
-};
-
-constexpr char kSignedOutRestartVariable[] = "MOCKTAIL_SIGNED_OUT_RESTART";
-std::atomic<bool> g_account_switch_pending{false};
-std::atomic<bool> g_account_switch_restart{false};
-std::atomic<bool> g_signed_out_restart{false};
-std::filesystem::path g_account_cookie_file;
-std::filesystem::path g_app_storage_file;
-
-void RequestAccountSwitchRestart(void* vm, bool signed_in) {
-  if (g_account_switch_pending.exchange(true)) {
-    return;
-  }
-  if (signed_in) {
-    const auto since =
-        std::filesystem::file_time_type::clock::now() - std::chrono::seconds(2);
-    const bool started = mocktail::runtime::StartDetachedThread(
-        [app_storage = g_app_storage_file, since] {
-      const mocktail::runtime::SavedAccountBlob result =
-          mocktail::runtime::WaitForSavedRobloxAccountBlob(
-              app_storage, since, std::chrono::seconds(5));
-      std::cout << "  [auth] account switched; account blob "
-                << (result.saved ? "saved" : "not saved")
-                << " length=" << result.blob.size()
-                << "; restarting signed in as the new account\n"
-                << std::flush;
-      g_account_switch_restart = true;
-      kill(getpid(), SIGTERM);
-    });
-    if (!started) {
-      std::cout << "  [auth] account switched; restarting without waiting "
-                   "for the account blob\n"
-                << std::flush;
-      g_account_switch_restart = true;
-      kill(getpid(), SIGTERM);
-    }
-    return;
-  }
-  g_account_switch_restart = true;
-  g_signed_out_restart = true;
-  // Stops new saves and finishes a queued one first, so it cannot write the
-  // sign-in back after it is removed below.
-  if (vm != nullptr) static_cast<jnivm::VM*>(vm)->ClearRobloxCredentialSink();
-  std::error_code error;
-  std::filesystem::remove(g_account_cookie_file, error);
-  if (error) {
-    std::cerr << "  [auth] signed out, but the saved sign-in could not be "
-                 "removed: "
-              << error.message() << '\n';
-  }
-  // With auth.use_libsecret the sign-in lives in the keyring, not the file.
-  const auto secrets = mocktail::runtime::OpenRobloxSecretStore();
-  if (secrets->enabled()) {
-    (void)secrets->Clear(g_account_cookie_file);
-    mocktail::runtime::StoredCookie left = secrets->Load(g_account_cookie_file);
-    if (left.status == mocktail::runtime::StoredCookieStatus::kFound) {
-      std::cerr << "  [auth] signed out, but the keyring sign-in could not be "
-                   "removed\n";
-    }
-    SecureErase(left.value.data(), left.value.size());
-  }
-  std::cout << "  [auth] signed out; restarting at the Roblox sign-in "
-               "screen\n";
-  std::cout << std::flush;
-  kill(getpid(), SIGTERM);
-}
-
-// A link the launcher started this run with. The argv copy is zeroed after
-// parsing, so restarts before the join add it back from here.
-std::string g_launcher_link;
-
-void AddLauncherLink(mocktail::runtime::LaunchCommand* command) {
-  if (!g_launcher_link.empty()) command->arguments.push_back(g_launcher_link);
-}
-
-// A private server's link holds its code, so it is kept only while a restart
-// could still need it.
-void ForgetLauncherLink() {
-  SecureErase(g_launcher_link.data(), g_launcher_link.size());
-  g_launcher_link.clear();
-}
-
-void RestartNightcap(bool after_ota_patches) {
-  std::optional<mocktail::runtime::LaunchCommand> command =
-      mocktail::runtime::ReadLaunchCommand(getpid());
-  if (!command.has_value() || command->environment.empty()) {
-    std::cerr << "  [runtime] cannot read this launch, so no restart\n";
-    return;
-  }
-  if (after_ota_patches) {
-    command->environment.push_back(std::string(kOtaRestartedVariable) +
-                                   "=1");
-    AddLauncherLink(&*command);
-  }
-  std::vector<std::string>& environment = command->environment;
-  const std::string signed_out_prefix =
-      std::string(kSignedOutRestartVariable) + "=";
-  environment.erase(
-      std::remove_if(environment.begin(), environment.end(),
-                     [&](const std::string& variable) {
-                       return variable.rfind(signed_out_prefix, 0) == 0 ||
-                              (g_account_switch_restart &&
-                               (variable.rfind("MOCKTAIL_ROBLOX_COOKIES=", 0) ==
-                                    0 ||
-                                variable.rfind("MOCKTAIL_COOKIE_FILE=", 0) ==
-                                    0));
-                     }),
-      environment.end());
-  if (g_signed_out_restart) {
-    environment.push_back(signed_out_prefix + "1");
-  }
-  nightcap::launcher::AddSkipLauncher(&environment, nullptr);
-  std::cout.flush();
-  std::cerr.flush();
-  std::string error;
-  if (!mocktail::runtime::ReplaceProcess("/proc/self/exe", *command, &error)) {
-    std::cerr << "  [runtime] restart failed: " << error << '\n';
-  }
-}
-
-void PromptFirstLaunchSignIn(
-    const mocktail::runtime::ProcessEnvironment& environment,
-    const mocktail::runtime::RuntimePaths& paths,
-    mocktail::services::AuthService& auth_service,
-    const std::shared_ptr<mocktail::services::HttpClient>& http_client,
-    mocktail::runtime::AuthRuntimeComposition* composition) {
-  if (composition == nullptr ||
-      composition->status != mocktail::runtime::AuthRuntimeStatus::kGuest ||
-      environment.Get("MOCKTAIL_GUEST") == "1" ||
-      environment.Get("MOCKTAIL_SKIP_FIRST_LAUNCH_LOGIN") == "1") {
-    return;
-  }
-  if (environment.Get("MOCKTAIL_NATIVE_LOGIN") != "0") {
-    std::cout << "  [auth] native sign-in selected; opening Roblox welcome screen\n";
-    return;
-  }
-
-  std::filesystem::path helper;
-  const char* helper_override = std::getenv("MOCKTAIL_WEBVIEW_HELPER");
-  if (helper_override != nullptr && helper_override[0] != '\0') {
-    helper = helper_override;
-  } else {
-    std::error_code error;
-    const std::filesystem::path executable =
-        std::filesystem::read_symlink("/proc/self/exe", error);
-    if (!error && !executable.empty()) {
-      helper = executable.parent_path() / "mocktail_webview_helper";
-    }
-  }
-  std::error_code exists_error;
-  if (helper.empty() || !std::filesystem::exists(helper, exists_error)) {
-    return;
-  }
-
-  std::cout << "\n======================================================\n"
-            << "  First-Time Setup: Roblox Sign-In\n"
-            << "======================================================\n"
-            << "  [auth] no saved session found; opening desktop sign-in window...\n"
-            << "  [auth] tip: you can use Quick Log In (QR code) or username/password\n"
-            << "  [auth] (close the sign-in window to play as guest)\n\n";
-
-  struct FirstLaunchContext {
-    std::mutex mutex;
-    std::string captured_cookie;
-    bool finished = false;
-  };
-  auto context = std::make_shared<FirstLaunchContext>();
-
-  mocktail::runtime::WebViewHelperExitObserver exit_observer;
-  exit_observer.context = context;
-  exit_observer.on_exit = [](void* ctx) {
-    auto* c = static_cast<FirstLaunchContext*>(ctx);
-    std::lock_guard<std::mutex> lock(c->mutex);
-    c->finished = true;
-  };
-
-  const auto launched = mocktail::runtime::LaunchWebViewHelper(
-      helper, "https://www.roblox.com/login", exit_observer);
-  if (!launched || launched.process == nullptr) {
-    return;
-  }
-  if (!launched.process->WaitUntilReady(std::chrono::milliseconds(5000))) {
-    (void)launched.process->RequestClose();
-    return;
-  }
-  (void)launched.process->SetRobloxCookie("");
-  (void)launched.process->SetTitle("Roblox sign in");
-  (void)launched.process->SetVisible(true);
-
-  std::vector<mocktail::runtime::WebViewHelperEvent> events;
-  while (true) {
-    {
-      std::lock_guard<std::mutex> lock(context->mutex);
-      if (context->finished) {
-        break;
-      }
-    }
-    if (launched.process->DrainEvents(&events)) {
-      for (const auto& event : events) {
-        if (event.type ==
-            mocktail::runtime::WebViewHelperEventType::kRobloxCookie) {
-          std::lock_guard<std::mutex> lock(context->mutex);
-          context->captured_cookie = event.payload;
-          (void)launched.process->RequestClose();
-          break;
-        }
-      }
-      events.clear();
-    }
-    std::this_thread::sleep_for(std::chrono::milliseconds(30));
-  }
-
-  if (!context->captured_cookie.empty()) {
-    if (mocktail::runtime::PersistRobloxCookie(paths.cookie_file(),
-                                               context->captured_cookie)) {
-      mocktail::runtime::AuthRuntimeComposition new_comp =
-          mocktail::runtime::ComposeAuthRuntime(environment, paths,
-                                                auth_service, http_client);
-      if (new_comp.status ==
-          mocktail::runtime::AuthRuntimeStatus::kAuthenticated) {
-        *composition = std::move(new_comp);
-        std::cout << "  [auth] desktop sign-in successful; launching authenticated session\n";
-      }
-    }
-  } else {
-    std::cout << "  [auth] desktop sign-in window closed; continuing as guest\n";
-  }
 }
 
 void ConfigureHostDriverEnvironment() {
@@ -764,7 +479,7 @@ int main(int argc, char* argv[]) {
     if (mocktail::runtime::ParseRobloxLaunchUri(
             command_line.options.raw_launch_argument, &link_request)
             .ok()) {
-      g_launcher_link = command_line.options.raw_launch_argument;
+      SetLauncherLink(command_line.options.raw_launch_argument);
     }
   }
   RunLauncher(command_line.options, argc, argv);
@@ -1683,8 +1398,8 @@ int main(int argc, char* argv[]) {
     if (!external_launch_request.has_value() &&
         command_line.options.window_mode !=
             mocktail::runtime::WindowMode::kHeadless) {
-      PromptFirstLaunchSignIn(environment, paths, auth_service, http_client,
-                              &composition);
+      mocktail::runtime::PromptFirstLaunchSignIn(
+          environment, paths, auth_service, http_client, &composition);
     }
     composition.browser_tracker = browser_tracker_result.tracker_cookie;
     if (!composition) {
@@ -1805,16 +1520,15 @@ int main(int argc, char* argv[]) {
     android_window_callbacks.set_flags = &QueueAndroidWindowFlags;
     composition.jni_vm->SetAndroidWindowCallbacks(
         std::move(android_window_context), android_window_callbacks);
-    g_account_cookie_file = paths.cookie_file();
-    g_app_storage_file = app_storage_file;
+    ConfigureRestartPaths(paths.cookie_file(), app_storage_file);
     std::cout << "  [auth] account blob at startup length="
-              << mocktail::runtime::ReadRobloxAccountBlob(g_app_storage_file)
+              << mocktail::runtime::ReadRobloxAccountBlob(app_storage_file)
                      .size()
               << '\n';
-    composition.clear_web_view_cookie =
-        environment.Get(kSignedOutRestartVariable) == "1";
+    composition.clear_web_view_cookie = WasSignedOutRestart(environment);
     composition.jni_vm->SetRobloxAccountSwitchHandler(
-        composition.jni_vm.get(), &RequestAccountSwitchRestart);
+        composition.jni_vm.get(),
+        &mocktail::runtime::RequestAccountSwitchRestart);
     const mocktail::Status audio_status =
         mocktail::audio::InstallFmodJniAudioBridge(composition.jni_vm.get());
     if (!audio_status.ok()) {
@@ -1866,7 +1580,7 @@ int main(int argc, char* argv[]) {
   if (command_line.options.mode == mocktail::runtime::CommandMode::kRun &&
       !isolated_canary && !launched_for_join &&
       !ota_patches.empty() &&
-      environment.Get(kOtaRestartedVariable) != "1" &&
+      !WasRestartedAfterOtaPatches(environment) &&
       mocktail::runtime::CountUnrecordedOtaPatches(
           app_storage_file, OtaPatchBackupDirectory(app_storage_file),
           ota_patches) == 0) {
@@ -1918,7 +1632,8 @@ int main(int argc, char* argv[]) {
       command_line.options.mode == mocktail::runtime::CommandMode::kRun) {
     failure_dialog.MarkSuccessful();
     support_bundle_guard.Disarm();
-    if (ota_restart_watch.restart_requested() || g_account_switch_restart) {
+    if (ota_restart_watch.restart_requested() ||
+        AccountSwitchRestartRequested()) {
       session_log = mocktail::runtime::SessionLog();
       RestartNightcap(ota_restart_watch.restart_requested());
     }

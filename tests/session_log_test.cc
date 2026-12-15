@@ -23,50 +23,15 @@
 #include <unordered_map>
 #include <utility>
 
+#include "support/test_support.h"
+
 namespace mocktail {
 namespace runtime {
 namespace {
 
-class MapEnvironment final : public Environment {
- public:
-  explicit MapEnvironment(std::unordered_map<std::string, std::string> values)
-      : values_(std::move(values)) {}
-
-  std::optional<std::string> Get(std::string_view name) const override {
-    const auto found = values_.find(std::string(name));
-    return found == values_.end() ? std::nullopt
-                                  : std::optional<std::string>(found->second);
-  }
-
- private:
-  std::unordered_map<std::string, std::string> values_;
-};
-
-class TemporaryDirectory final {
- public:
-  TemporaryDirectory() {
-    char pattern[] = "/tmp/mocktail_session_log_XXXXXX";
-    const char* created = mkdtemp(pattern);
-    if (created != nullptr) root_ = created;
-  }
-
-  ~TemporaryDirectory() {
-    std::error_code error;
-    std::filesystem::remove_all(root_, error);
-  }
-
-  const std::filesystem::path& root() const { return root_; }
-
- private:
-  std::filesystem::path root_;
-};
-
-std::string ReadFile(const std::filesystem::path& path) {
-  std::ifstream input(path);
-  std::ostringstream contents;
-  contents << input.rdbuf();
-  return contents.str();
-}
+using nightcap_test::MapEnvironment;
+using nightcap_test::ReadFile;
+using nightcap_test::TemporaryDirectory;
 
 TEST(SessionLogTest, CapturesBothStreamsAndUpdatesLatest) {
   TemporaryDirectory temporary;

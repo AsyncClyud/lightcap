@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "runtime/runtime_config_bootstrap.h"
+#include "support/test_support.h"
 
 #ifndef MOCKTAIL_TEST_SOURCE_DIR
 #error "MOCKTAIL_TEST_SOURCE_DIR must point at the Mocktail source tree"
@@ -26,21 +27,8 @@ namespace mocktail {
 namespace runtime {
 namespace {
 
-class MapEnvironment final : public Environment {
- public:
-  explicit MapEnvironment(
-      std::unordered_map<std::string, std::string> values = {})
-      : values_(std::move(values)) {}
-
-  std::optional<std::string> Get(std::string_view name) const override {
-    const auto found = values_.find(std::string(name));
-    return found == values_.end() ? std::nullopt
-                                  : std::optional<std::string>(found->second);
-  }
-
- private:
-  std::unordered_map<std::string, std::string> values_;
-};
+using nightcap_test::MapEnvironment;
+using nightcap_test::ReadFile;
 
 // A bad value in the file is left out, or fails the load when it cannot be.
 // Either way the file did not load as written.
@@ -83,12 +71,6 @@ class TemporaryDirectory {
  private:
   std::filesystem::path path_;
 };
-
-std::string ReadFile(const std::filesystem::path& path) {
-  std::ifstream input(path, std::ios::binary);
-  return std::string(std::istreambuf_iterator<char>(input),
-                     std::istreambuf_iterator<char>());
-}
 
 TEST(RuntimeConfigBootstrapTest, CreatesCompletePrivateFirstRunFile) {
   TemporaryDirectory temporary;

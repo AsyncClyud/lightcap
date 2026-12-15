@@ -10,6 +10,8 @@
 #include <memory>
 #include <vector>
 
+#include "overlay_layer_slots.h"
+
 namespace mocktail::graphics {
 namespace {
 
@@ -83,6 +85,32 @@ TEST(GlesTextOverlayCompositorTest, InactiveNeedsNeitherWindowNorGlContext) {
   GlesTextOverlayCompositor compositor({MayPresent, Query, Copy});
   EXPECT_TRUE(compositor.Draw(nullptr));
   EXPECT_EQ(g_queries, 0);
+}
+
+TEST(GlesTextOverlayCompositorTest, TrimsLayersToTheTextureBudgetInOrder) {
+  std::array<MocktailTextOverlayFrameInfo, 4> frames{};
+  frames[0].revision = 10;
+  frames[0].rgba_bytes = 20;
+  frames[1].revision = 20;
+  frames[1].rgba_bytes = 50;
+  frames[2].revision = 30;
+  frames[2].rgba_bytes = 30;
+  frames[3].revision = 40;
+  frames[3].rgba_bytes = 14;
+  bool dropped = false;
+  EXPECT_EQ(TrimOverlayLayersToBudget(frames.data(), frames.size(), 64,
+                                      &dropped),
+            3u);
+  EXPECT_TRUE(dropped);
+  EXPECT_EQ(frames[0].revision, 10u);
+  EXPECT_EQ(frames[1].revision, 30u);
+  EXPECT_EQ(frames[2].revision, 40u);
+
+  dropped = true;
+  EXPECT_EQ(TrimOverlayLayersToBudget(frames.data(), 2, 64, &dropped), 2u);
+  EXPECT_FALSE(dropped);
+  EXPECT_EQ(TrimOverlayLayersToBudget(frames.data(), 0, 64, &dropped), 0u);
+  EXPECT_FALSE(dropped);
 }
 
 class GlesTextOverlayRenderingTest : public ::testing::Test {
@@ -371,6 +399,43 @@ TEST_F(GlesTextOverlayRenderingTest, SkipsABadLayerAndCachesEachLayer) {
   g_layers.clear();
   Clear();
   EXPECT_TRUE(layered.Draw(window));
+  EXPECT_EQ(Pixel(121, 81), (std::array<std::uint8_t, 4>{0, 0, 255, 255}));
+  EXPECT_EQ(GL(GetError)(), GLenum{GL_NO_ERROR});
+}
+
+TEST_F(GlesTextOverlayRenderingTest, ReleasesHiddenTexturesAndReloadsOnShow) {
+  ASSERT_TRUE(compositor->Draw(window));
+  ASSERT_EQ(g_copies, 1);
+  Clear();
+  g_active = false;
+  EXPECT_TRUE(compositor->Draw(window));
+  EXPECT_TRUE(compositor->Draw(window));
+  g_active = true;
+  ASSERT_TRUE(compositor->Draw(window));
+  EXPECT_EQ(g_copies, 2);
+  EXPECT_EQ(Pixel(32, 16), (std::array<std::uint8_t, 4>{128, 0, 127, 255}));
+  EXPECT_EQ(GL(GetError)(), GLenum{GL_NO_ERROR});
+}
+
+TEST_F(GlesTextOverlayRenderingTest, ReleasesUnusedLayerTextures) {
+  g_layer_pixels.clear();
+  const auto red = Layer(10, 16, 8, 2, {255, 0, 0, 255});
+  const auto green = Layer(20, 16, 8, 1, {0, 255, 0, 255});
+  const auto blue = Layer(30, 60, 40, 1, {0, 0, 255, 255});
+  g_layers = {red, green, blue};
+  GlesTextOverlayCompositor layered(
+      GlesTextOverlaySource{MayPresent, Query, CopyLayer, QueryLayers});
+  ASSERT_TRUE(layered.Draw(window));
+  ASSERT_EQ(g_copies, 3);
+
+  g_layers = {red, blue};
+  ASSERT_TRUE(layered.Draw(window));
+  EXPECT_EQ(g_copies, 3);
+
+  g_layers = {red, green, blue};
+  ASSERT_TRUE(layered.Draw(window));
+  EXPECT_EQ(g_copies, 4);
+  EXPECT_EQ(Pixel(33, 17), (std::array<std::uint8_t, 4>{0, 255, 0, 255}));
   EXPECT_EQ(Pixel(121, 81), (std::array<std::uint8_t, 4>{0, 0, 255, 255}));
   EXPECT_EQ(GL(GetError)(), GLenum{GL_NO_ERROR});
 }

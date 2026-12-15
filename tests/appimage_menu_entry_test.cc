@@ -1,6 +1,7 @@
 #include "runtime/appimage_menu_entry.h"
 
 #include <gtest/gtest.h>
+
 #include <sys/stat.h>
 
 #include <algorithm>
@@ -14,26 +15,15 @@
 #include <unordered_map>
 #include <utility>
 
+#include "support/test_support.h"
+
 namespace mocktail {
 namespace runtime {
 namespace {
 
+using nightcap_test::MapEnvironment;
+
 namespace fs = std::filesystem;
-
-class MapEnvironment final : public Environment {
- public:
-  explicit MapEnvironment(std::unordered_map<std::string, std::string> values)
-      : values_(std::move(values)) {}
-
-  std::optional<std::string> Get(std::string_view name) const override {
-    const auto found = values_.find(std::string(name));
-    return found == values_.end() ? std::nullopt
-                                  : std::optional<std::string>(found->second);
-  }
-
- private:
-  std::unordered_map<std::string, std::string> values_;
-};
 
 std::string Read(const fs::path& path) {
   std::ifstream input(path);

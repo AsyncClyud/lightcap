@@ -2,6 +2,7 @@
 #include "runtime/runtime_paths.h"
 
 #include "compat/guest_abi.h"
+#include "support/test_support.h"
 
 #include <gtest/gtest.h>
 #include <unistd.h>
@@ -20,42 +21,8 @@ namespace mocktail {
 namespace runtime {
 namespace {
 
-class MapEnvironment final : public Environment {
- public:
-  explicit MapEnvironment(
-      std::unordered_map<std::string, std::string> values = {})
-      : values_(std::move(values)) {}
-
-  std::optional<std::string> Get(std::string_view name) const override {
-    const auto found = values_.find(std::string(name));
-    return found == values_.end() ? std::nullopt
-                                  : std::optional<std::string>(found->second);
-  }
-
- private:
-  std::unordered_map<std::string, std::string> values_;
-};
-
-class TemporaryDirectory {
- public:
-  TemporaryDirectory() {
-    char pattern[] = "/tmp/mocktail_runtime_paths_XXXXXX";
-    char* created = mkdtemp(pattern);
-    if (created != nullptr) {
-      path_ = created;
-    }
-  }
-
-  ~TemporaryDirectory() {
-    std::error_code error;
-    std::filesystem::remove_all(path_, error);
-  }
-
-  const std::filesystem::path& path() const { return path_; }
-
- private:
-  std::filesystem::path path_;
-};
+using nightcap_test::MapEnvironment;
+using nightcap_test::TemporaryDirectory;
 
 class ScopedProcessEnvironment {
  public:

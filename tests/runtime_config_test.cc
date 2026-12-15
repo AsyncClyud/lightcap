@@ -11,27 +11,13 @@
 #include <utility>
 #include <vector>
 
+#include "support/test_support.h"
+
 namespace mocktail {
 namespace runtime {
 namespace {
 
-class MapEnvironment final : public Environment {
- public:
-  explicit MapEnvironment(
-      std::unordered_map<std::string, std::string> values = {})
-      : values_(std::move(values)) {}
-
-  std::optional<std::string> Get(std::string_view name) const override {
-    const auto found = values_.find(std::string(name));
-    if (found == values_.end()) {
-      return std::nullopt;
-    }
-    return found->second;
-  }
-
- private:
-  std::unordered_map<std::string, std::string> values_;
-};
+using nightcap_test::MapEnvironment;
 
 TEST(RuntimeConfigTest, UsesSupportedDefaults) {
   const MapEnvironment environment;

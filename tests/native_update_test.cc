@@ -43,28 +43,13 @@
 #include "update/update_config.h"
 #include "update/update_coordinator.h"
 #include "update/zip_archive.h"
+#include "support/test_support.h"
 
 namespace mocktail::update {
 namespace {
 
-class TemporaryDirectory final {
- public:
-  TemporaryDirectory() {
-    char pattern[] = "/tmp/mocktail_native_update_XXXXXX";
-    const char* created = mkdtemp(pattern);
-    if (created != nullptr) root_ = created;
-  }
-
-  ~TemporaryDirectory() {
-    std::error_code error;
-    std::filesystem::remove_all(root_, error);
-  }
-
-  const std::filesystem::path& root() const { return root_; }
-
- private:
-  std::filesystem::path root_;
-};
+using nightcap_test::ReadFile;
+using nightcap_test::TemporaryDirectory;
 
 void Write(const std::filesystem::path& path, std::string_view contents) {
   std::filesystem::create_directories(path.parent_path());
@@ -72,12 +57,6 @@ void Write(const std::filesystem::path& path, std::string_view contents) {
   // Approval artifacts are rejected when group or world writable, which a
   // permissive umask would otherwise leave them.
   chmod(path.c_str(), 0600);
-}
-
-std::string ReadFile(const std::filesystem::path& path) {
-  std::ifstream input(path, std::ios::binary);
-  return std::string(std::istreambuf_iterator<char>(input),
-                     std::istreambuf_iterator<char>());
 }
 
 std::string MetadataRecord(std::string_view version_name,

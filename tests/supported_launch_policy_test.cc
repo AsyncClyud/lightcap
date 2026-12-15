@@ -13,9 +13,13 @@
 #include <string>
 #include <vector>
 
+#include "support/test_support.h"
+
 namespace mocktail {
 namespace runtime {
 namespace {
+
+using nightcap_test::WriteFile;
 
 int RunPolicyProbe(bool interactive, bool explicit_override) {
   for (const char* name :
@@ -424,11 +428,6 @@ std::filesystem::path MakeTempDir() {
   const char* made = mkdtemp(pattern.data());
   return made != nullptr ? std::filesystem::path(made)
                          : std::filesystem::path();
-}
-
-void WriteFile(const std::filesystem::path& path, const std::string& text) {
-  std::filesystem::create_directories(path.parent_path());
-  std::ofstream(path) << text;
 }
 
 TEST(HostIcdLibraryTest, HostLibraryDirectoriesFollowLdSoConfIncludes) {

@@ -18,28 +18,14 @@
 #include <thread>
 #include <vector>
 
+#include "support/test_support.h"
+
 namespace mocktail {
 namespace runtime {
 namespace {
 
-class TemporaryDirectory final {
-public:
-  TemporaryDirectory() {
-    char pattern[] = "/tmp/mocktail_webview_launcher_XXXXXX";
-    char *created = mkdtemp(pattern);
-    if (created != nullptr) {
-      path_ = created;
-    }
-  }
-  ~TemporaryDirectory() {
-    std::error_code error;
-    std::filesystem::remove_all(path_, error);
-  }
-  const std::filesystem::path &path() const { return path_; }
-
-private:
-  std::filesystem::path path_;
-};
+using nightcap_test::ReadFile;
+using nightcap_test::TemporaryDirectory;
 
 class ScopedVariable final {
 public:
@@ -67,12 +53,6 @@ bool WriteExecutable(const std::filesystem::path &path,
   output << body;
   output.close();
   return output.good() && chmod(path.c_str(), 0700) == 0;
-}
-
-std::string ReadFile(const std::filesystem::path& path) {
-  std::ifstream input(path, std::ios::binary);
-  return std::string(std::istreambuf_iterator<char>(input),
-                     std::istreambuf_iterator<char>());
 }
 
 bool WaitForFile(const std::filesystem::path &path,
