@@ -674,9 +674,11 @@ constexpr VkDeviceSize kStagingAlignment = 256;
 // Empty blocks kept for reuse, counted in block sizes; the rest are
 // destroyed.
 constexpr VkDeviceSize kIdleStagingBlocks = 4;
-// Decode batches kept for their buffers once they complete, and how long an
-// idle dispatcher holds their grow-only buffers before releasing them.
+// Decode batches kept for their buffers once they complete, how long an
+// idle dispatcher holds their grow-only buffers before releasing them, and
+// how many bytes of spare buffers are kept across all batches.
 constexpr std::size_t kMaxSpareBatches = 8;
+constexpr std::size_t kMaxSpareBatchBytes = 64 * 1024 * 1024;
 constexpr std::chrono::seconds kSpareBatchIdleTime(2);
 // Device-local staging for one GPU upload is capped at this many blocks,
 // 128 MiB at the default block size.
@@ -1023,6 +1025,10 @@ struct DecodeBatch {
   // decodes first, so the pointers stay dereferenceable.
   std::vector<const std::uint8_t*> deferred_sources;
   std::vector<BlockCopy> block_copies;
+
+  std::size_t RetainedBytes() const {
+    return source.size() + decoded.capacity();
+  }
 };
 
 std::atomic<unsigned> g_image_logs{0};
@@ -1517,6 +1523,27 @@ struct VulkanEtc2Emulation::State {
   };
   ParkedGpuDecoder parked_gpu;
   std::unordered_map<VkImage, ImageRecord> images;
+  // Counts of `images` keys per hash slot, read by LookupImage without
+  // `mutex` so copies and views of non-emulated images skip the lock. A
+  // nonzero slot still confirms the exact key under the lock.
+  static constexpr std::size_t kImageFilterSlots = std::size_t{1} << 16;
+  std::unique_ptr<std::atomic<std::uint16_t>[]> image_filter{
+      new std::atomic<std::uint16_t>[kImageFilterSlots]()};
+  std::atomic<std::size_t> image_count{0};
+  static std::size_t ImageSlot(VkImage image) {
+    std::uint64_t key = reinterpret_cast<std::uintptr_t>(image);
+    key ^= key >> 29;
+    return static_cast<std::size_t>((key * 0x9E3779B97F4A7C15ull) >> 48);
+  }
+  // Called with `mutex` held around the matching map insertion or erase.
+  void NoteImageAdded(VkImage image) {
+    image_filter[ImageSlot(image)].fetch_add(1, std::memory_order_release);
+    image_count.store(images.size(), std::memory_order_release);
+  }
+  void NoteImageRemoved(VkImage image) {
+    image_filter[ImageSlot(image)].fetch_sub(1, std::memory_order_release);
+    image_count.store(images.size(), std::memory_order_release);
+  }
   // Destroyed images a queued batch may still look up, by that batch's
   // ticket. A new image that reuses the handle waits for it first, so it
   // never takes the old image's kept blocks or override.
@@ -3220,7 +3247,8 @@ struct VulkanEtc2Emulation::State {
     return command_buffer;
   }
 
-  std::vector<VkCommandBuffer> GpuDecodeCommands(
+  // Called with `mutex` held; records GPU decode commands where needed.
+  std::vector<VkCommandBuffer> GpuDecodeCommandsLocked(
       const VkCommandBuffer* command_buffers, std::uint32_t count,
       VkQueue queue) {
     std::vector<VkCommandBuffer> out;
@@ -3230,7 +3258,6 @@ struct VulkanEtc2Emulation::State {
     std::int64_t compressed_bytes = 0;
     std::int64_t decoded_bytes = 0;
     std::int64_t recorded_buffers = 0;
-    std::lock_guard<std::mutex> lock(mutex);
     const auto queue_record = queue_families.find(queue);
     const auto add = [&](VkCommandBuffer command_buffer) {
       const auto record = commands.find(command_buffer);
@@ -3355,6 +3382,10 @@ struct VulkanEtc2Emulation::State {
     if (!dev.emulated) {
       return false;
     }
+    if (image_count.load(std::memory_order_acquire) == 0 ||
+        image_filter[ImageSlot(image)].load(std::memory_order_acquire) == 0) {
+      return false;
+    }
     std::lock_guard<std::mutex> lock(mutex);
     const auto found = images.find(image);
     if (found == images.end()) {
@@ -3381,13 +3412,16 @@ struct VulkanEtc2Emulation::State {
   std::condition_variable queue_done;
   std::deque<std::unique_ptr<DecodeBatch>> queue;
   std::vector<std::unique_ptr<DecodeBatch>> spare_batches;
+  // Sum of RetainedBytes() over `spare_batches`; guarded by queue_mutex.
+  std::size_t spare_batch_bytes = 0;
   std::uint64_t issued_ticket = 0;
   // Written under queue_mutex; atomic so a satisfied wait skips the lock.
   std::atomic<std::uint64_t> completed_ticket{0};
   bool stopping = false;
   std::thread dispatcher;
 
-  // Recycles a batch's buffers; they only grow, as the scratch buffers do.
+  // Recycles a batch's buffers; they only grow, as the scratch buffers do,
+  // within kMaxSpareBatchBytes across the spare batches.
   std::unique_ptr<DecodeBatch> AcquireBatch() {
     std::lock_guard<std::mutex> lock(queue_mutex);
     if (spare_batches.empty()) {
@@ -3395,7 +3429,10 @@ struct VulkanEtc2Emulation::State {
     }
     std::unique_ptr<DecodeBatch> batch = std::move(spare_batches.back());
     spare_batches.pop_back();
+    spare_batch_bytes -= std::min(spare_batch_bytes, batch->RetainedBytes());
     batch->uploads.clear();
+    batch->deferred_sources.clear();
+    batch->block_copies.clear();
     return batch;
   }
 
@@ -3431,6 +3468,7 @@ struct VulkanEtc2Emulation::State {
                          lock, kSpareBatchIdleTime,
                          [this] { return stopping || !queue.empty(); })) {
             expired.swap(spare_batches);
+            spare_batch_bytes = 0;
           }
         }
         if (queue.empty()) {
@@ -3454,7 +3492,11 @@ struct VulkanEtc2Emulation::State {
       {
         std::lock_guard<std::mutex> lock(queue_mutex);
         completed_ticket.store(batch->ticket, std::memory_order_release);
-        if (spare_batches.size() < kMaxSpareBatches) {
+        const std::size_t retained = batch->RetainedBytes();
+        if (spare_batches.size() < kMaxSpareBatches &&
+            retained <= kMaxSpareBatchBytes &&
+            spare_batch_bytes <= kMaxSpareBatchBytes - retained) {
+          spare_batch_bytes += retained;
           spare_batches.push_back(std::move(batch));
         }
         queue_done.notify_all();
@@ -4184,15 +4226,17 @@ void VulkanEtc2Emulation::DestroyDevice(VkDevice device,
     }
     for (auto it = state_->images.begin(); it != state_->images.end();) {
       if (it->second.device == device) {
+        const VkImage image = it->first;
         state_->texture_bytes.compressed -= it->second.bytes.compressed;
         state_->texture_bytes.decoded -= it->second.bytes.decoded;
         if (it->second.scale > 1) {
           state_->upscaled_bytes -= it->second.bytes.decoded;
         }
         if (it->second.top != 0) {
-          destroyed.push_back(it->first);
+          destroyed.push_back(image);
         }
         it = state_->images.erase(it);
+        state_->NoteImageRemoved(image);
       } else {
         ++it;
       }
@@ -4403,7 +4447,8 @@ VkResult VulkanEtc2Emulation::CreateImage(VkDevice device,
     std::string memory_log;
     {
       std::lock_guard<std::mutex> lock(state_->mutex);
-      ImageRecord& record = state_->images[*image];
+      auto [record_it, inserted] = state_->images.try_emplace(*image);
+      ImageRecord& record = record_it->second;
       record = {};
       record.device = device;
       record.format = format;
@@ -4418,6 +4463,9 @@ VkResult VulkanEtc2Emulation::CreateImage(VkDevice device,
       record.fast_encode = fast;
       record.may_override = may_override;
       record.asked_scale = asked_scale;
+      if (inserted) {
+        state_->NoteImageAdded(*image);
+      }
       state_->texture_bytes.compressed += bytes.compressed;
       state_->texture_bytes.decoded += bytes.decoded;
       // A failed BC image creation leaves the image decoded, larger than the
@@ -4500,6 +4548,7 @@ void VulkanEtc2Emulation::DestroyImage(VkDevice device, VkImage image,
           state_->upscaled_bytes -= it->second.bytes.decoded;
         }
         state_->images.erase(it);
+        state_->NoteImageRemoved(image);
         totals = state_->texture_bytes;
         now = TraceClockNanos();
         changed = true;
@@ -6175,8 +6224,6 @@ Etc2SubmitWait VulkanEtc2Emulation::PrepareSubmit(
       !state_->has_commands.load(std::memory_order_acquire)) {
     return result;
   }
-  result.decode_commands =
-      state_->GpuDecodeCommands(command_buffers, count, queue);
   struct Work {
     PendingUpload upload;
     std::uint8_t* source = nullptr;
@@ -6190,6 +6237,8 @@ Etc2SubmitWait VulkanEtc2Emulation::PrepareSubmit(
   std::uint64_t submit_order = 0;
   {
     std::lock_guard<std::mutex> lock(state_->mutex);
+    result.decode_commands =
+        state_->GpuDecodeCommandsLocked(command_buffers, count, queue);
     // A secondary's orders sit where vkCmdExecuteCommands recorded it.
     auto collect = [this, &work, &block_copies](VkCommandBuffer command_buffer,
                                                 std::uint64_t base) {
@@ -6335,13 +6384,10 @@ Etc2SubmitWait VulkanEtc2Emulation::PrepareSubmit(
     std::uint8_t* data = nullptr;
   };
   std::unordered_map<VkDeviceMemory, TemporaryMapping> temporary;
-  struct Copy {
-    const std::uint8_t* source = nullptr;
-    VkDeviceSize compressed = 0;
-    VkDeviceSize decoded = 0;
-  };
-  std::vector<Copy> copies;
-  std::vector<const PendingUpload*> copied_uploads;
+  std::vector<PendingUpload> uploads;
+  std::vector<const std::uint8_t*> sources;
+  uploads.reserve(work.size());
+  sources.reserve(work.size());
   VkDeviceSize compressed_total = 0;
   VkDeviceSize decoded_total = 0;
   for (const Work& item : work) {
@@ -6366,12 +6412,12 @@ Etc2SubmitWait VulkanEtc2Emulation::PrepareSubmit(
       }
       source = found->second.data + item.memory_offset;
     }
-    copies.push_back({source, upload.compressed, upload.decoded});
-    copied_uploads.push_back(&upload);
+    uploads.push_back(upload);
+    sources.push_back(source);
     compressed_total += upload.compressed;
     decoded_total += upload.decoded;
   }
-  trace_scope.Arg("uploads", static_cast<std::int64_t>(copies.size()));
+  trace_scope.Arg("uploads", static_cast<std::int64_t>(uploads.size()));
   trace_scope.Arg("compressed_bytes",
                   static_cast<std::int64_t>(compressed_total));
   trace_scope.Arg("decoded_bytes", static_cast<std::int64_t>(decoded_total));
@@ -6380,17 +6426,6 @@ Etc2SubmitWait VulkanEtc2Emulation::PrepareSubmit(
   if (async) {
     batch = state_->AcquireBatch();
     batch->device = batch_device;
-  }
-  // Owned copies, so the decode never reads the caller's stack.
-  std::vector<PendingUpload> uploads;
-  uploads.reserve(copied_uploads.size());
-  for (const PendingUpload* upload : copied_uploads) {
-    uploads.push_back(*upload);
-  }
-  std::vector<const std::uint8_t*> sources;
-  sources.reserve(copies.size());
-  for (const Copy& copy : copies) {
-    sources.push_back(copy.source);
   }
 
   // Reading the application's staging means reading write-combined memory,

@@ -487,22 +487,11 @@ class DecodePool {
 
 void DecodeEtcJobs(EtcDecodeJob* jobs, std::size_t count,
                    unsigned worker_count) {
-  if (jobs == nullptr) {
+  if (jobs == nullptr || count == 0) {
     return;
   }
-  DecodeBandQueue queue;
-  std::vector<DecodeBand>& bands = queue.bands;
-  std::size_t estimated_bands = 0;
-  for (std::size_t index = 0; index < count; ++index) {
-    const EtcDecodeJob& job = jobs[index];
-    const std::uint32_t blocks_wide = (job.width + 3) / 4;
-    const std::uint32_t blocks_high = (job.height + 3) / 4;
-    const std::uint32_t rows_per_band = static_cast<std::uint32_t>(
-        std::max<std::uint64_t>(1, kBlocksPerBand / (blocks_wide ? blocks_wide : 1)));
-    estimated_bands += (blocks_high + rows_per_band - 1) / (rows_per_band ? rows_per_band : 1);
-  }
-  bands.reserve(estimated_bands);
   std::uint64_t total_blocks = 0;
+  std::size_t estimated_bands = 0;
   for (std::size_t index = 0; index < count; ++index) {
     EtcDecodeJob& job = jobs[index];
     job.ok = ImageFits(job.format, job.source, job.source_bytes, job.width,
@@ -514,17 +503,44 @@ void DecodeEtcJobs(EtcDecodeJob* jobs, std::size_t count,
     const std::uint32_t blocks_high = (job.height + 3) / 4;
     const std::uint32_t rows_per_band = static_cast<std::uint32_t>(
         std::max<std::uint64_t>(1, kBlocksPerBand / blocks_wide));
+    estimated_bands += (blocks_high + rows_per_band - 1) / rows_per_band;
+    total_blocks += static_cast<std::uint64_t>(blocks_wide) * blocks_high;
+  }
+  // Small batches, and batches that fit in one band, decode inline without
+  // building the band queue or going through the worker pool.
+  if (total_blocks < kParallelMinimumBlocks || estimated_bands <= 1 ||
+      worker_count <= 1) {
+    for (std::size_t index = 0; index < count; ++index) {
+      EtcDecodeJob& job = jobs[index];
+      if (!job.ok) {
+        continue;
+      }
+      job.ok = DecodeEtcImage(job.format, job.source, job.source_bytes,
+                              job.width, job.height, job.destination,
+                              job.destination_bytes);
+    }
+    return;
+  }
+  DecodeBandQueue queue;
+  std::vector<DecodeBand>& bands = queue.bands;
+  bands.reserve(estimated_bands);
+  for (std::size_t index = 0; index < count; ++index) {
+    EtcDecodeJob& job = jobs[index];
+    if (!job.ok) {
+      continue;
+    }
+    const std::uint32_t blocks_wide = (job.width + 3) / 4;
+    const std::uint32_t blocks_high = (job.height + 3) / 4;
+    const std::uint32_t rows_per_band = static_cast<std::uint32_t>(
+        std::max<std::uint64_t>(1, kBlocksPerBand / blocks_wide));
     for (std::uint32_t row = 0; row < blocks_high; row += rows_per_band) {
       bands.push_back(
           {&job, row, std::min(rows_per_band, blocks_high - row)});
     }
-    total_blocks += static_cast<std::uint64_t>(blocks_wide) * blocks_high;
   }
 
-  const std::size_t threads =
-      total_blocks < kParallelMinimumBlocks
-          ? 1
-          : std::min<std::size_t>(std::max(worker_count, 1U), bands.size());
+  const std::size_t threads = std::min<std::size_t>(
+      std::max(worker_count, 1U), bands.size());
   RunOnDecodeWorkers(
       [](void* context) { static_cast<DecodeBandQueue*>(context)->Run(); },
       &queue, static_cast<unsigned>(threads));

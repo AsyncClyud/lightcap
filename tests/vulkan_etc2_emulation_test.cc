@@ -2125,6 +2125,66 @@ TEST(VulkanEtc2EmulationTest, ForgetsTopLevelsWithTheirDevice) {
   EXPECT_EQ(g_image_barriers[0].subresourceRange.levelCount, 4u);
 }
 
+TEST(VulkanEtc2EmulationTest, ForgetsImagesWithTheirDevice) {
+  const VkDevice device = FakeHandle<VkDevice>(0x2c);
+  auto emulation =
+      UpscalingEmulation("4", device, FakeHandle<VkPhysicalDevice>(0x3c));
+  const VkImage old_image = CreateEtc2Image(*emulation, device, 8, 4);
+  emulation->DestroyDevice(device);
+  emulation->RegisterDevice(device, FakeHandle<VkPhysicalDevice>(0x3c), true,
+                            CoherentMemory(), FakeGetDeviceProcAddr);
+
+  const VkImage fresh_image = CreateEtc2Image(*emulation, device, 8, 4);
+  const auto view_range = [&](VkImage image) {
+    VkImageViewCreateInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    info.image = image;
+    info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    info.format = VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK;
+    info.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 4, 0, 1};
+    VkImageView view = VK_NULL_HANDLE;
+    EXPECT_EQ(emulation->CreateImageView(device, &info, nullptr, &view),
+              VK_SUCCESS);
+    return g_view_range;
+  };
+  EXPECT_EQ(view_range(fresh_image).levelCount, 6u);
+  EXPECT_EQ(view_range(old_image).levelCount, 4u);
+}
+
+// The lock-free presence filter must forget destroyed handles and count them
+// again when a later image reuses the handle.
+TEST(VulkanEtc2EmulationTest, ImageLookupFilterFollowsDestroyedAndReusedHandles) {
+  const VkDevice device = FakeHandle<VkDevice>(0x2c);
+  auto emulation =
+      UpscalingEmulation("4", device, FakeHandle<VkPhysicalDevice>(0x3c));
+  const auto view_range = [&](VkImage image) {
+    VkImageViewCreateInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    info.image = image;
+    info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    info.format = VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK;
+    info.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 4, 0, 1};
+    VkImageView view = VK_NULL_HANDLE;
+    EXPECT_EQ(emulation->CreateImageView(device, &info, nullptr, &view),
+              VK_SUCCESS);
+    return g_view_range;
+  };
+
+  constexpr std::uintptr_t kReusedHandle = 0x4f0;
+  g_next_image = kReusedHandle;
+  const VkImage first = CreateEtc2Image(*emulation, device, 8, 4);
+  ASSERT_EQ(first, FakeHandle<VkImage>(kReusedHandle));
+  EXPECT_EQ(view_range(first).levelCount, 6u);
+  emulation->DestroyImage(device, first, nullptr);
+  EXPECT_EQ(view_range(first).levelCount, 4u);
+
+  g_next_image = kReusedHandle;
+  const VkImage second = CreateEtc2Image(*emulation, device, 8, 4);
+  ASSERT_EQ(second, first);
+  EXPECT_EQ(view_range(second).levelCount, 6u);
+  emulation->DestroyImage(device, second, nullptr);
+}
+
 TEST(VulkanEtc2EmulationTest, ReusesStagingBuffersAcrossCommandBuffers) {
   const VkDevice device = FakeHandle<VkDevice>(0x17);
   const VkBuffer source = FakeHandle<VkBuffer>(0x207);

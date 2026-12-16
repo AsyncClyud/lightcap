@@ -289,6 +289,24 @@ TEST(Etc2DecoderTest, DecodesManySmallJobsLikeSerialDecode) {
   }
 }
 
+// A job that fills exactly one band used to take the worker-pool path just to
+// hand the whole image to one thread. It still has to match the serial decode.
+TEST(Etc2DecoderTest, DecodesAOneBandJobLikeSerialDecode) {
+  constexpr std::uint32_t kWidth = 256;
+  constexpr std::uint32_t kHeight = 256;
+  const std::vector<std::uint8_t> source =
+      RandomBlocks(EtcFormat::kEtc2Rgb8, kWidth, kHeight, 29);
+  const std::vector<std::uint8_t> expected =
+      Decode(EtcFormat::kEtc2Rgb8, source, kWidth, kHeight);
+  std::vector<std::uint8_t> output(expected.size(), 0xAB);
+  EtcDecodeJob job{EtcFormat::kEtc2Rgb8, source.data(), source.size(),
+                   kWidth,             kHeight,       output.data(),
+                   output.size()};
+  DecodeEtcJobs(&job, 1, 8);
+  ASSERT_TRUE(job.ok);
+  EXPECT_EQ(output, expected);
+}
+
 // The workers outlive each batch, so a later batch must find them idle.
 TEST(Etc2DecoderTest, DecodesCorrectlyAcrossRepeatedBatches) {
   constexpr std::uint32_t kWidth = 260;
