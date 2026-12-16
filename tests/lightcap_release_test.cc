@@ -53,11 +53,11 @@ TEST(LightcapRelease, SignatureFromTheReleaseKeyVerifies) {
 TEST(LightcapRelease, OpensslCommandSignatureVerifies) {
   const std::string public_pem =
       "-----BEGIN PUBLIC KEY-----\n"
-      "MCowBQYDK2VwAyEAJQUlTw34vZAtCkwe48D6RZSfofKp3gSMBaMTWb7lJGw=\n"
+      "MCowBQYDK2VwAyEAmEEgoN8mxM/SewFPH44su3Q3S8thzdyuNjNZqqSAVws=\n"
       "-----END PUBLIC KEY-----\n";
   const std::string hex =
-      "2228d5274d8fa3a3adf08e6a64749740b50a6b008f9575a03f824e6dd6e795fa"
-      "be48dfe8546dfa178f39ac0859122912a6d445618d9cff732bfc7c507dce990c";
+      "5d709b9527556b5679f138e187cb14f4475f8dd9ed308ee2bebf7537e15501c7"
+      "692699bfde37af0dee024a50c8b11ef68c74a4cff3ff4f313a5103a298614305";
   std::string signature;
   for (std::size_t i = 0; i < hex.size(); i += 2) {
     signature.push_back(
