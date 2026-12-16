@@ -9,6 +9,7 @@
 /cmake-build-*/
 /out/
 /dist/
+/AppImages/
 /bin/
 /lib/
 /CMakeFiles/

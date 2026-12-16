@@ -167,7 +167,7 @@ TEST(JniOnLoadWatchdogTest, ZeroTimeoutTurnsItOff) {
 TEST(JniOnLoadWatchdogTest, MessagesNameTheLimitAndHowToRaiseIt) {
   EXPECT_EQ(JniOnLoadSlowWarning(kJniOnLoadSlowWarningMs, 30000),
             "  [jvm] JNI_OnLoad still running after 3 s (slow disk?); "
-            "Nightcap stops it at 30 s\n");
+            "Lightcap stops it at 30 s\n");
   EXPECT_EQ(JniOnLoadTimeoutLogLine(30000),
             "[FATAL] JNI_OnLoad did not finish within 30 s. On a slow disk, "
             "raise MOCKTAIL_JNI_ONLOAD_TIMEOUT_MS (in ms; 0 turns the limit "

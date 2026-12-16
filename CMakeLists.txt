@@ -217,9 +217,9 @@ add_library(mocktail_update STATIC
   src/update/file_lock.cc
   src/update/http_download.cc
   src/update/host_abi_deriver.cc
-  src/update/nightcap_install_method.cc
-  src/update/nightcap_release.cc
-  src/update/nightcap_self_update.cc
+  src/update/lightcap_install_method.cc
+  src/update/lightcap_release.cc
+  src/update/lightcap_self_update.cc
   src/update/payload_integrity.cc
   src/update/payload_store.cc
   src/update/pinned_apk_provider.cc
@@ -246,18 +246,18 @@ target_link_libraries(mocktail_update PUBLIC
 mocktail_apply_compile_options(mocktail_update)
 
 set(MOCKTAIL_RELEASE_KEY
-  "${PROJECT_SOURCE_DIR}/packaging/release/nightcap-release.pub" CACHE FILEPATH
-  "Ed25519 public key (PEM) that signs each release's SHA256SUMS; without it Nightcap cannot update itself")
-set(_nightcap_release_key "")
+  "${PROJECT_SOURCE_DIR}/packaging/release/lightcap-release.pub" CACHE FILEPATH
+  "Ed25519 public key (PEM) that signs each release's SHA256SUMS; without it Lightcap cannot update itself")
+set(_lightcap_release_key "")
 if(EXISTS "${MOCKTAIL_RELEASE_KEY}")
-  file(READ "${MOCKTAIL_RELEASE_KEY}" _nightcap_release_key)
+  file(READ "${MOCKTAIL_RELEASE_KEY}" _lightcap_release_key)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     "${MOCKTAIL_RELEASE_KEY}")
 else()
-  message(STATUS "Nightcap: no release key at ${MOCKTAIL_RELEASE_KEY}; Nightcap updates are off in this build")
+  message(STATUS "Lightcap: no release key at ${MOCKTAIL_RELEASE_KEY}; Lightcap updates are off in this build")
 endif()
-file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/nightcap_release_key.h"
-  CONTENT "#pragma once\ninline constexpr char kNightcapReleasePublicKey[] = R\"key(@_nightcap_release_key@)key\";\n"
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/lightcap_release_key.h"
+  CONTENT "#pragma once\ninline constexpr char kLightcapReleasePublicKey[] = R\"key(@_lightcap_release_key@)key\";\n"
   @ONLY)
 
 add_executable(mocktail_updater src/update/main.cc)
@@ -448,9 +448,9 @@ target_compile_options(qjs PRIVATE -w)
 find_package(Threads REQUIRED)
 target_link_libraries(qjs PUBLIC Threads::Threads m)
 
-# Shared with Nightcap Mac, so it uses only the standard library and
+# Shared with Lightcap Mac, so it uses only the standard library and
 # nlohmann_json.
-add_library(nightcap_plugin_core STATIC
+add_library(lightcap_plugin_core STATIC
   src/plugins/core/capability.cc
   src/plugins/core/files.cc
   src/plugins/core/launch_layers.cc
@@ -461,46 +461,46 @@ add_library(nightcap_plugin_core STATIC
   src/plugins/core/state_store.cc
   src/plugins/core/wire.cc
 )
-add_library(Nightcap::PluginCore ALIAS nightcap_plugin_core)
-target_include_directories(nightcap_plugin_core PUBLIC include PRIVATE src)
-target_link_libraries(nightcap_plugin_core PUBLIC nlohmann_json::nlohmann_json)
-mocktail_apply_compile_options(nightcap_plugin_core)
+add_library(Lightcap::PluginCore ALIAS lightcap_plugin_core)
+target_include_directories(lightcap_plugin_core PUBLIC include PRIVATE src)
+target_link_libraries(lightcap_plugin_core PUBLIC nlohmann_json::nlohmann_json)
+mocktail_apply_compile_options(lightcap_plugin_core)
 
-add_library(nightcap_plugin_host STATIC
+add_library(lightcap_plugin_host STATIC
   src/plugins/host/fetch.cc
   src/plugins/host/host.cc
   src/plugins/host/launch.cc
   src/plugins/host/plugin_files.cc
 )
-add_library(Nightcap::PluginHost ALIAS nightcap_plugin_host)
-target_include_directories(nightcap_plugin_host PRIVATE src)
-target_link_libraries(nightcap_plugin_host PUBLIC Nightcap::PluginCore
+add_library(Lightcap::PluginHost ALIAS lightcap_plugin_host)
+target_include_directories(lightcap_plugin_host PRIVATE src)
+target_link_libraries(lightcap_plugin_host PUBLIC Lightcap::PluginCore
   Threads::Threads PRIVATE CURL::libcurl)
-mocktail_apply_compile_options(nightcap_plugin_host)
+mocktail_apply_compile_options(lightcap_plugin_host)
 
-add_executable(nightcap_plugins
+add_executable(lightcap_plugins
   src/plugins/helper/lockdown.cc
   src/plugins/helper/main.cc
   src/plugins/helper/runner.cc
   src/plugins/helper/sdk_source.cc
 )
-target_include_directories(nightcap_plugins PRIVATE src)
-target_link_libraries(nightcap_plugins PRIVATE Nightcap::PluginCore qjs)
-mocktail_apply_compile_options(nightcap_plugins)
+target_include_directories(lightcap_plugins PRIVATE src)
+target_link_libraries(lightcap_plugins PRIVATE Lightcap::PluginCore qjs)
+mocktail_apply_compile_options(lightcap_plugins)
 
 # "New plugin…" writes the TypeScript starter from these copies, so no install
 # rule has to ship docs/.
-set(NIGHTCAP_STARTER_DIR "${CMAKE_SOURCE_DIR}/docs/plugins/examples/typescript-starter")
-set(_nightcap_starter_cc "#include \"ui/plugin_starter.h\"\n\nnamespace mocktail {\nnamespace ui {\n\nconst std::vector<StarterFile>& PluginStarterFiles() {\n  static const std::vector<StarterFile> files = {\n")
-foreach(_starter_file plugin.json main.ts main.js nightcap-plugin.d.ts tsconfig.json README.md)
-  file(READ "${NIGHTCAP_STARTER_DIR}/${_starter_file}" _starter_contents)
+set(LIGHTCAP_STARTER_DIR "${CMAKE_SOURCE_DIR}/docs/plugins/examples/typescript-starter")
+set(_lightcap_starter_cc "#include \"ui/plugin_starter.h\"\n\nnamespace mocktail {\nnamespace ui {\n\nconst std::vector<StarterFile>& PluginStarterFiles() {\n  static const std::vector<StarterFile> files = {\n")
+foreach(_starter_file plugin.json main.ts main.js lightcap-plugin.d.ts tsconfig.json README.md)
+  file(READ "${LIGHTCAP_STARTER_DIR}/${_starter_file}" _starter_contents)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-               "${NIGHTCAP_STARTER_DIR}/${_starter_file}")
-  string(APPEND _nightcap_starter_cc
-         "      {\"${_starter_file}\", R\"nightcap_starter(${_starter_contents})nightcap_starter\"},\n")
+               "${LIGHTCAP_STARTER_DIR}/${_starter_file}")
+  string(APPEND _lightcap_starter_cc
+         "      {\"${_starter_file}\", R\"lightcap_starter(${_starter_contents})lightcap_starter\"},\n")
 endforeach()
-string(APPEND _nightcap_starter_cc "  };\n  return files;\n}\n\n}\n}\n")
-file(WRITE "${CMAKE_BINARY_DIR}/generated/plugin_starter.cc.in" "${_nightcap_starter_cc}")
+string(APPEND _lightcap_starter_cc "  };\n  return files;\n}\n\n}\n}\n")
+file(WRITE "${CMAKE_BINARY_DIR}/generated/plugin_starter.cc.in" "${_lightcap_starter_cc}")
 configure_file("${CMAKE_BINARY_DIR}/generated/plugin_starter.cc.in"
                "${CMAKE_BINARY_DIR}/generated/plugin_starter.cc" COPYONLY)
 
@@ -521,7 +521,7 @@ target_include_directories(mocktail_settings_model PUBLIC include)
 target_link_libraries(mocktail_settings_model PUBLIC
   Mocktail::Runtime
   Mocktail::Update
-  Nightcap::PluginCore
+  Lightcap::PluginCore
   mocktail_services
   PRIVATE PkgConfig::GIO
 )
@@ -768,32 +768,32 @@ target_link_libraries(mocktail_jni_onload_watchdog PUBLIC
 )
 mocktail_apply_compile_options(mocktail_jni_onload_watchdog)
 
-add_library(nightcap_media_watcher STATIC
-  src/plugins/nightcap/media_watcher.cc
+add_library(lightcap_media_watcher STATIC
+  src/plugins/lightcap/media_watcher.cc
 )
-target_include_directories(nightcap_media_watcher PUBLIC src)
-target_link_libraries(nightcap_media_watcher
+target_include_directories(lightcap_media_watcher PUBLIC src)
+target_link_libraries(lightcap_media_watcher
   PUBLIC nlohmann_json::nlohmann_json Threads::Threads PRIVATE PkgConfig::GIO)
-mocktail_apply_compile_options(nightcap_media_watcher)
+mocktail_apply_compile_options(lightcap_media_watcher)
 
-add_library(nightcap_panel_renderer STATIC
-  src/plugins/nightcap/panel_renderer.cc
+add_library(lightcap_panel_renderer STATIC
+  src/plugins/lightcap/panel_renderer.cc
 )
-target_include_directories(nightcap_panel_renderer PUBLIC src PRIVATE include)
-target_link_libraries(nightcap_panel_renderer
-  PUBLIC Nightcap::PluginHost Threads::Threads
+target_include_directories(lightcap_panel_renderer PUBLIC src PRIVATE include)
+target_link_libraries(lightcap_panel_renderer
+  PUBLIC Lightcap::PluginHost Threads::Threads
   PRIVATE mocktail_input_runtime SDL3_ttf::SDL3_ttf PkgConfig::FONTCONFIG
     PkgConfig::LIBPNG)
-mocktail_apply_compile_options(nightcap_panel_renderer)
+mocktail_apply_compile_options(lightcap_panel_renderer)
 
 add_library(mocktail_legacy_runtime STATIC
   src/legacy/legacy_runtime.cc
-  src/plugins/nightcap/config_service.cc
-  src/plugins/nightcap/game_phase_feed.cc
-  src/plugins/nightcap/nightcap_plugins.cc
+  src/plugins/lightcap/config_service.cc
+  src/plugins/lightcap/game_phase_feed.cc
+  src/plugins/lightcap/lightcap_plugins.cc
   src/runtime/roblox_text_input_jni_bridge.cc
 )
-set_property(SOURCE src/plugins/nightcap/nightcap_plugins.cc APPEND PROPERTY
+set_property(SOURCE src/plugins/lightcap/lightcap_plugins.cc APPEND PROPERTY
   COMPILE_DEFINITIONS "MOCKTAIL_PROJECT_VERSION=\"${PROJECT_VERSION}\"")
 target_include_directories(mocktail_legacy_runtime PRIVATE include src)
 mocktail_apply_compile_options(mocktail_legacy_runtime)
@@ -804,9 +804,9 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   )
 endif()
 target_link_libraries(mocktail_legacy_runtime PRIVATE
-  Nightcap::PluginHost
-  nightcap_media_watcher
-  nightcap_panel_renderer
+  Lightcap::PluginHost
+  lightcap_media_watcher
+  lightcap_panel_renderer
   mocktail_jni_onload_watchdog
   mocktail_legacy_jnivm
   mocktail_compat
@@ -834,7 +834,7 @@ target_compile_definitions(mocktail PRIVATE
 target_link_libraries(mocktail PRIVATE
   mocktail_legacy_runtime
   Mocktail::SettingsModel
-  Nightcap::PluginCore
+  Lightcap::PluginCore
   mocktail_auth_runtime_composition
   mocktail_failure_dialog_runtime
   mocktail_fmod_jni_audio_bridge
@@ -910,7 +910,7 @@ install(TARGETS
     mocktail_settings
     mocktail_webview_helper
     mocktail_cookie_helper
-    nightcap_plugins
+    lightcap_plugins
     mocktail_audio_sdl
     mocktail_opensles
     stub_sys_m
@@ -937,7 +937,7 @@ install(FILES
     config/roblox_signing_certificates.json
   DESTINATION "${MOCKTAIL_INSTALL_DATA_DIR}/metadata"
 )
-# MIT requires the notice to travel with nightcap_plugins.
+# MIT requires the notice to travel with lightcap_plugins.
 install(FILES third_party/quickjs-ng/LICENSE
   DESTINATION "${MOCKTAIL_INSTALL_DATA_DIR}/licenses"
   RENAME quickjs-ng.txt
@@ -950,7 +950,7 @@ install(CODE "
   if(NOT IS_ABSOLUTE \"\${MOCKTAIL_DESKTOP_BINDIR}\")
     set(MOCKTAIL_DESKTOP_BINDIR \"\${CMAKE_INSTALL_PREFIX}/\${MOCKTAIL_DESKTOP_BINDIR}\")
   endif()
-  file(READ \"${CMAKE_SOURCE_DIR}/packaging/io.github.CoderDayton.nightcap.desktop\"
+  file(READ \"${CMAKE_SOURCE_DIR}/packaging/io.github.asyncclyud.lightcap.desktop\"
        MOCKTAIL_DESKTOP_ENTRY)
   string(REPLACE \"Exec=env SDL_VIDEODRIVER=wayland,x11 mocktail %u\"
          \"Exec=env SDL_VIDEODRIVER=wayland,x11 \${MOCKTAIL_DESKTOP_BINDIR}/mocktail %u\"
@@ -958,15 +958,15 @@ install(CODE "
   string(REPLACE \"Exec=mocktail --settings\"
          \"Exec=\${MOCKTAIL_DESKTOP_BINDIR}/mocktail --settings\"
          MOCKTAIL_DESKTOP_ENTRY \"\${MOCKTAIL_DESKTOP_ENTRY}\")
-  file(WRITE \"${CMAKE_BINARY_DIR}/io.github.CoderDayton.nightcap.desktop\"
+  file(WRITE \"${CMAKE_BINARY_DIR}/io.github.asyncclyud.lightcap.desktop\"
        \"\${MOCKTAIL_DESKTOP_ENTRY}\")
-  file(INSTALL \"${CMAKE_BINARY_DIR}/io.github.CoderDayton.nightcap.desktop\"
+  file(INSTALL \"${CMAKE_BINARY_DIR}/io.github.asyncclyud.lightcap.desktop\"
        DESTINATION \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/applications\")
 ")
-install(FILES packaging/io.github.CoderDayton.nightcap.metainfo.xml
+install(FILES packaging/io.github.asyncclyud.lightcap.metainfo.xml
   DESTINATION "${CMAKE_INSTALL_DATADIR}/metainfo"
 )
-install(FILES packaging/io.github.CoderDayton.nightcap.svg
+install(FILES packaging/io.github.asyncclyud.lightcap.svg
   DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
 )
 set(MOCKTAIL_HICOLOR_ICON_SIZES
@@ -975,7 +975,7 @@ set(MOCKTAIL_HICOLOR_ICON_SIZES
 # Generated icons are committed, so ImageMagick is not a build dependency.
 foreach(icon_size IN LISTS MOCKTAIL_HICOLOR_ICON_SIZES)
   install(FILES
-      "packaging/icons/hicolor/${icon_size}x${icon_size}/apps/io.github.CoderDayton.nightcap.png"
+      "packaging/icons/hicolor/${icon_size}x${icon_size}/apps/io.github.asyncclyud.lightcap.png"
     DESTINATION
       "${CMAKE_INSTALL_DATADIR}/icons/hicolor/${icon_size}x${icon_size}/apps"
   )
@@ -1008,7 +1008,7 @@ install(CODE "
   endif()
 ")
 
-set(MOCKTAIL_PACKAGE_NAMES mocktail mocktail-nightly nightcap nightcap-nightly)
+set(MOCKTAIL_PACKAGE_NAMES mocktail mocktail-nightly lightcap lightcap-nightly)
 set(MOCKTAIL_PACKAGE_NAME "mocktail" CACHE STRING
   "Native package name"
 )
@@ -1028,9 +1028,9 @@ set(CPACK_PACKAGE_NAME "${MOCKTAIL_PACKAGE_NAME}")
 set(CPACK_PACKAGE_VERSION
   "${MOCKTAIL_PACKAGE_VERSION}${MOCKTAIL_PACKAGE_VERSION_SUFFIX}"
 )
-set(CPACK_PACKAGE_VENDOR "Nightcap")
-set(CPACK_PACKAGE_CONTACT "vii <coderdayton14@gmail.com>")
-set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/CoderDayton/nightcap")
+set(CPACK_PACKAGE_VENDOR "Lightcap")
+set(CPACK_PACKAGE_CONTACT "vii <asyncclyud14@gmail.com>")
+set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/AsyncClyud/lightcap")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${PROJECT_DESCRIPTION}")
 set(CPACK_PACKAGE_DESCRIPTION
   "Runs the Android Roblox client on Linux."
@@ -1040,7 +1040,7 @@ set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
 set(CPACK_STRIP_FILES TRUE)
 
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
-set(CPACK_DEBIAN_PACKAGE_MAINTAINER "vii <coderdayton14@gmail.com>")
+set(CPACK_DEBIAN_PACKAGE_MAINTAINER "vii <asyncclyud14@gmail.com>")
 set(CPACK_DEBIAN_PACKAGE_SECTION "games")
 set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
@@ -1071,7 +1071,7 @@ include(CPack)
 add_dependencies(mocktail all_stubs)
 add_dependencies(mocktail mocktail_failure_dialog mocktail_settings)
 add_dependencies(mocktail mocktail_webview_helper mocktail_cookie_helper
-  nightcap_plugins)
+  lightcap_plugins)
 
 if(BUILD_TESTING)
   add_subdirectory(tests)

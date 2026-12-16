@@ -114,7 +114,7 @@ TEST(RobloxTextFontResolverTest, AddsBundledEmojiFontsAsFallbacks) {
             (assets.content() / "fonts/RobloxEmoji.ttf").string());
 }
 
-// Text Nightcap draws matches Roblox's: a font in the asset folder first,
+// Text Lightcap draws matches Roblox's: a font in the asset folder first,
 // then the font picked in Settings, then Roblox's own.
 TEST(RobloxTextFontResolverTest, TakesFontsFromTheOverlaysFirst) {
   TemporaryFontAssets assets;

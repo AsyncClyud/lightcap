@@ -1,5 +1,5 @@
-#ifndef NIGHTCAP_UI_PLUGIN_STARTER_H_
-#define NIGHTCAP_UI_PLUGIN_STARTER_H_
+#ifndef LIGHTCAP_UI_PLUGIN_STARTER_H_
+#define LIGHTCAP_UI_PLUGIN_STARTER_H_
 
 #include <string_view>
 #include <vector>

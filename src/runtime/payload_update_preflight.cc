@@ -644,10 +644,10 @@ std::string ActiveVersionName(const RuntimePaths& paths) {
              : std::string();
 }
 
-NightcapUpdateNeed AssessNightcapUpdateNeed(const RuntimePaths& paths,
+LightcapUpdateNeed AssessLightcapUpdateNeed(const RuntimePaths& paths,
                                             std::string_view runtime_build_id,
                                             const UpgradeActionQuery& ask_roblox) {
-  NightcapUpdateNeed need;
+  LightcapUpdateNeed need;
   std::ifstream state_input(paths.data_root() / "update.json");
   const auto state = nlohmann::json::parse(state_input, nullptr, false);
   std::ifstream active_input(paths.active_payload_manifest());
@@ -679,28 +679,28 @@ NightcapUpdateNeed AssessNightcapUpdateNeed(const RuntimePaths& paths,
   return need;
 }
 
-NightcapUpdaterStatus ReadNightcapUpdaterStatus(const Environment& environment,
+LightcapUpdaterStatus ReadLightcapUpdaterStatus(const Environment& environment,
                                                 const RuntimePaths& paths,
-                                                NightcapCheck check) {
-  NightcapUpdaterStatus status;
+                                                LightcapCheck check) {
+  LightcapUpdaterStatus status;
   const std::filesystem::path helper = UpdateHelper(environment);
   if (helper.empty()) {
     status.error = "cannot locate the Mocktail update helper";
     return status;
   }
-  std::vector<std::string> command = {"nightcap", "status"};
-  if (check == NightcapCheck::kOffline) command.emplace_back("--offline");
-  if (check == NightcapCheck::kForce) command.emplace_back("--force");
+  std::vector<std::string> command = {"lightcap", "status"};
+  if (check == LightcapCheck::kOffline) command.emplace_back("--offline");
+  if (check == LightcapCheck::kForce) command.emplace_back("--force");
   std::string output;
   const UpdaterRun run = RunUpdater(environment, paths, helper, command, false,
-                                    "Nightcap update check", &output);
+                                    "Lightcap update check", &output);
   if (!run.error.empty()) {
     status.error = run.details.empty() ? run.error : run.details;
     return status;
   }
   const auto json = nlohmann::json::parse(output, nullptr, false);
   if (!json.is_object()) {
-    status.error = "the Nightcap update check gave no answer";
+    status.error = "the Lightcap update check gave no answer";
     return status;
   }
   const auto text = [&json](const char* key) {
@@ -723,7 +723,7 @@ NightcapUpdaterStatus ReadNightcapUpdaterStatus(const Environment& environment,
   return status;
 }
 
-PayloadUpdatePreflightResult RunNightcapInstall(const Environment& environment,
+PayloadUpdatePreflightResult RunLightcapInstall(const Environment& environment,
                                                 const RuntimePaths& paths) {
   PayloadUpdatePreflightResult result;
   const std::filesystem::path helper = UpdateHelper(environment);
@@ -733,8 +733,8 @@ PayloadUpdatePreflightResult RunNightcapInstall(const Environment& environment,
   }
   result.attempted = true;
   const UpdaterRun run = RunUpdater(environment, paths, helper,
-                                    {"nightcap", "install"}, true,
-                                    "Nightcap update", nullptr);
+                                    {"lightcap", "install"}, true,
+                                    "Lightcap update", nullptr);
   result.error = run.error;
   result.details = run.details;
   return result;
@@ -820,27 +820,27 @@ void BackgroundPayloadUpdate::Start(const Environment& environment,
                                  .count()));
           }
         }
-        char nightcap[] = "nightcap";
+        char lightcap[] = "lightcap";
         char automatic[] = "auto";
-        char* nightcap_arguments[] = {executable.data(), nightcap, automatic,
+        char* lightcap_arguments[] = {executable.data(), lightcap, automatic,
                                       nullptr};
-        bool nightcap_checked = false;
+        bool lightcap_checked = false;
         bool roblox_checked = false;
         std::unique_lock<std::mutex> lock(mutex_);
         while (!wake_.wait_for(lock, delay, [this] { return stopped_; })) {
           delay = interval;
-          // Nightcap's own release, once per launch, next to the first
+          // Lightcap's own release, once per launch, next to the first
           // Roblox check: after it when Roblox needs an update, so that
           // download is not held up, and before it otherwise.
           char** run = arguments;
           const char* what = "background check";
-          if (!nightcap_checked && roblox_urgent) {
+          if (!lightcap_checked && roblox_urgent) {
             roblox_urgent = false;
             delay = std::chrono::milliseconds(0);
-          } else if (!nightcap_checked) {
-            nightcap_checked = true;
-            run = nightcap_arguments;
-            what = "Nightcap check";
+          } else if (!lightcap_checked) {
+            lightcap_checked = true;
+            run = lightcap_arguments;
+            what = "Lightcap check";
             if (!roblox_checked) delay = std::chrono::milliseconds(0);
           }
           if (run == arguments) roblox_checked = true;

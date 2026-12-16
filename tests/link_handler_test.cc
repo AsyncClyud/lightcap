@@ -13,7 +13,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr char kNightcap[] = "io.github.CoderDayton.nightcap.desktop";
+constexpr char kLightcap[] = "io.github.asyncclyud.lightcap.desktop";
 constexpr char kOther[] = "other-launcher.desktop";
 constexpr const char* kTypes[] = {"x-scheme-handler/roblox",
                                   "x-scheme-handler/roblox-player"};
@@ -72,41 +72,41 @@ class LinkHandlerTest : public ::testing::Test {
   }
 };
 
-TEST_F(LinkHandlerTest, OnOnlyWhenNightcapOpensBothLinks) {
-  EXPECT_FALSE(nightcap::ui::OpensRobloxLinks());
-  MakeDefault(kNightcap, kTypes[0]);
-  EXPECT_FALSE(nightcap::ui::OpensRobloxLinks());
-  MakeDefault(kNightcap, kTypes[1]);
-  EXPECT_TRUE(nightcap::ui::OpensRobloxLinks());
+TEST_F(LinkHandlerTest, OnOnlyWhenLightcapOpensBothLinks) {
+  EXPECT_FALSE(lightcap::ui::OpensRobloxLinks());
+  MakeDefault(kLightcap, kTypes[0]);
+  EXPECT_FALSE(lightcap::ui::OpensRobloxLinks());
+  MakeDefault(kLightcap, kTypes[1]);
+  EXPECT_TRUE(lightcap::ui::OpensRobloxLinks());
 }
 
-TEST_F(LinkHandlerTest, TurningOnMakesNightcapTheDefaultForBoth) {
+TEST_F(LinkHandlerTest, TurningOnMakesLightcapTheDefaultForBoth) {
   MakeDefault(kOther, kTypes[0]);
-  ASSERT_TRUE(nightcap::ui::SetOpensRobloxLinks(true).ok());
-  EXPECT_EQ(Default("roblox"), kNightcap);
-  EXPECT_EQ(Default("roblox-player"), kNightcap);
-  EXPECT_TRUE(nightcap::ui::OpensRobloxLinks());
+  ASSERT_TRUE(lightcap::ui::SetOpensRobloxLinks(true).ok());
+  EXPECT_EQ(Default("roblox"), kLightcap);
+  EXPECT_EQ(Default("roblox-player"), kLightcap);
+  EXPECT_TRUE(lightcap::ui::OpensRobloxLinks());
   const std::string written = UserMimeApps();
-  EXPECT_NE(written.find("x-scheme-handler/roblox=" + std::string(kNightcap)),
+  EXPECT_NE(written.find("x-scheme-handler/roblox=" + std::string(kLightcap)),
             std::string::npos)
       << written;
   EXPECT_NE(written.find("x-scheme-handler/roblox-player=" +
-                         std::string(kNightcap)),
+                         std::string(kLightcap)),
             std::string::npos)
       << written;
 }
 
 TEST_F(LinkHandlerTest, TurningOffGivesTheLinksBackToTheDesktopsDefault) {
-  ASSERT_TRUE(nightcap::ui::SetOpensRobloxLinks(true).ok());
-  ASSERT_TRUE(nightcap::ui::SetOpensRobloxLinks(false).ok());
+  ASSERT_TRUE(lightcap::ui::SetOpensRobloxLinks(true).ok());
+  ASSERT_TRUE(lightcap::ui::SetOpensRobloxLinks(false).ok());
   EXPECT_EQ(Default("roblox"), kOther);
   EXPECT_EQ(Default("roblox-player"), kOther);
-  EXPECT_FALSE(nightcap::ui::OpensRobloxLinks());
+  EXPECT_FALSE(lightcap::ui::OpensRobloxLinks());
 }
 
 TEST_F(LinkHandlerTest, CannotTurnOnWithoutAMenuEntry) {
   const mocktail::Status status =
-      nightcap::ui::SetOpensRobloxLinks(true, "missing.desktop");
+      lightcap::ui::SetOpensRobloxLinks(true, "missing.desktop");
   EXPECT_FALSE(status.ok());
   EXPECT_NE(status.message().find("menu entry"), std::string::npos)
       << status.message();
@@ -115,32 +115,32 @@ TEST_F(LinkHandlerTest, CannotTurnOnWithoutAMenuEntry) {
 
 TEST_F(LinkHandlerTest, AsksOnceWhenAnotherAppOpensTheLinks) {
   const fs::path marker =
-      nightcap::ui::LinksAskedMarker(g_root / "ask-once" / "state");
+      lightcap::ui::LinksAskedMarker(g_root / "ask-once" / "state");
   EXPECT_EQ(marker.parent_path(), g_root / "ask-once" / "state");
-  EXPECT_TRUE(nightcap::ui::ShouldAskAboutLinks(marker));
-  ASSERT_TRUE(nightcap::ui::RememberLinksAsked(marker));
+  EXPECT_TRUE(lightcap::ui::ShouldAskAboutLinks(marker));
+  ASSERT_TRUE(lightcap::ui::RememberLinksAsked(marker));
   EXPECT_TRUE(fs::exists(marker));
-  EXPECT_FALSE(nightcap::ui::ShouldAskAboutLinks(marker));
+  EXPECT_FALSE(lightcap::ui::ShouldAskAboutLinks(marker));
 }
 
 TEST_F(LinkHandlerTest, DoesNotAskWhenThereIsNothingToChange) {
   const fs::path marker =
-      nightcap::ui::LinksAskedMarker(g_root / "nothing-to-change");
-  EXPECT_FALSE(nightcap::ui::ShouldAskAboutLinks(marker, "missing.desktop"));
-  setenv("FLATPAK_ID", "io.github.CoderDayton.nightcap", 1);
-  EXPECT_FALSE(nightcap::ui::ShouldAskAboutLinks(marker));
+      lightcap::ui::LinksAskedMarker(g_root / "nothing-to-change");
+  EXPECT_FALSE(lightcap::ui::ShouldAskAboutLinks(marker, "missing.desktop"));
+  setenv("FLATPAK_ID", "io.github.asyncclyud.lightcap", 1);
+  EXPECT_FALSE(lightcap::ui::ShouldAskAboutLinks(marker));
   unsetenv("FLATPAK_ID");
-  ASSERT_TRUE(nightcap::ui::SetOpensRobloxLinks(true).ok());
-  EXPECT_FALSE(nightcap::ui::ShouldAskAboutLinks(marker));
+  ASSERT_TRUE(lightcap::ui::SetOpensRobloxLinks(true).ok());
+  EXPECT_FALSE(lightcap::ui::ShouldAskAboutLinks(marker));
   EXPECT_FALSE(fs::exists(marker));
 }
 
 TEST(LinkHandlerFlatpakTest, OnlyOutsideTheFlatpak) {
   if (fs::exists("/.flatpak-info")) GTEST_SKIP() << "running in a Flatpak";
   unsetenv("FLATPAK_ID");
-  EXPECT_TRUE(nightcap::ui::CanChangeLinkHandler());
-  setenv("FLATPAK_ID", "io.github.CoderDayton.nightcap", 1);
-  EXPECT_FALSE(nightcap::ui::CanChangeLinkHandler());
+  EXPECT_TRUE(lightcap::ui::CanChangeLinkHandler());
+  setenv("FLATPAK_ID", "io.github.asyncclyud.lightcap", 1);
+  EXPECT_FALSE(lightcap::ui::CanChangeLinkHandler());
   unsetenv("FLATPAK_ID");
 }
 
@@ -149,7 +149,7 @@ TEST(LinkHandlerFlatpakTest, OnlyOutsideTheFlatpak) {
 // GIO reads the XDG folders once, so they are set before any test runs.
 int main(int argc, char** argv) {
   std::string pattern =
-      (fs::temp_directory_path() / "nightcap-link-handler-XXXXXX").string();
+      (fs::temp_directory_path() / "lightcap-link-handler-XXXXXX").string();
   if (mkdtemp(pattern.data()) == nullptr) return 1;
   g_root = pattern;
   setenv("XDG_CONFIG_HOME", (g_root / "config").c_str(), 1);
@@ -157,7 +157,7 @@ int main(int argc, char** argv) {
   setenv("XDG_DATA_DIRS", (g_root / "system").c_str(), 1);
   unsetenv("XDG_CURRENT_DESKTOP");
   fs::create_directories(g_root / "config");
-  WriteEntry(g_root / "data" / "applications", kNightcap);
+  WriteEntry(g_root / "data" / "applications", kLightcap);
   WriteEntry(g_root / "system" / "applications", kOther);
   std::ofstream(g_root / "system" / "applications" / "mimeapps.list")
       << "[Default Applications]\nx-scheme-handler/roblox=" << kOther

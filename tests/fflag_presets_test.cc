@@ -97,7 +97,7 @@ TEST(FFlagPresetsTest, CatalogEntriesAreWellFormed) {
   }
 }
 
-TEST(FFlagPresetsTest, EveryLevelIsWhatNightcapLoads) {
+TEST(FFlagPresetsTest, EveryLevelIsWhatLightcapLoads) {
   for (const CatalogFlag& flag : FlagCatalog()) {
     for (std::size_t level = 0; level < flag.levels.size(); ++level) {
       Preset preset;

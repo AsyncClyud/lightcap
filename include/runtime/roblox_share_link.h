@@ -1,6 +1,6 @@
 // A server share link names no place, so Roblox is asked which server it is.
-#ifndef NIGHTCAP_RUNTIME_ROBLOX_SHARE_LINK_H_
-#define NIGHTCAP_RUNTIME_ROBLOX_SHARE_LINK_H_
+#ifndef LIGHTCAP_RUNTIME_ROBLOX_SHARE_LINK_H_
+#define LIGHTCAP_RUNTIME_ROBLOX_SHARE_LINK_H_
 
 #include <functional>
 #include <optional>
@@ -12,7 +12,7 @@
 #include "mocktail/status.h"
 #include "runtime/https_json.h"
 
-namespace nightcap::share_links {
+namespace lightcap::share_links {
 
 std::optional<std::string> ServerShareLinkCode(std::string_view uri);
 
@@ -30,6 +30,6 @@ mocktail::Status ResolveServerShareLink(std::string_view code,
 mocktail::Status ResolveServerShareLink(std::string_view code,
                                         std::string* link);
 
-}  // namespace nightcap::share_links
+}  // namespace lightcap::share_links
 
-#endif  // NIGHTCAP_RUNTIME_ROBLOX_SHARE_LINK_H_
+#endif  // LIGHTCAP_RUNTIME_ROBLOX_SHARE_LINK_H_

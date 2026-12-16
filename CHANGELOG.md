@@ -1,30 +1,30 @@
 # Changelog
 
-All notable changes to Nightcap. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+All notable changes to Lightcap. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Release notes on GitHub are taken from the matching section here.
 
 ## [Unreleased]
 
 ### Added
 
-- A launcher opens before Roblox. Home has a Nightcap banner with four quick settings (Edit picks which)
+- A launcher opens before Roblox. Home has a Lightcap banner with four quick settings (Edit picks which)
   and your three latest servers to rejoin, with each game's name and icon. Settings > Appearance sets
-  the banner's background: Nightcap's night scene, Off, or a picture of your own, and the window's
+  the banner's background: Lightcap's night scene, Off, or a picture of your own, and the window's
   opacity, from 50 to 100 percent, so the desktop can show through. Servers lists your
   history by day and joins a place ID, a roblox.com game page or a server link from a game's server list.
   "Skip launcher" in the launcher or Settings > Advanced starts Roblox directly. Restarts and links skip it.
-  "Open Roblox links" in Settings > Advanced makes Play and server links on roblox.com open Nightcap.
+  "Open Roblox links" in Settings > Advanced makes Play and server links on roblox.com open Lightcap.
   The launcher asks once, the first time it opens, if another app opens them.
   Settings in the app menu opens the launcher on its settings pages. `--play` starts the game without it.
   While the game is open Play is grayed out, and Join and Rejoin move the running game to that server.
-- Nightcap remembers the servers you join, with the code of a private server, in `servers.json` in its
+- Lightcap remembers the servers you join, with the code of a private server, in `servers.json` in its
   state folder. `launcher.server_history` sets how many it keeps: 20 by default, up to 100, or 0 for none.
 
 ### Fixed
 
 - Enabling lsfg-vk frame generation no longer leaves Roblox with no window. The frame generator's own
   Vulkan instance and device were adopted as the game's, so Roblox's first frame was never presented.
-- Private server share links open their server, and a Roblox link Nightcap can't open shows why instead of
+- Private server share links open their server, and a Roblox link Lightcap can't open shows why instead of
   doing nothing.
 
 ## [0.6.1] - 2026-12-08
@@ -49,7 +49,7 @@ Release notes on GitHub are taken from the matching section here.
 - The AppImage finds the libraries a system Vulkan driver needs outside `/usr/lib`, such as Gentoo's LLVM
   folder, instead of closing with "could not open the game window". If the driver still can't load, it
   falls back to OpenGL.
-- A Roblox link Nightcap can't read, passed without `--launch-uri`, says why instead of "unknown argument".
+- A Roblox link Lightcap can't read, passed without `--launch-uri`, says why instead of "unknown argument".
 - Vulkan on Ivy Bridge, Haswell, Bay Trail and Cherry View Intel graphics no longer crashes at startup.
   Textures there stay decoded instead of being compressed to BC7 on the GPU, which hung it.
 
@@ -57,7 +57,7 @@ Release notes on GitHub are taken from the matching section here.
 
 ### Added
 
-- Settings > Discord can show your activity as Roblox's own Discord app instead of Nightcap's. Changing
+- Settings > Discord can show your activity as Roblox's own Discord app instead of Lightcap's. Changing
   the app or application ID applies while Roblox runs.
 
 #### Plugins
@@ -67,7 +67,7 @@ Release notes on GitHub are taken from the matching section here.
   permissions you give it.
 - A Plugins page in Settings shows each plugin's status and recent output, switches it on or off, edits
   its settings, and removes it.
-- Import a plugin from a folder or `.zip`. Nightcap checks it runs, shows what it can do and any risky
+- Import a plugin from a folder or `.zip`. Lightcap checks it runs, shows what it can do and any risky
   code, and installs it only if you agree. New plugins can start from a TypeScript starter.
 - Plugins can set FastFlags for your next launch. Your own `fflags.json` still wins.
 - Plugins can show up to two HUD panels over the game.
@@ -80,18 +80,18 @@ Release notes on GitHub are taken from the matching section here.
 
 - Crash reports are complete more often. When two threads crash at once, the second waits for the first
   report instead of cutting it off, and a stack overflow on one of Roblox's threads now leaves a report.
-- A closed pipe or socket, such as the session-log writer exiting, no longer closes Nightcap with no
-  crash report; the write fails and Nightcap carries on.
-- Nightcap no longer quits when it can't start a helper thread, such as under a Flatpak or systemd
+- A closed pipe or socket, such as the session-log writer exiting, no longer closes Lightcap with no
+  crash report; the write fails and Lightcap carries on.
+- Lightcap no longer quits when it can't start a helper thread, such as under a Flatpak or systemd
   thread limit. It logs the failure and carries on.
-- Voice chat connects again on Roblox 2.749, which moved it into a library Nightcap did not load. An
+- Voice chat connects again on Roblox 2.749, which moved it into a library Lightcap did not load. An
   already downloaded 2.749 gets the library from its own APKs, with no new download.
 - The updater no longer moves to a Roblox build that loses a feature. A build fails its trial if it ships
-  a library Nightcap can't load, if Roblox fails to open one, or if it would lose the audio device menu.
+  a library Lightcap can't load, if Roblox fails to open one, or if it would lose the audio device menu.
 - Roblox 2.749 keeps the audio device menu; its device list moved within FMOD's object.
 - Icons no longer stay blank after moving quickly through the app. Thumbnail requests are paced to stay
   under Roblox's rate limit; your own values for the two thumbnail flags still win.
-- Nix builds of Nightcap can now move to Roblox builds newer than the pinned one. The runtime always
+- Nix builds of Lightcap can now move to Roblox builds newer than the pinned one. The runtime always
   carries an ELF build ID, and the updater reads it from the real binary instead of a package's wrapper.
 - Server-info overlay settings saved while Roblox is updating or loading now apply, instead of being
   ignored until you change them again.
@@ -101,28 +101,28 @@ Release notes on GitHub are taken from the matching section here.
 
 ### Changed
 
-- The window shown while Nightcap downloads or tests Roblox now matches the settings window.
+- The window shown while Lightcap downloads or tests Roblox now matches the settings window.
 
 ## [0.5.7] - 2026-12-02
 
 ### Added
 
-- Nightcap updates itself. It checks GitHub at most every 6 hours, and the AppImage installs a new
+- Lightcap updates itself. It checks GitHub at most every 6 hours, and the AppImage installs a new
   release in the background; the deb and Fedora rpm install it through pkexec. Settings has a new About
   page with the version, Roblox build, Check/Update and links, and a version pill beside the name that
-  turns into Update when a release is out. `updates.nightcap` (`auto`, `notify` or `off`) picks how much
+  turns into Update when a release is out. `updates.lightcap` (`auto`, `notify` or `off`) picks how much
   it does. Flatpak, Arch and Nix installs show their own update command to copy instead; on Arch it
   names the AUR helper you have, or the `makepkg` steps without one.
 - Settings is always dark, in neutral greys with one muted violet accent.
 - When Roblox stops letting the installed version join and the newest one fails its test launch with
-  this Nightcap, Nightcap asks to update itself before starting. The AppImage then restarts on the new
+  this Lightcap, Lightcap asks to update itself before starting. The AppImage then restarts on the new
   release; a deb or rpm asks to be started again. Releases are checked against a signed `SHA256SUMS`
   before anything is installed.
 
 ### Fixed
 
 - With Vulkan on NVIDIA under Wayland, joining a game no longer crashes when the window changes size
-  during the join. Since 0.5.6, the join left two Vulkan surfaces on the window; Nightcap now keeps one
+  during the join. Since 0.5.6, the join left two Vulkan surfaces on the window; Lightcap now keeps one
   surface for the window and gives it back to Roblox each time.
 - Resizing the window while a game loads no longer sends you back to the home screen. The new size now
   goes to the game once it has started.
@@ -131,56 +131,56 @@ Release notes on GitHub are taken from the matching section here.
 
 ### Changed
 
-- On ARM64, Nightcap runs Roblox 2.748.1527, the same version as x86-64, and new installs start on it.
+- On ARM64, Lightcap runs Roblox 2.748.1527, the same version as x86-64, and new installs start on it.
   Before, ARM64 stayed on 2.742.
 - Session logs show the error text of failed Roblox web requests (4xx and 5xx) under Roblox's own
   `HttpTraceError` line, so a refused action such as blocking a player says why. Each text is logged once.
 - `scripts/auto_update_roblox.sh` downloads its fallback Roblox version from APKPure like every other
   download, instead of a pinned Uptodown copy.
-- The Nix package is named `nightcap`, builds on aarch64, uses current nixpkgs and lists only Linux
+- The Nix package is named `lightcap`, builds on aarch64, uses current nixpkgs and lists only Linux
   platforms. Vulkan-Headers moved to 1.4.369.
 
 ### Fixed
 
 - Text typed into Roblox's search bar and other TextBoxes is no longer invisible when Roblox enables
   `UseUIPaddingInNativeInputs4` (the 19-argument `NativeTextBoxInfo` constructor with UI padding).
-- Blocking and unblocking players works when Nightcap has no saved `RBXEventTrackerV2` cookie. Roblox refused
-  those requests with "BrowserTrackerID is missing or invalid"; Nightcap now sends its browser tracker.
-- Games that size their UI by screen size, such as Racket Rivals, no longer show a tiny phone layout. Nightcap
+- Blocking and unblocking players works when Lightcap has no saved `RBXEventTrackerV2` cookie. Roblox refused
+  those requests with "BrowserTrackerID is missing or invalid"; Lightcap now sends its browser tracker.
+- Games that size their UI by screen size, such as Racket Rivals, no longer show a tiny phone layout. Lightcap
   reported a 9-inch screen; it now reports the monitor's size at 96 dpi.
 - With Vulkan on NVIDIA, resizing the window no longer freezes for about 22 seconds each time on setups
-  where the driver is slow to destroy the old swapchain. Nightcap now waits at most 100 ms for a destroy
+  where the driver is slow to destroy the old swapchain. Lightcap now waits at most 100 ms for a destroy
   and finishes slow ones in the background, so the first resize no longer freezes either. Quick resizes
   and window rebuilds no longer wait for those background destroys.
 - With Vulkan, joining a game no longer freezes for about 44 seconds on laptops where NVIDIA's driver is
-  slow to replace a swapchain (seen with PRIME on X11). Nightcap now gives Roblox its existing swapchain
+  slow to replace a swapchain (seen with PRIME on X11). Lightcap now gives Roblox its existing swapchain
   back when it rebuilds one that has not changed, so the driver never replaces it.
-- With Vulkan, Nightcap no longer lands on the slow software renderer (lavapipe) when it cannot pin a GPU
+- With Vulkan, Lightcap no longer lands on the slow software renderer (lavapipe) when it cannot pin a GPU
   driver. If no hardware Vulkan device exists at all, it starts with the OpenGL backend instead of
   showing a blank window; `VK_DRIVER_FILES` forces Vulkan.
 - Older Intel GPUs (Haswell, Broadwell) get a Vulkan device when both ANV and hasvk are installed.
-  Nightcap also finds GPU drivers on NixOS and in Flatpak, accepts AMDVLK, and skips a GPU passed
+  Lightcap also finds GPU drivers on NixOS and in Flatpak, accepts AMDVLK, and skips a GPU passed
   through to a VM.
 - On AMD and Intel, `DRI_PRIME` and Mesa's GPU choice on laptops with two GPUs work again, and
   Intel-only Mesa settings are no longer applied to AMD.
 - Pasting into a Roblox TextBox no longer stalls the game while the program that owns the clipboard is
   slow to answer.
-- On a busy Wayland compositor, or with a Sway or Hyprland window rule, Nightcap no longer quits when the
+- On a busy Wayland compositor, or with a Sway or Hyprland window rule, Lightcap no longer quits when the
   window takes longer than usual to appear.
 - On FreeBSD, Roblox downloads no longer fail with "error adding trust anchors" in a Fedora userspace.
 - On FreeBSD, sound plays through `/dev/dsp` without an `asound.conf`, once `alsa-plugins-oss` is installed
   in the Linux userspace. An existing `~/.asoundrc` or `/etc/asound.conf` is still used.
-- On FreeBSD, Nightcap warns when `/compat/linux/home/USER` is a separate folder, which splits its data and
+- On FreeBSD, Lightcap warns when `/compat/linux/home/USER` is a separate folder, which splits its data and
   breaks shader loading, and shows the `nullfs` mount that fixes it.
-- On FreeBSD, KDE on X11 keeps compositing while Nightcap runs. Nightcap no longer asks X11 to bypass the
+- On FreeBSD, KDE on X11 keeps compositing while Lightcap runs. Lightcap no longer asks X11 to bypass the
   compositor there; `SDL_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR=1` turns the request back on.
-- Nightcap builds on musl systems such as Chimera Linux again.
+- Lightcap builds on musl systems such as Chimera Linux again.
 
 ## [0.5.5] - 2026-11-27
 
 ### Added
 
-- `MOCKTAIL_LAUNCH_PROGRAM` starts a program with the game and closes it when Nightcap closes, like
+- `MOCKTAIL_LAUNCH_PROGRAM` starts a program with the game and closes it when Lightcap closes, like
   `MOCKTAIL_LAUNCH_PROGRAM="/path/to/app --flag"`.
 
 ### Changed
@@ -194,7 +194,7 @@ Release notes on GitHub are taken from the matching section here.
 - The game no longer hangs with no picture or sound when the terminal it was started from stops reading its
   output. Terminal output that falls behind is left out there; the session log still has all of it.
 - Leaving a game or joining another no longer freezes the screen for about 12 seconds on NVIDIA.
-  Nightcap keeps the game's Vulkan device and hands it back to the next game instead of destroying it.
+  Lightcap keeps the game's Vulkan device and hands it back to the next game instead of destroying it.
   The texture encoder is kept with it, so textures stay compressed right after a rejoin.
 - Moving, resizing or fullscreening the window no longer stutters the game on slow disks. Saving the
   window position no longer waits for the disk.
@@ -206,11 +206,11 @@ Release notes on GitHub are taken from the matching section here.
 - A slow voice chat call in the game no longer drops mic audio or can hang closing the mic. Mic audio is
   handed to the game from its own thread instead of SDL's audio thread.
 - With vsync or a frame cap, the main loop no longer busy-waits between input polls.
-- Startup no longer hangs when another Nightcap holds the lock on Roblox's app storage.
+- Startup no longer hangs when another Lightcap holds the lock on Roblox's app storage.
 - Quitting during a game join no longer waits up to 10 seconds for the Discord status lookups.
-- Slow disks no longer make Nightcap quit at startup. Roblox's library gets 30 seconds to load instead of 3.
+- Slow disks no longer make Lightcap quit at startup. Roblox's library gets 30 seconds to load instead of 3.
   The log shows how long it took. If it still runs out of time, the error dialog says how to allow more.
-- If the game window can't open or can't rebuild its surface, Nightcap stops with an error saying why.
+- If the game window can't open or can't rebuild its surface, Lightcap stops with an error saying why.
   Before, the window could close without any message.
 - Multithreaded rendering no longer turns on Roblox's terrain compression, which used about 20% more GPU
   per frame in terrain-heavy games. Terrain textures also keep their full detail.
@@ -235,7 +235,7 @@ Release notes on GitHub are taken from the matching section here.
 - On X11 and XWayland, the pointer no longer leaves the window during a right-click camera drag, and it
   returns to where the drag started.
 - The game world is no longer slightly blurry from Roblox drawing it a pixel smaller than the window.
-  Nightcap turns off Roblox's dynamic resolution with `FFlagDebugDisableDRS`; your own value still wins.
+  Lightcap turns off Roblox's dynamic resolution with `FFlagDebugDisableDRS`; your own value still wins.
 - The sign-in captcha puzzle no longer gets covered by a load error when one of its answers is rejected.
 - Joining a game right after launch no longer freezes for seconds while the BC7 encoder is compiling.
 - Session logs no longer include the join ticket from Roblox's teleport log line.
@@ -246,7 +246,7 @@ Release notes on GitHub are taken from the matching section here.
 - The FFlag editor no longer offers texture quality, GPU light culling or `AnimatorThrottle` flags,
   which Roblox 2.748 removed, and marks them as removed in your setup.
 - The cursor no longer jumps after leaving shift lock.
-- On Wayland, Nightcap picks a swapchain setup that avoids the screen freezes and frame rate drops some
+- On Wayland, Lightcap picks a swapchain setup that avoids the screen freezes and frame rate drops some
   people had.
 - Startup and texture loading do less work: the message pump no longer runs flat out, assets are read
   only when needed, texture overrides stay off without PNGs, and ETC2 uploads are faster.
@@ -258,19 +258,19 @@ Release notes on GitHub are taken from the matching section here.
 
 ### Added
 
-- The AppImage offers to add Nightcap to the app menu the first time it runs, with Settings and Roblox
-  links. The entry hides once the AppImage is deleted and is removed on the next Nightcap start.
-- When Nightcap or Roblox crashes, the session log now shows where: the signal, the thread and a
+- The AppImage offers to add Lightcap to the app menu the first time it runs, with Settings and Roblox
+  links. The entry hides once the AppImage is deleted and is removed on the next Lightcap start.
+- When Lightcap or Roblox crashes, the session log now shows where: the signal, the thread and a
   backtrace of library offsets, so a crash report no longer needs a core dump.
 
 ### Fixed
 
-- The cursor is no longer lost in games that keep Roblox's mouse lock on without a camera drag. Nightcap
+- The cursor is no longer lost in games that keep Roblox's mouse lock on without a camera drag. Lightcap
   captures the pointer once the lock has held steady for a moment.
-- Startup no longer hangs when another Nightcap holds the Roblox update or download lock. It waits,
+- Startup no longer hangs when another Lightcap holds the Roblox update or download lock. It waits,
   says so in the log, and gives up with a reason.
 - Captcha frames that load `about:srcdoc` or `about:blank#…` are no longer blocked in the sign-in window.
-- `nightcap-bin` requires the libplacebo version it was built with, and Vulkan stops with a message
+- `lightcap-bin` requires the libplacebo version it was built with, and Vulkan stops with a message
   naming the missing library instead of crashing with status 139 during the update check.
 - A custom sun or moon in the asset overlay folder (`content/sky/sun.jpg`, `moon.jpg`) shows in games,
   also in place of a game's own. Before, Roblox failed to load either one and drew a plain glow instead.
@@ -278,8 +278,8 @@ Release notes on GitHub are taken from the matching section here.
 - With Vulkan, Roblox no longer sits on a black window for up to 15 s on first launch or after a driver
   update. The texture encoder's shaders now compile in the background, and textures load uncompressed
   until they are ready.
-- When Roblox stops with an error, Nightcap no longer crashes while exiting, so desktops stop
-  showing a crash report on top of Nightcap's own error dialog.
+- When Roblox stops with an error, Lightcap no longer crashes while exiting, so desktops stop
+  showing a crash report on top of Lightcap's own error dialog.
 
 ## [0.5.2] - 2026-11-12
 
@@ -302,15 +302,15 @@ Release notes on GitHub are taken from the matching section here.
 
 - With Compress Textures off, big games no longer crash small GPUs by running out of video memory.
   New textures are compressed while it's low, and stay uncompressed otherwise.
-- Fleasion works again on Roblox 2.746. With `integrations.fleasion.enabled`, Nightcap also sets
+- Fleasion works again on Roblox 2.746. With `integrations.fleasion.enabled`, Lightcap also sets
   `DFFlagHttpUseEmbeddedCaCerts` to `False`, so Roblox trusts Fleasion's certificate instead of
   failing every asset request with a TLS error.
-- When Fleasion's Env Proxy isn't running and Sober isn't installed, Nightcap's log and the Fleasion
+- When Fleasion's Env Proxy isn't running and Sober isn't installed, Lightcap's log and the Fleasion
   badge in Settings say so. On Linux, Fleasion only starts that proxy when Sober is installed.
 - On KDE Wayland, the cursor no longer jumps to where the previous right-click camera drag started
   when you let go of the right mouse button.
 - On Roblox 2.746, holding right click over a button or menu no longer freezes the cursor.
-  Nightcap couldn't tell when the camera turns, so it held the cursor on every right click.
+  Lightcap couldn't tell when the camera turns, so it held the cursor on every right click.
 - The sky picked in Settings → Appearance shows in games again, in place of the game's own sky.
   Since 0.5.1, picking a sky made every game draw a plain gray one instead.
 - Emoji in the chat box show up instead of blank spaces.
@@ -324,15 +324,15 @@ Release notes on GitHub are taken from the matching section here.
 - Copy Log button in Settings → About, for bug reports.
 - Session logs show Roblox's saved graphics quality.
 - Custom font for Roblox's menus and games, in Settings → Appearance. Sky moved there too.
-- Nightly Flatpak from `nightcap-nightly.flatpakref` on the Pages site. It installs next to the regular one.
+- Nightly Flatpak from `lightcap-nightly.flatpakref` on the Pages site. It installs next to the regular one.
 
 ### Changed
 
-- Unknown settings in `config.yaml` are skipped instead of stopping Nightcap from starting.
+- Unknown settings in `config.yaml` are skipped instead of stopping Lightcap from starting.
 - With automatic updates off, a Roblox version this build can't run falls back to the one before it.
 - Your picked sky now shows in every game and on the start screen. You'll need to pick it again once.
 - Roblox downloads from GitHub first, with APKPure as a backup.
-- The default "throughput" physics workers no longer lower shadow detail or texture sharpness. Nightcap
+- The default "throughput" physics workers no longer lower shadow detail or texture sharpness. Lightcap
   also stops setting Roblox flags that don't exist or that it named wrong, so Roblox ignored them.
 - Startup no longer waits on an update check. It runs in the background two minutes after launch,
   at low priority so it doesn't slow the game. If Roblox says your version needs an update, it
@@ -368,7 +368,7 @@ Release notes on GitHub are taken from the matching section here.
 - The Fleasion page in Settings shows a badge for its proxy: Running, Not running, or Not checked for
   hosts routing. It updates while the window is open, and hovering it shows the full message.
 - In-game video plays, such as livestream screens in events. It used to stay black because Android's
-  video decoder was missing; Nightcap now decodes H.264, HEVC, VP8 and VP9 video and AAC audio with
+  video decoder was missing; Lightcap now decodes H.264, HEVC, VP8 and VP9 video and AAC audio with
   FFmpeg, which is a new dependency. Videos with a sound track no longer fail to load. The log shows
   `[media]` lines for each video.
 - An optional popup shows the game server's location for a few seconds after each join
@@ -379,17 +379,17 @@ Release notes on GitHub are taken from the matching section here.
 - Advanced settings can clear Roblox's downloaded game assets, and show how much space they use.
   Settings and sign-in are kept. With Fleasion, `integrations.fleasion.clear_cache_on_launch`
   clears them at every launch so new replacements load. A join from the website closes an open
-  Nightcap first, so the clear still runs.
+  Lightcap first, so the clear still runs.
 - Roblox's own account switcher is on for every account 13 or older. Roblox's servers turn it on
-  for some accounts only, and Nightcap's app policy had it off for all. After a switch, Nightcap
+  for some accounts only, and Lightcap's app policy had it off for all. After a switch, Lightcap
   saves the new sign-in and restarts as that account, as the Android app does. The restart waits
-  up to 5 seconds for Roblox to save its signed-in account list first. Nightcap also keeps the
+  up to 5 seconds for Roblox to save its signed-in account list first. Lightcap also keeps the
   other roblox.com cookies Roblox sets, in `auth/roblox.cookies.json`, and hands them back at
   start-up like the Android app, so the account switcher gets back the cookies it set. Signing out from
-  Roblox also restarts Nightcap at the sign-in screen, so adding an account that Roblox can only
+  Roblox also restarts Lightcap at the sign-in screen, so adding an account that Roblox can only
   add after signing everyone out finishes instead of loading forever.
-- A MangoHud setting under Performance (`performance.mangohud`) launches Nightcap with `MANGOHUD=1`.
-- Buying Robux opens roblox.com/upgrades/robux in your browser, since Nightcap has no Google
+- A MangoHud setting under Performance (`performance.mangohud`) launches Lightcap with `MANGOHUD=1`.
+- Buying Robux opens roblox.com/upgrades/robux in your browser, since Lightcap has no Google
   Play. This works from a package on the Robux page and from a game's purchase prompt. The game is
   told nothing was bought, so its prompt closes instead of waiting. A desktop notification says
   where the purchase went. Sign in to the same account in the browser, buy there, then try the
@@ -398,36 +398,36 @@ Release notes on GitHub are taken from the matching section here.
 ### Fixed
 
 - A custom sky in the asset overlay folder now shows on Vulkan. Put Android-format `sky512_*.tex` files in
-  `content/android/textures/sky/`. Nightcap converts the stock sky so Vulkan can draw it, but skipped
+  `content/android/textures/sky/`. Lightcap converts the stock sky so Vulkan can draw it, but skipped
   overlay files. The session log now names each overlay file the game uses, and logs every time the game
   opens a sky file, with its source, format and time.
 - With texture compression off, small textures such as crosshairs no longer turn blurry when the game
   copies them in while it streams textures. With it on, such a texture no longer shows an old picture
   after the game moves it between textures, or turns black on slower GPUs.
 - The camera no longer flicks when you let go of the right mouse button after turning it.
-- Nightcap no longer crashes at startup when the desktop or launcher sets `MIMALLOC_*` variables such
+- Lightcap no longer crashes at startup when the desktop or launcher sets `MIMALLOC_*` variables such
   as `MIMALLOC_ARENA_RESERVE=0`. Set `MOCKTAIL_KEEP_MIMALLOC_ENV=1` to keep them.
 - Roblox verification windows, such as the press-and-hold check when signing up or joining a game, no longer
-  reload themselves right after they appear. Nightcap reloaded the page when Roblox changed the window,
+  reload themselves right after they appear. Lightcap reloaded the page when Roblox changed the window,
   which cut off the check while it loaded and could leave the window blank. Roblox's Android app ignores
-  the address in that change, and Nightcap now does too.
-- The Settings window no longer shows a second Nightcap icon or missing page icons on KDE with the
+  the address in that change, and Lightcap now does too.
+- The Settings window no longer shows a second Lightcap icon or missing page icons on KDE with the
   Breeze icon theme.
 - Launching with Fleasion in env mode no longer fails at sign-in when nothing is listening on its proxy
-  port, for example when Fleasion runs in hosts mode. Nightcap now warns and starts without Fleasion.
+  port, for example when Fleasion runs in hosts mode. Lightcap now warns and starts without Fleasion.
 - The security check after Sign In no longer shows a black window on X11 desktops such as Cinnamon. Roblox
   web pages now use software rendering there too, as on Wayland.
 - Roblox web pages such as a game's server list no longer close right after opening on some NVIDIA
-  setups on Wayland. GTK's OpenGL setup crashed those windows, so Nightcap now turns it off for them.
+  setups on Wayland. GTK's OpenGL setup crashed those windows, so Lightcap now turns it off for them.
 - Roblox's in-game Switch Server button joins a different server instead of returning you to the
-  home screen. Roblox sends that launch as the game closes, and Nightcap now picks it up.
-- Fleasion replacements load again. With `integrations.fleasion.enabled`, Nightcap sets
+  home screen. Roblox sends that launch as the game closes, and Lightcap now picks it up.
+- Fleasion replacements load again. With `integrations.fleasion.enabled`, Lightcap sets
   `FFlagAssetProviderUseAssetDeliveryV3` to `False`, so Roblox requests assets through the endpoint
   Fleasion rewrites. A value in `~/.config/mocktail/fflags.json` still wins.
-- A frame-rate limit of `unlimited` or above 240 now goes past 240 FPS. Nightcap writes it to
+- A frame-rate limit of `unlimited` or above 240 now goes past 240 FPS. Lightcap writes it to
   Roblox's own frame-rate cap, since Roblox stops `DFIntTaskSchedulerTargetFps` at 240.
 - A new install now gets Roblox's current menus and in-game UI on its first launch instead of its third.
-  Roblox downloads them signed out but does not record them, so Nightcap records them and restarts once,
+  Roblox downloads them signed out but does not record them, so Lightcap records them and restarts once,
   a few seconds in.
 - Each install now sends Roblox its own random Android device ID instead of `0000000000000000`.
 - The Flatpak no longer fails to install Roblox on NVIDIA under Wayland with "graphics canary exited with
@@ -437,11 +437,11 @@ Release notes on GitHub are taken from the matching section here.
   The cursor now only holds still while the camera turns, as on Windows. Once the camera starts turning,
   it keeps turning until you let go, even when a button in the game world passes under the cursor.
 - Shift lock no longer lets the cursor wander onto buttons when a game turns its lock off and on quickly.
-  Nightcap keeps the pointer captured until the lock has stayed off for a few frames. Leaving shift lock
+  Lightcap keeps the pointer captured until the lock has stayed off for a few frames. Leaving shift lock
   or first person leaves the cursor at the center of the window, as on Windows.
 - Going into first person while holding right click now centers the crosshair in games that draw their own,
   such as BedWars. Roblox kept the spot where right click was pressed as the mouse position.
-- The app menu entry opens Nightcap again on NixOS. The Nix package wrote the install path twice into
+- The app menu entry opens Lightcap again on NixOS. The Nix package wrote the install path twice into
   the `.desktop` file, so the menu entry pointed at a file that does not exist.
 - When the Roblox updater crashes or quits without saying why, the session log and error dialog now
   give its exit status or signal instead of only "Roblox update preflight failed". When DNS cannot find
@@ -449,7 +449,7 @@ Release notes on GitHub are taken from the matching section here.
   When the server cannot be reached or the connection is cut, the error says your network may be
   blocking it and points to a FAQ entry on using a VPN or another network. The dialog also shows the
   updater's reason when the download progress window was open, instead of "without reporting a reason".
-  Error dialogs are titled "Nightcap" instead of "Crash", and an update failure leads with what to do,
+  Error dialogs are titled "Lightcap" instead of "Crash", and an update failure leads with what to do,
   with the network error below it.
 - A Roblox update is no longer rejected when the NVIDIA driver crashes as the test launch shuts down,
   after the update has already drawn frames.
@@ -457,7 +457,7 @@ Release notes on GitHub are taken from the matching section here.
   The budget now applies to any PC with at least 2 GB, at an eighth of its memory.
 - Large `fflags.json` files load, and the settings window opens them. Both used to refuse a file over
   64 KiB.
-- From upstream: a changed `window.width` or `window.height` now applies instead of the size Nightcap
+- From upstream: a changed `window.width` or `window.height` now applies instead of the size Lightcap
   remembered from the last session. Thanks to @justacalico.
 - From upstream: typed text with spaces at the end of a wrapped line no longer puts the text cursor in
   the wrong place, such as in the chat box.
@@ -469,9 +469,9 @@ Release notes on GitHub are taken from the matching section here.
   experimental build, and new installs start on it.
 - In Settings > Input, System cursor theme is now called System cursor, and Hardware cursor is now
   Desktop-drawn game cursor, under More, with a description of what it is for.
-- Roblox updates now download in the background while Nightcap runs and install on the next launch.
+- Roblox updates now download in the background while Lightcap runs and install on the next launch.
   An interrupted download resumes where it stopped. It runs at low CPU and disk priority, and stops
-  if Nightcap closes or crashes.
+  if Lightcap closes or crashes.
 - ETC2 textures now decode on the graphics card instead of the CPU, so loading them no longer takes CPU
   time from the game. Only textures the size of an override still decode on the CPU. Override files
   must now be named `<hash>_<width>x<height>.png` with the original size, as the dump names them;
@@ -487,7 +487,7 @@ Release notes on GitHub are taken from the matching section here.
   new ones are upscaled 2×, then left at their own size, with crosshair-sized ones kept at 4× longest.
   The Small texture upscale setting is gone; an old `graphics.small_texture_upscale` is ignored.
   Upscaling runs on the graphics card with a smoothing filter that keeps hard two-colour edges sharp,
-  instead of nearest-neighbour on the CPU. Nightcap times the card's BC7 encoder at startup, and while
+  instead of nearest-neighbour on the CPU. Lightcap times the card's BC7 encoder at startup, and while
   textures load it switches new ones to a fast encoder at 40% less GPU cost once encoding would take
   more than a tenth of the GPU's time, so slower cards stutter less with Compress textures on. Every
   texture stays compressed, so video memory no longer climbs during long sessions. The log shows the
@@ -500,9 +500,9 @@ Release notes on GitHub are taken from the matching section here.
 
 ### Added
 
-- Added a settings window. Open it from the app menu (right-click Nightcap, then Settings) or with
+- Added a settings window. Open it from the app menu (right-click Lightcap, then Settings) or with
   `mocktail --settings`. It changes `config.yaml` and `fflags.json` for you, keeps your comments, and does
-  not save a value Nightcap could not start with. Changes apply the next time Nightcap starts. If Nightcap
+  not save a value Lightcap could not start with. Changes apply the next time Lightcap starts. If Lightcap
   is open when you change something, the window offers to restart it for you, with the same options and
   environment it was started with. It opens on the main menu. Every `config.yaml` setting has a row,
   including the device, the window size, the proxy, Fleasion and the update source. A setting you changed
@@ -520,17 +520,17 @@ Release notes on GitHub are taken from the matching section here.
   instead of Roblox drawing it into the game, so cursor tools such as Hypr Dynamic Cursors work with it.
   It keeps Roblox's pictures, a game's own cursor included. With both on, the theme covers the stock
   cursors and a game's own cursor is still drawn by the desktop. The shift lock cursor stays Roblox's. If a
-  Roblox update changes the code these rely on, Nightcap logs that and Roblox keeps drawing its cursors.
+  Roblox update changes the code these rely on, Lightcap logs that and Roblox keeps drawing its cursors.
   `MOCKTAIL_CURSOR_TRACE=1` prints each cursor Roblox draws. On Wayland, a desktop-drawn cursor also stays
   at the press point while you hold the right mouse button to turn the camera, and sits at the center of the
   window in first person and shift lock, where Roblox draws its cursor.
 - `MOCKTAIL_ASSET_TRACE=1` now also prints the files Roblox asks for and does not get, as `[asset] miss`.
-- Arch Linux: `nightcap-git` is on the AUR and builds the current `main` branch. Thanks to @dim-ghub, who
+- Arch Linux: `lightcap-git` is on the AUR and builds the current `main` branch. Thanks to @dim-ghub, who
   maintains it.
 - The nightly `continuous` prerelease now has a `.deb`, `.rpm` and pacman package next to the AppImage,
   each with a `.sha256`. They are versioned after the last release, such as `0.3.4+r29.g112f5ab`, so they
   upgrade over it and over each other. The notes list the commits since the last nightly.
-- The log now names each Roblox Java call that Nightcap has no handler for, once per call, as
+- The log now names each Roblox Java call that Lightcap has no handler for, once per call, as
   `[JNI] no handler for <class>.<method><signature>`. This shows what a new Roblox version needs.
 - `--profile` traces now show how much GPU memory decoded ETC2 textures take, as the `emulated texture (MB)`
   and `compressed texture (MB)` counters. `scripts/summarize_profile_trace.py` prints the peak of each.
@@ -540,18 +540,18 @@ Release notes on GitHub are taken from the matching section here.
 
 ### Fixed
 
-- Joining a game from a website link while already in a game no longer freezes Nightcap. It leaves the
+- Joining a game from a website link while already in a game no longer freezes Lightcap. It leaves the
   current game and joins the new one, and leaving that game returns to the home screen.
 - Game links opened from a browser are no longer rejected when they ask for any public server, or when
   they carry an unencoded `referralPage` address.
-- The loading window no longer gets a dock icon of its own. It now shows under Nightcap's icon.
-- The browser tracker ID no longer fails with HTTP 500 on almost every launch. Nightcap reuses the ID
+- The loading window no longer gets a dock icon of its own. It now shows under Lightcap's icon.
+- The browser tracker ID no longer fails with HTTP 500 on almost every launch. Lightcap reuses the ID
   Roblox already saved, asks for one only when there is none, and keeps its cookie out of your sign-in file.
 - After you alt-tab away, moving the mouse over the game no longer turns the camera. Click in the game or
   press a key to take control again.
 - The `.deb` package now finds its sign-in, update and error helpers, which Debian installs under
   `/usr/lib/x86_64-linux-gnu`. From upstream mocktail.
-- Nightcap no longer crashes at first launch when it cannot read the sign-in helper's path. Thanks to
+- Lightcap no longer crashes at first launch when it cannot read the sign-in helper's path. Thanks to
   @justacalico.
 - In the Flatpak, the sign-in window now registers on the desktop's accessibility bus. Thanks to @reqhald.
 
@@ -560,11 +560,11 @@ Release notes on GitHub are taken from the matching section here.
 - The home screen and avatar editor have fewer long frames. PC profiles compile the app's menu scripts to
   native code and turn this off while you are in a game, so games run as before. Set
   `FFlagDebugLuauCodegenAll` in `fflags.json` to choose it yourself.
-- Nightcap answers Roblox's Java calls with less work per call, and the audio thread no longer allocates
+- Lightcap answers Roblox's Java calls with less work per call, and the audio thread no longer allocates
   memory for each block of sound it plays.
 - Less hitching while textures load in. Freeing GPU memory no longer waits for texture decodes that do not
   read it. In Blade Ball the worst `vkFreeMemory` fell from 31ms to 3ms.
-- Nightcap starts about 0.2s faster. It no longer re-hashes an unchanged Roblox library twice on every
+- Lightcap starts about 0.2s faster. It no longer re-hashes an unchanged Roblox library twice on every
   launch, and the browser tracker no longer waits on a web request.
 
 ## [0.3.4] - 2026-10-11
@@ -578,18 +578,18 @@ Release notes on GitHub are taken from the matching section here.
 ### Changed
 
 - The Flatpak build asks for the X11 socket only when there is no Wayland session, as before 0.3.3.
-- Nightcap now uses Wayland on a Wayland session with NVIDIA drivers too, however it is started. It used to
+- Lightcap now uses Wayland on a Wayland session with NVIDIA drivers too, however it is started. It used to
   fall back to X11 there when started from a terminal.
-- Building Nightcap no longer needs libexecinfo.
+- Building Lightcap no longer needs libexecinfo.
 
 ### Fixed
 
-- Fixed Roblox 2.742 being rejected as an update, which left the game on the older version. Nightcap now
+- Fixed Roblox 2.742 being rejected as an update, which left the game on the older version. Lightcap now
   accepts Roblox versions that change the order of their start-up steps.
-- Fixed Nightcap reporting Mocktail's version number, 1.0.4, in session logs and support bundles. It now
+- Fixed Lightcap reporting Mocktail's version number, 1.0.4, in session logs and support bundles. It now
   reports its own version.
 - Fixed the old Roblox home screen showing instead of the new one with the Me tab and the "For you" and
-  "Charts" tabs. Nightcap now runs the Roblox start-up step that loads the new interface for your account.
+  "Charts" tabs. Lightcap now runs the Roblox start-up step that loads the new interface for your account.
 - Fixed anti-aliasing being forced off at every graphics quality level. Roblox now picks it, and a
   `FIntDebugForceMSAASamples` value in `fflags.json` still applies. Thanks to @qutad.
 - Fixed the voice chat microphone only working on Roblox 2.738. It no longer depends on one Roblox version.
@@ -603,22 +603,22 @@ Release notes on GitHub are taken from the matching section here.
   camera or left mouse lock. The log showed `wp_linux_drm_syncobj_surface_v1` error 3.
 - Fixed some menu actions being ignored. The Chat button on a profile now opens the Party tab with that
   player, and clicking a search suggestion now runs the search instead of closing the search menu.
-- Fixed possible crashes when the game calls an Android function Nightcap did not provide, or releases the
+- Fixed possible crashes when the game calls an Android function Lightcap did not provide, or releases the
   same reference twice.
-- Fixed a possible hang on close when a web view process stayed open. Nightcap now stops waiting for the log
+- Fixed a possible hang on close when a web view process stayed open. Lightcap now stops waiting for the log
   writer after 2 seconds.
-- Fixed a possible missing picture on graphics drivers that reject the low-latency present mode. Nightcap now
+- Fixed a possible missing picture on graphics drivers that reject the low-latency present mode. Lightcap now
   retries with the game's own mode.
 - Fixed a possible Wayland crash when the window first appears on the OpenGL graphics path.
-- Fixed a missing picture on machines where the graphics card runs a different driver than the one Nightcap
-  picked, such as an NVIDIA card on nouveau or a laptop with an Intel chip and an older second card. Nightcap
+- Fixed a missing picture on machines where the graphics card runs a different driver than the one Lightcap
+  picked, such as an NVIDIA card on nouveau or a laptop with an Intel chip and an older second card. Lightcap
   now picks the Vulkan driver that matches the running kernel driver, and says so when no card can run Vulkan.
 
 ## [0.3.3] - 2026-10-04
 
 ### Added
 
-- Joining a friend from a Roblox "follow user" link now works. Nightcap looks up which game they are in and
+- Joining a friend from a Roblox "follow user" link now works. Lightcap looks up which game they are in and
   joins it.
 - Nix users get a desktop entry for the app.
 
@@ -656,13 +656,13 @@ Release notes on GitHub are taken from the matching section here.
 
 ### Fixed
 
-- When Roblox asks for a Google Play device check during login, Nightcap now answers right away that it isn't
+- When Roblox asks for a Google Play device check during login, Lightcap now answers right away that it isn't
   supported. Before, the "Verifying you're not a bot" screen waited about a minute for an answer and then sent
   you back to the login screen.
 - Solving a login challenge now closes its window. Before, Roblox's "challenge completed" signal was ignored
   and the window stayed open. Thanks to @glook9001.
 - Login no longer stalls after you pass a verification check. Before, Roblox only saw the page's "challenge
-  completed" signal after a one-minute timeout, so it gave up and the login failed. On a Roblox build Nightcap
+  completed" signal after a one-minute timeout, so it gave up and the login failed. On a Roblox build Lightcap
   can't handle this way, the log says "WebViewProtocol getter not recognized" and web pages behave as before.
 - Login check windows and other web pages get 5 seconds to start instead of 3, so a slow start no longer
   closes them. The log says how long each one took to open.
@@ -689,9 +689,9 @@ Release notes on GitHub are taken from the matching section here.
 
 - Each release carries a DEB, an RPM, and a pacman package beside the AppImage, with a `.sha256` for every
   file. They install `/usr/bin/mocktail` and conflict with each other and with upstream's `mocktail` package.
-  Nightcap is in no distribution repository or the AUR; the recipes under `packaging/aur/nightcap{,-bin,-git}`
+  Lightcap is in no distribution repository or the AUR; the recipes under `packaging/aur/lightcap{,-bin,-git}`
   build from this repository locally.
-- The AppStream metadata lists the Nightcap releases, so software centres show the release history instead of
+- The AppStream metadata lists the Lightcap releases, so software centres show the release history instead of
   upstream's.
 
 ### Fixed
@@ -732,7 +732,7 @@ Release notes on GitHub are taken from the matching section here.
 
 ### Added
 
-- Custom Discord presence. `integrations.discord_rpc.text.title` replaces the name in "Playing Nightcap", and
+- Custom Discord presence. `integrations.discord_rpc.text.title` replaces the name in "Playing Lightcap", and
   `integrations.discord_rpc.images` sets the large and small icons and their hover text. Text and image fields
   accept `{place_name}`, `{place_icon}`, and `{creator_name}`. A field that expands an empty placeholder is
   left out, and `text.state: ""` hides the state line.
@@ -789,7 +789,7 @@ Release notes on GitHub are taken from the matching section here.
 
 - Values in `fflags.json` now win over the performance preset instead of stopping the launch. Startup prints
   each key it kept.
-- Discord Rich Presence uses Nightcap's own Discord application, so it shows as "Playing Nightcap". Terms and
+- Discord Rich Presence uses Lightcap's own Discord application, so it shows as "Playing Lightcap". Terms and
   privacy pages for it live on the project site.
 - Discord Rich Presence is on by default. Set `integrations.discord_rpc.enabled: false` to turn it off.
 - The AppImage build verifies its reduced dependency packages against digests taken at build time, rather than
@@ -799,13 +799,13 @@ Release notes on GitHub are taken from the matching section here.
 
 - Mouse look keeps responding after a long turn. The tracked pointer position could drift past the edge of the
   view, which swallowed every reversal until the mouse travelled all the way back.
-- Nightcap no longer refuses to start with `cannot lock appStorage`. It created its own credential directory
+- Lightcap no longer refuses to start with `cannot lock appStorage`. It created its own credential directory
   using the process umask, then rejected that directory for being group writable. Systems with a permissive
   umask, such as `002`, failed on first run.
 
 ## [0.1.0] - 2026-09-15
 
-First Nightcap release, forked from komaruworld/mocktail.
+First Lightcap release, forked from komaruworld/mocktail.
 
 ### Added
 
@@ -815,14 +815,14 @@ First Nightcap release, forked from komaruworld/mocktail.
   texture you want to replace.
 - Small textures are upscaled 4x by default. Set `MOCKTAIL_SMALL_TEXTURE_UPSCALE=1` to turn it off.
 - AppImage and signed Flatpak builds on every release tag. The Flatpak repo is published at
-  https://coderdayton.github.io/nightcap/.
+  https://asyncclyud.github.io/lightcap/.
 - Roadmap in `docs/ROADMAP.md`.
 
 ### Changed
 
 - Frames are presented as soon as they are ready instead of waiting in a queue, which lowers input latency.
 - Roblox now sees the real host RAM and display size instead of a low-end phone profile.
-- App ID is `io.github.CoderDayton.nightcap`, so Nightcap installs next to upstream Mocktail. The binary and
+- App ID is `io.github.asyncclyud.lightcap`, so Lightcap installs next to upstream Mocktail. The binary and
   config paths keep the `mocktail` name.
 - New name, icon, and colors.
 - The desktop entry launches on Wayland and points at the installed binary.
@@ -833,22 +833,22 @@ First Nightcap release, forked from komaruworld/mocktail.
 - The FMOD output-device bridge is optional, so the updater no longer fails without it.
 - The AppImage build no longer fails on stale checksums for the slimmed Arch packages.
 
-[Unreleased]: https://github.com/CoderDayton/nightcap/compare/v0.6.1...HEAD
-[0.6.1]: https://github.com/CoderDayton/nightcap/releases/tag/v0.6.1
-[0.6.0]: https://github.com/CoderDayton/nightcap/releases/tag/v0.6.0
-[0.5.7]: https://github.com/CoderDayton/nightcap/releases/tag/v0.5.7
-[0.5.6]: https://github.com/CoderDayton/nightcap/releases/tag/v0.5.6
-[0.5.5]: https://github.com/CoderDayton/nightcap/releases/tag/v0.5.5
-[0.5.4]: https://github.com/CoderDayton/nightcap/releases/tag/v0.5.4
-[0.5.3]: https://github.com/CoderDayton/nightcap/releases/tag/v0.5.3
-[0.5.2]: https://github.com/CoderDayton/nightcap/releases/tag/v0.5.2
-[0.5.1]: https://github.com/CoderDayton/nightcap/releases/tag/v0.5.1
-[0.5.0]: https://github.com/CoderDayton/nightcap/releases/tag/v0.5.0
-[0.4.0]: https://github.com/CoderDayton/nightcap/releases/tag/v0.4.0
-[0.3.4]: https://github.com/CoderDayton/nightcap/releases/tag/v0.3.4
-[0.3.3]: https://github.com/CoderDayton/nightcap/releases/tag/v0.3.3
-[0.3.2]: https://github.com/CoderDayton/nightcap/releases/tag/v0.3.2
-[0.3.1]: https://github.com/CoderDayton/nightcap/releases/tag/v0.3.1
-[0.3.0]: https://github.com/CoderDayton/nightcap/releases/tag/v0.3.0
-[0.2.0]: https://github.com/CoderDayton/nightcap/releases/tag/v0.2.0
-[0.1.0]: https://github.com/CoderDayton/nightcap/releases/tag/v0.1.0
+[Unreleased]: https://github.com/AsyncClyud/lightcap/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.6.1
+[0.6.0]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.6.0
+[0.5.7]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.5.7
+[0.5.6]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.5.6
+[0.5.5]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.5.5
+[0.5.4]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.5.4
+[0.5.3]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.5.3
+[0.5.2]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.5.2
+[0.5.1]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.5.1
+[0.5.0]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.5.0
+[0.4.0]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.4.0
+[0.3.4]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.3.4
+[0.3.3]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.3.3
+[0.3.2]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.3.2
+[0.3.1]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.3.1
+[0.3.0]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.3.0
+[0.2.0]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.2.0
+[0.1.0]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.1.0

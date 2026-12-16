@@ -1,5 +1,5 @@
-#ifndef NIGHTCAP_PLUGINS_WIRE_H_
-#define NIGHTCAP_PLUGINS_WIRE_H_
+#ifndef LIGHTCAP_PLUGINS_WIRE_H_
+#define LIGHTCAP_PLUGINS_WIRE_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -14,7 +14,7 @@
 #include "plugins/capability.h"
 
 // Frames: a 4-byte little-endian length, then that many bytes of JSON.
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 
 // Fits a 4 MiB file or response once base64-encoded.
 inline constexpr std::size_t kMaxFrameBytes = 8 * 1024 * 1024;

@@ -27,8 +27,8 @@ namespace mocktail {
 namespace runtime {
 namespace {
 
-using nightcap_test::MapEnvironment;
-using nightcap_test::ReadFile;
+using lightcap_test::MapEnvironment;
+using lightcap_test::ReadFile;
 
 // A bad value in the file is left out, or fails the load when it cannot be.
 // Either way the file did not load as written.
@@ -155,7 +155,7 @@ TEST(RuntimeConfigBootstrapTest,
            "startup.\n  output_device: default",
            "# between boots; prefer the exact device name when it is unique.\n"
            "  input_device: default",
-           "# Boolean (default: true): publish Nightcap activity to Discord "
+           "# Boolean (default: true): publish Lightcap activity to Discord "
            "Desktop.\n    # This never signs in to Discord and never reads an "
            "account token.\n    enabled: true",
            "# Boolean (default: true): show the current Roblox experience "
@@ -194,11 +194,11 @@ TEST(RuntimeConfigBootstrapTest,
            "starts with\n  "
            "# APKPure. Supported values: auto, apk-pure.\n  "
            "source: apk-pure",
-           "# String (default: auto): Nightcap's own updates. auto checks "
+           "# String (default: auto): Lightcap's own updates. auto checks "
            "GitHub at\n  # most every 6 hours and an AppImage installs a new "
            "release by itself;\n  # notify only checks; off never asks "
-           "GitHub. A Roblox build that needs\n  # a newer Nightcap still "
-           "shows the update dialog.\n  nightcap: auto",
+           "GitHub. A Roblox build that needs\n  # a newer Lightcap still "
+           "shows the update dialog.\n  lightcap: auto",
        }) {
     EXPECT_NE(defaults.find(documented_setting), std::string::npos)
         << documented_setting;
@@ -705,7 +705,7 @@ integrations:
       title: "{place_name}"
     images:
       large: ""
-      small: nightcap_logo
+      small: lightcap_logo
       small_text: On Linux
 updates:
   automatic: true
@@ -760,7 +760,7 @@ updates:
   EXPECT_EQ(loaded.config.discord_rpc().text.title, "{place_name}");
   EXPECT_TRUE(loaded.config.discord_rpc().images.large.empty());
   EXPECT_EQ(loaded.config.discord_rpc().images.large_text, "{place_name}");
-  EXPECT_EQ(loaded.config.discord_rpc().images.small, "nightcap_logo");
+  EXPECT_EQ(loaded.config.discord_rpc().images.small, "lightcap_logo");
   EXPECT_EQ(loaded.config.discord_rpc().images.small_text, "On Linux");
   EXPECT_TRUE(loaded.config.discord_rpc_valid());
 }
@@ -806,7 +806,7 @@ integrations:
 TEST(RuntimeConfigFileTest, ExportsDiscordPresenceFieldsIncludingEmptyValues) {
   std::string error;
   const RuntimeConfig configured = RuntimeConfig::FromEnvironment(
-      MapEnvironment({{"MOCKTAIL_DISCORD_RPC_TEXT_TITLE", "Nightcap"},
+      MapEnvironment({{"MOCKTAIL_DISCORD_RPC_TEXT_TITLE", "Lightcap"},
                       {"MOCKTAIL_DISCORD_RPC_TEXT_STATE", ""},
                       {"MOCKTAIL_DISCORD_RPC_IMAGE_LARGE", ""},
                       {"MOCKTAIL_DISCORD_RPC_IMAGE_SMALL", "linux"}}));
@@ -814,7 +814,7 @@ TEST(RuntimeConfigFileTest, ExportsDiscordPresenceFieldsIncludingEmptyValues) {
 
   const RuntimeConfig exported =
       RuntimeConfig::FromEnvironment(ProcessEnvironment());
-  EXPECT_EQ(exported.discord_rpc().text.title, "Nightcap");
+  EXPECT_EQ(exported.discord_rpc().text.title, "Lightcap");
   EXPECT_TRUE(exported.discord_rpc().text.state.empty());
   EXPECT_TRUE(exported.discord_rpc_valid());
   EXPECT_TRUE(exported.discord_rpc().images.large.empty());

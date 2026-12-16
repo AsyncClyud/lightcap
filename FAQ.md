@@ -1,18 +1,18 @@
 <!-- Modified by vii from komaruworld/mocktail. See README "About this fork". -->
 # FAQ
 
-## How does Nightcap run Roblox, and is it safe?
+## How does Lightcap run Roblox, and is it safe?
 
-Nightcap runs Roblox's official Android app. Its files stay exactly as Roblox
-ships them; Nightcap never edits them on disk.
+Lightcap runs Roblox's official Android app. Its files stay exactly as Roblox
+ships them; Lightcap never edits them on disk.
 
-The Android app is built for Android, not Linux, so Nightcap loads it with its
+The Android app is built for Android, not Linux, so Lightcap loads it with its
 own loader and gives it Linux versions of the Android parts it calls: the
 system library, graphics, audio, input and the Java side of the app. Every
 project that runs the Android client on Linux has to work this way, Sober
 included.
 
-By default Nightcap changes nothing inside Roblox's code. A few optional
+By default Lightcap changes nothing inside Roblox's code. A few optional
 features change how the client looks, and they do it in memory while it runs:
 
 - A font or sky picked in Settings → Appearance.
@@ -30,15 +30,15 @@ Bloxstrap sets them on Windows.
 RPC is on by default. It never signs in to Discord and never reads an
 account token.
 
-The quick way: open Settings (right-click Nightcap in the app menu, or run
+The quick way: open Settings (right-click Lightcap in the app menu, or run
 `mocktail --settings`), go to Discord, and switch off "Show activity in
-Discord". Then restart Nightcap.
+Discord". Then restart Lightcap.
 
-To do it by hand, launch Nightcap once to create the config, then close
+To do it by hand, launch Lightcap once to create the config, then close
 it. Open `config.yaml`:
 
 - Native / AppImage: `~/.config/mocktail/config.yaml`
-- Flatpak: `~/.var/app/io.github.CoderDayton.nightcap/config/mocktail/config.yaml`
+- Flatpak: `~/.var/app/io.github.asyncclyud.lightcap/config/mocktail/config.yaml`
 
 For native installs, a custom `$XDG_CONFIG_HOME` replaces `~/.config`.
 
@@ -51,20 +51,20 @@ integrations:
     enabled: false
 ```
 
-Save the file and restart Nightcap. Set `enabled` back to `true` to turn
+Save the file and restart Lightcap. Set `enabled` back to `true` to turn
 RPC on again.
 
-## Can Discord count Nightcap as Roblox play time or quests?
+## Can Discord count Lightcap as Roblox play time or quests?
 
 No. Discord only credits play time and quests to games its own scanner
 detects, and Rich Presence never counts. On Linux the scanner only matches
 games with a Linux entry in Discord's list. Roblox has none, so no process
-name Nightcap could use would be detected. Only Roblox or Discord can change
+name Lightcap could use would be detected. Only Roblox or Discord can change
 that.
 
 ## Where does the server location come from?
 
-When the server location popup is on, Nightcap looks up the game server's
+When the server location popup is on, Lightcap looks up the game server's
 address at ipinfo.io once per new server. Only the server's address is sent.
 With the popup off, nothing is looked up, even with the frame rate or ping
 shown.
@@ -73,21 +73,21 @@ shown.
 
 Some privacy-focused Firefox-based browsers, such as Mullvad Browser and
 Waterfox, block websites from opening other apps. Roblox's page then shows
-its download prompt, and Nightcap never starts. Open `about:config` and add
+its download prompt, and Lightcap never starts. Open `about:config` and add
 these two booleans:
 
 - `network.protocol-handler.external.roblox-player` = `true`
 - `network.protocol-handler.warn-external.roblox-player` = `true`
 
-Play then asks to open the link, and Nightcap starts.
+Play then asks to open the link, and Lightcap starts.
 
 ## Where can I find logs for a bug report?
 
-Nightcap saves logs automatically. Reproduce the issue, close Nightcap, and
+Lightcap saves logs automatically. Reproduce the issue, close Lightcap, and
 attach `latest.log`:
 
 - Native / AppImage: `~/.local/state/mocktail/logs/latest.log`
-- Flatpak: `~/.var/app/io.github.CoderDayton.nightcap/.local/state/mocktail/logs/latest.log`
+- Flatpak: `~/.var/app/io.github.asyncclyud.lightcap/.local/state/mocktail/logs/latest.log`
 
 For native installs, a custom `$XDG_STATE_HOME` replaces `~/.local/state`.
 
@@ -120,12 +120,12 @@ With systemd-resolved and no NetworkManager, set `DNS=1.1.1.1 8.8.8.8` under
 `[Resolve]` in `/etc/systemd/resolved.conf`, then run
 `sudo systemctl restart systemd-resolved`.
 
-Run the `getent` check again, then relaunch Nightcap.
+Run the `getent` check again, then relaunch Lightcap.
 
 ## The update cannot reach the download server
 
-Nightcap downloads Roblox from APKPure. Some internet providers, schools and
-workplaces block it. When a new install can't reach APKPure, Nightcap installs
+Lightcap downloads Roblox from APKPure. Some internet providers, schools and
+workplaces block it. When a new install can't reach APKPure, Lightcap installs
 the previous Roblox version from GitHub instead, and moves to the newest one
 once APKPure is reachable. To check, run:
 
@@ -134,20 +134,20 @@ curl -sSI https://api.pureapk.com
 curl -sSI https://data.winudf.com
 ```
 
-The first is where Nightcap checks for updates, the second is where the
+The first is where Lightcap checks for updates, the second is where the
 download comes from. Each should print an `HTTP/` line; any status, even
 `403`, means the server is reachable. If either prints a curl error instead, or
 only works with a VPN, your network is blocking it. Connect
-a VPN or another network and launch Nightcap once to get the newest Roblox. After
-that, Nightcap starts without it and keeps your installed Roblox until the next
+a VPN or another network and launch Lightcap once to get the newest Roblox. After
+that, Lightcap starts without it and keeps your installed Roblox until the next
 update.
 
 ## Some textures are black
 
 Open Settings (`mocktail --settings`), turn off **Smooth Texture Loading**
-under Graphics, and restart Nightcap. New textures may stutter briefly while
+under Graphics, and restart Lightcap. New textures may stutter briefly while
 they load. If textures are still black, turn off **Compress Textures** too;
-that uses more video memory, and Nightcap still compresses new textures while
+that uses more video memory, and Lightcap still compresses new textures while
 the GPU is low on it.
 
 ## How do I use Fleasion?
@@ -157,10 +157,10 @@ you don't play through it. On Linux, Fleasion stops its proxy in both Env Proxy
 and Hosts mode when it finds no Sober install to add its certificate to.
 
 1. Start Fleasion and leave it running.
-2. In Nightcap's Settings, turn on **Use Fleasion** and **Clear Roblox cache on
+2. In Lightcap's Settings, turn on **Use Fleasion** and **Clear Roblox cache on
    launch**. Without the cache clear, Roblox keeps showing assets it already
    downloaded.
-3. Start Nightcap.
+3. Start Lightcap.
 
 If the Fleasion badge in Settings says **Needs Sober**, Sober isn't installed.
 Older builds say **Not running** instead.
@@ -178,7 +178,7 @@ having it in your overrides as well does no harm.
 
 ## Can I use mitmproxy or another proxy instead of Fleasion?
 
-Yes. Roblox has to trust the proxy's certificate, so give Nightcap a CA bundle
+Yes. Roblox has to trust the proxy's certificate, so give Lightcap a CA bundle
 that holds it. For mitmproxy on its default port:
 
 1. Start mitmproxy once so it creates `~/.mitmproxy/mitmproxy-ca-cert.pem`.
@@ -199,7 +199,7 @@ a Connection Error.
 
 ## Can I run multiple Roblox instances?
 
-No. Nightcap won't add multi-instance launching. It would mean working around
+No. Lightcap won't add multi-instance launching. It would mean working around
 Roblox's restrictions on running several clients. The [Roblox Terms of Use](https://en.help.roblox.com/hc/en-us/articles/115004647846-Roblox-Terms-of-Use)
 prohibit bypassing technical protections, and violating the terms can get your
 account suspended.
@@ -211,7 +211,7 @@ after Roblox added measures against running multiple clients.
 
 ## Can I play in VR?
 
-Yes, as an experiment. VR lives on Nightcap's `vr` branch and is not in the
+Yes, as an experiment. VR lives on Lightcap's `vr` branch and is not in the
 releases yet. It works on Roblox 2.748, not yet on 2.749.
 Install the [build dependencies](README.md#building), then switch to that
 branch and build:
@@ -231,6 +231,6 @@ Start WiVRn or SteamVR/ALVR, connect your headset, then run:
 ```
 
 That branch's
-[README](https://github.com/CoderDayton/nightcap/blob/vr/README.md#experimental-vr)
-and [docs/VR.md](https://github.com/CoderDayton/nightcap/blob/vr/docs/VR.md)
+[README](https://github.com/AsyncClyud/lightcap/blob/vr/README.md#experimental-vr)
+and [docs/VR.md](https://github.com/AsyncClyud/lightcap/blob/vr/docs/VR.md)
 have the details, including how to try it without a headset.

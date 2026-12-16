@@ -124,7 +124,7 @@ struct SettingsWindow {
   // The card under the settings that says when changes take effect.
   GtkRevealer* notice = nullptr;
   GtkLabel* notice_label = nullptr;
-  // The button on that card that restarts a running Nightcap.
+  // The button on that card that restarts a running Lightcap.
   GtkWidget* restart = nullptr;
   // Both empty when the window was not started by `mocktail --settings`.
   std::filesystem::path instance_lock;
@@ -133,7 +133,7 @@ struct SettingsWindow {
   // The restart question is asked once per window.
   bool asked_restart = false;
   bool restarting = false;
-  // A change saved while the restart ran may not reach the new Nightcap.
+  // A change saved while the restart ran may not reach the new Lightcap.
   bool saved_while_restarting = false;
   bool needs_restart = false;
   // Set once the window is destroyed, after which its widgets are gone.
@@ -155,12 +155,12 @@ struct SettingsWindow {
   std::filesystem::path roblox_data_lock;
   Row* cache = nullptr;
   GtkWidget* cache_button = nullptr;
-  Row* nightcap = nullptr;
-  GtkWidget* nightcap_button = nullptr;
-  GtkWidget* nightcap_command = nullptr;
-  bool nightcap_can_install = false;
+  Row* lightcap = nullptr;
+  GtkWidget* lightcap_button = nullptr;
+  GtkWidget* lightcap_command = nullptr;
+  bool lightcap_can_install = false;
   // The newest release, once a check has found one; empty before.
-  std::string nightcap_latest;
+  std::string lightcap_latest;
   GtkListBox* sidebar = nullptr;
   GtkWidget* version_pill = nullptr;
   GtkLabel* version_pill_label = nullptr;
@@ -199,7 +199,7 @@ struct SettingsWindow {
   // What Play and Rejoin start; empty when `mocktail` did not open the window.
   std::filesystem::path play_program;
   // What Play chose, run in place of this process after the window closes.
-  std::optional<nightcap::launcher::PlayCommand> pending_game;
+  std::optional<lightcap::launcher::PlayCommand> pending_game;
   // Opened by `mocktail --settings`: starts on the first settings page.
   bool start_on_settings = false;
   // The options `mocktail` was started with, passed on to Play and joins.
@@ -774,12 +774,12 @@ void RefreshRow(Row* row, bool keep_edit) {
       break;
     case SettingKind::kLinkHandler:
       adw_switch_row_set_active(ADW_SWITCH_ROW(row->widget),
-                                nightcap::ui::OpensRobloxLinks());
+                                lightcap::ui::OpensRobloxLinks());
       break;
     case SettingKind::kEditor:
     case SettingKind::kFolder:
     case SettingKind::kCache:
-    case SettingKind::kNightcapRelease:
+    case SettingKind::kLightcapRelease:
       break;
   }
 }
@@ -927,9 +927,9 @@ gboolean OnFleasionTimer(gpointer user_data) {
 // Only the window's own fills turn translucent; text, controls, popovers and
 // dialogs stay solid.
 void ApplyWindowOpacity(SettingsWindow* window) {
-  const int percent = nightcap::ui::WindowOpacityInUse(
-      window->document.Value(nightcap::ui::kWindowOpacityKey),
-      std::getenv(nightcap::ui::kWindowOpacityVariable));
+  const int percent = lightcap::ui::WindowOpacityInUse(
+      window->document.Value(lightcap::ui::kWindowOpacityKey),
+      std::getenv(lightcap::ui::kWindowOpacityVariable));
   if (window->opacity_style == nullptr) {
     if (percent == 100) return;
     window->opacity_style = gtk_css_provider_new();
@@ -978,9 +978,9 @@ void ShowError(SettingsWindow* window, const std::string& error) {
 }
 
 constexpr char kSavedText[] =
-    "Saved. Changes apply the next time Nightcap starts.";
+    "Saved. Changes apply the next time Lightcap starts.";
 constexpr char kRestartToApplyText[] =
-    "Saved. Restart Nightcap to apply the changes.";
+    "Saved. Restart Lightcap to apply the changes.";
 constexpr char kAppliedText[] = "Saved and applied.";
 constexpr guint kNoticeSeconds = 5;
 
@@ -1016,7 +1016,7 @@ struct RestartJob {
 
 void RunRestart(GTask* task, gpointer, gpointer task_data, GCancellable*) {
   auto* job = static_cast<RestartJob*>(task_data);
-  // Long enough for Roblox to finish closing. Past it, Nightcap may still
+  // Long enough for Roblox to finish closing. Past it, Lightcap may still
   // close on the SIGTERM it was sent, and nothing starts it again.
   const bool restarted = mocktail::runtime::RestartRunningInstance(
       job->instance_lock, job->restart_program, std::chrono::minutes(2),
@@ -1031,14 +1031,14 @@ void OnRestartDone(GObject*, GAsyncResult* result, gpointer user_data) {
   window->restarting = false;
   const bool restarted = g_task_propagate_boolean(task, nullptr);
   // Closing the window while the restart ran must not end the process
-  // between closing Nightcap and starting it again.
+  // between closing Lightcap and starting it again.
   g_application_release(g_application_get_default());
   if (window->closed) {
     return;
   }
   if (restarted && !window->saved_while_restarting) {
     window->needs_restart = false;
-    gtk_label_set_text(window->notice_label, "Saved. Nightcap restarted.");
+    gtk_label_set_text(window->notice_label, "Saved. Lightcap restarted.");
     gtk_widget_set_visible(window->restart, FALSE);
     HideNoticeLater(window);
     return;
@@ -1061,7 +1061,7 @@ void StartRestart(SettingsWindow* window) {
   window->saved_while_restarting = false;
   gtk_widget_set_sensitive(window->restart, FALSE);
   StopNoticeTimer(window);
-  gtk_label_set_text(window->notice_label, "Restarting Nightcap…");
+  gtk_label_set_text(window->notice_label, "Restarting Lightcap…");
   g_application_hold(g_application_get_default());
   auto* job = new RestartJob{window->instance_lock, window->restart_program,
                              std::string()};
@@ -1086,8 +1086,8 @@ void OnRestartResponse(AdwAlertDialog*, const char* response,
 
 void AskRestart(SettingsWindow* window) {
   AdwDialog* question = adw_alert_dialog_new(
-      "Restart Nightcap?",
-      "Nightcap is running, so the changes apply after it restarts. "
+      "Restart Lightcap?",
+      "Lightcap is running, so the changes apply after it restarts. "
       "Restarting leaves the game you are in.");
   adw_alert_dialog_add_responses(ADW_ALERT_DIALOG(question), "later",
                                  "Later", "restart", "Restart Now", nullptr);
@@ -1101,7 +1101,7 @@ void AskRestart(SettingsWindow* window) {
   adw_dialog_present(question, window->widget);
 }
 
-// Shows the saved card, and while Nightcap runs, offers to restart it.
+// Shows the saved card, and while Lightcap runs, offers to restart it.
 // `here` is a change this window has already applied on screen, which needs
 // no card at all.
 void OnChangeSaved(SettingsWindow* window, bool live, bool here = false) {
@@ -1347,17 +1347,17 @@ void OnToggleChanged(GObject* object, GParamSpec*, gpointer user_data) {
 }
 
 // Shows what the desktop did, which may not be what was asked: off leaves
-// Nightcap on when no other app takes Roblox links. Setting the switch here
+// Lightcap on when no other app takes Roblox links. Setting the switch here
 // notifies again after `refreshing` is cleared, and that second call must not
 // reset the user's links, so a switch that already matches does nothing.
 void OnLinkHandlerChanged(GObject* object, GParamSpec*, gpointer user_data) {
   Row* row = static_cast<Row*>(user_data);
   const bool wanted = adw_switch_row_get_active(ADW_SWITCH_ROW(object));
-  if (row->window->refreshing || wanted == nightcap::ui::OpensRobloxLinks()) {
+  if (row->window->refreshing || wanted == lightcap::ui::OpensRobloxLinks()) {
     return;
   }
-  const mocktail::Status status = nightcap::ui::SetOpensRobloxLinks(wanted);
-  const bool opens = nightcap::ui::OpensRobloxLinks();
+  const mocktail::Status status = lightcap::ui::SetOpensRobloxLinks(wanted);
+  const bool opens = lightcap::ui::OpensRobloxLinks();
   if (!status.ok()) {
     ShowError(row->window, status.message());
   } else if (opens != wanted) {
@@ -1373,20 +1373,20 @@ void OnLinkHandlerChanged(GObject* object, GParamSpec*, gpointer user_data) {
 void OnLinksQuestionResponse(AdwAlertDialog*, const char* response,
                              gpointer user_data) {
   SettingsWindow* window = static_cast<SettingsWindow*>(user_data);
-  nightcap::ui::RememberLinksAsked(window->links_marker);
+  lightcap::ui::RememberLinksAsked(window->links_marker);
   if (std::string_view(response) != "use") return;
-  const mocktail::Status status = nightcap::ui::SetOpensRobloxLinks(true);
+  const mocktail::Status status = lightcap::ui::SetOpensRobloxLinks(true);
   if (!status.ok()) ShowError(window, status.message());
   RefreshRows(window);
 }
 
 void AskAboutLinks(SettingsWindow* window) {
   AdwDialog* question = adw_alert_dialog_new(
-      "Open Roblox links in Nightcap?",
+      "Open Roblox links in Lightcap?",
       "Play buttons and server links on the Roblox website will open "
-      "Nightcap. You can change this later in Settings > Advanced.");
+      "Lightcap. You can change this later in Settings > Advanced.");
   adw_alert_dialog_add_responses(ADW_ALERT_DIALOG(question), "later",
-                                 "Not Now", "use", "Use Nightcap", nullptr);
+                                 "Not Now", "use", "Use Lightcap", nullptr);
   adw_alert_dialog_set_response_appearance(ADW_ALERT_DIALOG(question), "use",
                                            ADW_RESPONSE_SUGGESTED);
   adw_alert_dialog_set_default_response(ADW_ALERT_DIALOG(question), "use");
@@ -1770,7 +1770,7 @@ void OnFontPicked(GObject* source, GAsyncResult* result, gpointer user_data) {
   if (font.empty()) return;
   if (FontFamily(font).empty()) {
     ShowError(window,
-              font.filename().string() + " is not a font Nightcap can read.");
+              font.filename().string() + " is not a font Lightcap can read.");
     return;
   }
   std::string failure;
@@ -2400,7 +2400,7 @@ void RunCacheJob(GTask* task, gpointer, gpointer task_data, GCancellable*) {
       mocktail::runtime::SingleInstanceLock::Acquire(job->lock);
   if (lock.already_running()) {
     job->error =
-        "Close Nightcap, or wait for the other clear to finish, then try "
+        "Close Lightcap, or wait for the other clear to finish, then try "
         "again.";
   } else if (!lock.acquired()) {
     job->error = "Cannot clear the Roblox cache: " + lock.error();
@@ -2466,40 +2466,40 @@ void StartCacheJob(SettingsWindow* window, bool clear) {
   g_object_unref(task);
 }
 
-struct NightcapJob {
+struct LightcapJob {
   enum Action { kShow, kCheck, kInstall };
   Action action = kShow;
-  // updates.nightcap: "off" keeps the window from asking GitHub by itself.
+  // updates.lightcap: "off" keeps the window from asking GitHub by itself.
   std::string mode;
-  mocktail::runtime::NightcapUpdaterStatus status;
+  mocktail::runtime::LightcapUpdaterStatus status;
   std::string install_error;
 };
 
-void RunNightcapJob(GTask* task, gpointer, gpointer task_data, GCancellable*) {
-  auto* job = static_cast<NightcapJob*>(task_data);
+void RunLightcapJob(GTask* task, gpointer, gpointer task_data, GCancellable*) {
+  auto* job = static_cast<LightcapJob*>(task_data);
   const mocktail::runtime::ProcessEnvironment environment;
   const auto paths = mocktail::runtime::RuntimePaths::FromEnvironment(environment);
-  using mocktail::runtime::NightcapCheck;
-  NightcapCheck check = job->mode == "off" ? NightcapCheck::kOffline
-                                           : NightcapCheck::kCached;
-  if (job->action == NightcapJob::kCheck) check = NightcapCheck::kForce;
-  if (job->action == NightcapJob::kInstall) {
-    const auto installed = mocktail::runtime::RunNightcapInstall(environment, paths);
+  using mocktail::runtime::LightcapCheck;
+  LightcapCheck check = job->mode == "off" ? LightcapCheck::kOffline
+                                           : LightcapCheck::kCached;
+  if (job->action == LightcapJob::kCheck) check = LightcapCheck::kForce;
+  if (job->action == LightcapJob::kInstall) {
+    const auto installed = mocktail::runtime::RunLightcapInstall(environment, paths);
     if (!installed) {
       job->install_error =
           installed.details.empty() ? installed.error : installed.details;
     }
-    check = NightcapCheck::kOffline;
+    check = LightcapCheck::kOffline;
   }
-  job->status = mocktail::runtime::ReadNightcapUpdaterStatus(environment, paths, check);
+  job->status = mocktail::runtime::ReadLightcapUpdaterStatus(environment, paths, check);
   g_task_return_boolean(task, TRUE);
 }
 
-std::string NightcapSubtitle(const mocktail::runtime::NightcapUpdaterStatus& status) {
+std::string LightcapSubtitle(const mocktail::runtime::LightcapUpdaterStatus& status) {
   if (!status.error.empty()) return "Can't check for updates: " + status.error;
   if (!status.installed_pending.empty()) {
     return status.installed_pending +
-           " is installed. Restart Nightcap to use it.";
+           " is installed. Restart Lightcap to use it.";
   }
   if (status.newer) {
     std::string text = status.latest + " is out.";
@@ -2511,23 +2511,23 @@ std::string NightcapSubtitle(const mocktail::runtime::NightcapUpdaterStatus& sta
   return "Not checked yet.";
 }
 
-void StartNightcapJob(SettingsWindow* window, NightcapJob::Action action);
+void StartLightcapJob(SettingsWindow* window, LightcapJob::Action action);
 
 // Beside Home's wordmark: this version, or the release waiting for the user.
 void ShowVersionPill(SettingsWindow* window,
-                     const mocktail::runtime::NightcapUpdaterStatus& status) {
+                     const mocktail::runtime::LightcapUpdaterStatus& status) {
   if (window->version_pill == nullptr) return;
   const bool waiting = status.error.empty() && status.newer &&
                        status.installed_pending.empty();
   std::string text = mocktail::runtime::CurrentSessionBuildInformation().version;
-  std::string tooltip = "About Nightcap and its updates";
+  std::string tooltip = "About Lightcap and its updates";
   if (!status.installed_pending.empty()) {
     text = "Restart to use " + status.installed_pending;
-    tooltip = "Nightcap " + status.installed_pending +
-              " is installed. Restart Nightcap to use it.";
+    tooltip = "Lightcap " + status.installed_pending +
+              " is installed. Restart Lightcap to use it.";
   } else if (waiting) {
     text = "Update to " + status.latest;
-    tooltip = "Nightcap " + status.latest + " is out";
+    tooltip = "Lightcap " + status.latest + " is out";
   }
   gtk_label_set_text(window->version_pill_label, text.c_str());
   gtk_widget_set_tooltip_text(window->version_pill, tooltip.c_str());
@@ -2538,62 +2538,62 @@ void ShowVersionPill(SettingsWindow* window,
   }
 }
 
-void OnNightcapJobDone(GObject*, GAsyncResult* result, gpointer user_data) {
+void OnLightcapJobDone(GObject*, GAsyncResult* result, gpointer user_data) {
   auto* window = static_cast<SettingsWindow*>(user_data);
   GTask* task = G_TASK(result);
-  const auto* job = static_cast<const NightcapJob*>(g_task_get_task_data(task));
+  const auto* job = static_cast<const LightcapJob*>(g_task_get_task_data(task));
   (void)g_task_propagate_boolean(task, nullptr);
-  if (job->action == NightcapJob::kInstall) {
+  if (job->action == LightcapJob::kInstall) {
     g_application_release(g_application_get_default());
   }
   if (window->closed) return;
   const auto& status = job->status;
-  window->nightcap_can_install =
+  window->lightcap_can_install =
       status.error.empty() && status.newer && status.can_install &&
       status.installed_pending.empty();
-  gtk_button_set_label(GTK_BUTTON(window->nightcap_button),
-                       window->nightcap_can_install ? "Update" : "Check");
-  if (window->nightcap_can_install) {
-    gtk_widget_add_css_class(window->nightcap_button, "suggested-action");
+  gtk_button_set_label(GTK_BUTTON(window->lightcap_button),
+                       window->lightcap_can_install ? "Update" : "Check");
+  if (window->lightcap_can_install) {
+    gtk_widget_add_css_class(window->lightcap_button, "suggested-action");
   } else {
-    gtk_widget_remove_css_class(window->nightcap_button, "suggested-action");
+    gtk_widget_remove_css_class(window->lightcap_button, "suggested-action");
   }
-  gtk_widget_set_sensitive(window->nightcap_button, TRUE);
-  adw_action_row_set_subtitle(ADW_ACTION_ROW(window->nightcap->widget),
-                              NightcapSubtitle(status).c_str());
-  if (status.error.empty()) window->nightcap_latest = status.latest;
+  gtk_widget_set_sensitive(window->lightcap_button, TRUE);
+  adw_action_row_set_subtitle(ADW_ACTION_ROW(window->lightcap->widget),
+                              LightcapSubtitle(status).c_str());
+  if (status.error.empty()) window->lightcap_latest = status.latest;
   ShowVersionPill(window, status);
   const bool show_command = status.error.empty() && status.newer &&
                             !status.can_install && !status.command.empty();
-  adw_action_row_set_subtitle(ADW_ACTION_ROW(window->nightcap_command),
+  adw_action_row_set_subtitle(ADW_ACTION_ROW(window->lightcap_command),
                               status.command.c_str());
-  gtk_widget_set_visible(window->nightcap_command, show_command);
+  gtk_widget_set_visible(window->lightcap_command, show_command);
   if (!job->install_error.empty()) {
-    ShowError(window, "Nightcap could not update itself: " + job->install_error);
-  } else if (job->action == NightcapJob::kInstall) {
-    AdwToast* toast = adw_toast_new("Nightcap is updated. Restart Nightcap to use it.");
+    ShowError(window, "Lightcap could not update itself: " + job->install_error);
+  } else if (job->action == LightcapJob::kInstall) {
+    AdwToast* toast = adw_toast_new("Lightcap is updated. Restart Lightcap to use it.");
     adw_toast_set_use_markup(toast, FALSE);
     adw_toast_overlay_add_toast(window->toasts, toast);
   }
 }
 
-void StartNightcapJob(SettingsWindow* window, NightcapJob::Action action) {
-  gtk_widget_set_sensitive(window->nightcap_button, FALSE);
-  if (action == NightcapJob::kInstall) {
+void StartLightcapJob(SettingsWindow* window, LightcapJob::Action action) {
+  gtk_widget_set_sensitive(window->lightcap_button, FALSE);
+  if (action == LightcapJob::kInstall) {
     g_application_hold(g_application_get_default());
   }
-  auto* job = new NightcapJob;
+  auto* job = new LightcapJob;
   job->action = action;
-  job->mode = window->document.Value("updates.nightcap");
-  GTask* task = g_task_new(nullptr, nullptr, OnNightcapJobDone, window);
+  job->mode = window->document.Value("updates.lightcap");
+  GTask* task = g_task_new(nullptr, nullptr, OnLightcapJobDone, window);
   g_task_set_task_data(task, job, [](gpointer data) {
-    delete static_cast<NightcapJob*>(data);
+    delete static_cast<LightcapJob*>(data);
   });
-  g_task_run_in_thread(task, RunNightcapJob);
+  g_task_run_in_thread(task, RunLightcapJob);
   g_object_unref(task);
 }
 
-void OnCopyNightcapCommand(AdwActionRow* row, gpointer user_data) {
+void OnCopyLightcapCommand(AdwActionRow* row, gpointer user_data) {
   auto* window = static_cast<SettingsWindow*>(user_data);
   gdk_clipboard_set_text(gtk_widget_get_clipboard(GTK_WIDGET(row)),
                          adw_action_row_get_subtitle(row));
@@ -2602,10 +2602,10 @@ void OnCopyNightcapCommand(AdwActionRow* row, gpointer user_data) {
   adw_toast_overlay_add_toast(window->toasts, toast);
 }
 
-void OnNightcapButtonClicked(GtkButton*, gpointer user_data) {
+void OnLightcapButtonClicked(GtkButton*, gpointer user_data) {
   auto* window = static_cast<SettingsWindow*>(user_data);
-  StartNightcapJob(window, window->nightcap_can_install ? NightcapJob::kInstall
-                                                        : NightcapJob::kCheck);
+  StartLightcapJob(window, window->lightcap_can_install ? LightcapJob::kInstall
+                                                        : LightcapJob::kCheck);
 }
 
 void OnClearCacheResponse(AdwAlertDialog*, const char* response,
@@ -2654,7 +2654,7 @@ void AddRow(SettingsWindow* window, GtkWidget* container,
       row.widget = adw_switch_row_new();
       g_signal_connect(row.widget, "notify::active",
                        G_CALLBACK(OnLinkHandlerChanged), &row);
-      gtk_widget_set_visible(row.widget, nightcap::ui::CanChangeLinkHandler());
+      gtk_widget_set_visible(row.widget, lightcap::ui::CanChangeLinkHandler());
       break;
     case SettingKind::kChoice:
       row.widget = adw_combo_row_new();
@@ -2904,15 +2904,15 @@ void AddRow(SettingsWindow* window, GtkWidget* container,
       adw_action_row_add_suffix(ADW_ACTION_ROW(row.widget), choose);
       break;
     }
-    case SettingKind::kNightcapRelease:
+    case SettingKind::kLightcapRelease:
       row.widget = adw_action_row_new();
-      window->nightcap = &row;
-      window->nightcap_button = gtk_button_new_with_label("Check");
-      gtk_widget_set_valign(window->nightcap_button, GTK_ALIGN_CENTER);
+      window->lightcap = &row;
+      window->lightcap_button = gtk_button_new_with_label("Check");
+      gtk_widget_set_valign(window->lightcap_button, GTK_ALIGN_CENTER);
       adw_action_row_add_suffix(ADW_ACTION_ROW(row.widget),
-                                window->nightcap_button);
-      g_signal_connect(window->nightcap_button, "clicked",
-                       G_CALLBACK(OnNightcapButtonClicked), window);
+                                window->lightcap_button);
+      g_signal_connect(window->lightcap_button, "clicked",
+                       G_CALLBACK(OnLightcapButtonClicked), window);
       row.custom = adw_action_row_new();
       SetRowText(row.custom, "Update command", {});
       adw_action_row_set_subtitle_selectable(ADW_ACTION_ROW(row.custom), TRUE);
@@ -2921,9 +2921,9 @@ void AddRow(SettingsWindow* window, GtkWidget* container,
       adw_action_row_add_suffix(ADW_ACTION_ROW(row.custom),
                                 gtk_image_new_from_icon_name("edit-copy-symbolic"));
       g_signal_connect(row.custom, "activated",
-                       G_CALLBACK(OnCopyNightcapCommand), window);
+                       G_CALLBACK(OnCopyLightcapCommand), window);
       gtk_widget_set_visible(row.custom, FALSE);
-      window->nightcap_command = row.custom;
+      window->lightcap_command = row.custom;
       break;
     case SettingKind::kCache:
       row.widget = adw_action_row_new();
@@ -2939,7 +2939,7 @@ void AddRow(SettingsWindow* window, GtkWidget* container,
   if (row.reset == nullptr && setting.kind != SettingKind::kEditor &&
       setting.kind != SettingKind::kFolder &&
       setting.kind != SettingKind::kCache &&
-      setting.kind != SettingKind::kNightcapRelease &&
+      setting.kind != SettingKind::kLightcapRelease &&
       setting.kind != SettingKind::kSky &&
       setting.kind != SettingKind::kFont &&
       setting.kind != SettingKind::kCursor &&
@@ -2955,8 +2955,8 @@ void AddRow(SettingsWindow* window, GtkWidget* container,
   }
   SetRowText(row.widget, setting.title, setting.subtitle);
   if (setting.kind == SettingKind::kCache) StartCacheJob(window, false);
-  if (setting.kind == SettingKind::kNightcapRelease) {
-    StartNightcapJob(window, NightcapJob::kShow);
+  if (setting.kind == SettingKind::kLightcapRelease) {
+    StartLightcapJob(window, LightcapJob::kShow);
   }
   AddToContainer(container, row.widget);
   if (row.custom != nullptr) {
@@ -3050,8 +3050,8 @@ std::string DecorationLayoutWithoutIcon() {
   return text;
 }
 
-// The Nightcap artwork beside the name. The artwork is built in, so it shows
-// whether or not the icon theme has Nightcap's icon installed.
+// The Lightcap artwork beside the name. The artwork is built in, so it shows
+// whether or not the icon theme has Lightcap's icon installed.
 GtkWidget* NewLogo(int size, const char* css_class) {
   GtkWidget* image = nullptr;
   GBytes* bytes = g_bytes_new_static(
@@ -3073,7 +3073,7 @@ GtkWidget* BuildSidebarTitle() {
   if (GtkWidget* image = NewLogo(28, "sidebar-logo")) {
     gtk_box_append(GTK_BOX(box), image);
   }
-  GtkWidget* label = gtk_label_new("Nightcap");
+  GtkWidget* label = gtk_label_new("Lightcap");
   gtk_widget_add_css_class(label, "title");
   gtk_widget_add_css_class(label, "sidebar-title");
   gtk_label_set_xalign(GTK_LABEL(label), 0);
@@ -3115,8 +3115,8 @@ GtkWidget* BuildVersionPill(SettingsWindow* window) {
   gtk_button_set_child(GTK_BUTTON(pill), box);
   gtk_widget_add_css_class(pill, "flat");
   gtk_widget_add_css_class(pill, "version-pill");
-  gtk_widget_set_tooltip_text(pill, "About Nightcap and its updates");
-  SetAccessibleLabel(pill, "About Nightcap");
+  gtk_widget_set_tooltip_text(pill, "About Lightcap and its updates");
+  SetAccessibleLabel(pill, "About Lightcap");
   g_signal_connect(pill, "clicked", G_CALLBACK(OnVersionPillClicked), window);
   gtk_widget_set_focus_on_click(pill, FALSE);
   window->version_pill = pill;
@@ -3235,7 +3235,7 @@ std::string BuildVersionText() {
 
 void OnCopyVersion(GtkButton* button, gpointer user_data) {
   gdk_clipboard_set_text(gtk_widget_get_clipboard(GTK_WIDGET(button)),
-                         ("Nightcap " + BuildVersionText()).c_str());
+                         ("Lightcap " + BuildVersionText()).c_str());
   AdwToast* toast = adw_toast_new("Copied the version");
   adw_toast_set_timeout(toast, 2);
   adw_toast_overlay_add_toast(
@@ -3267,7 +3267,7 @@ GtkWidget* BuildAboutHero(const SettingsWindow& window) {
   if (GtkWidget* logo = NewLogo(112, "about-logo")) {
     gtk_box_append(GTK_BOX(hero), logo);
   }
-  GtkWidget* name = gtk_label_new("Nightcap");
+  GtkWidget* name = gtk_label_new("Lightcap");
   gtk_widget_add_css_class(name, "about-name");
   gtk_box_append(GTK_BOX(hero), name);
   GtkWidget* version = gtk_label_new(BuildVersionText().c_str());
@@ -3285,7 +3285,7 @@ GtkWidget* BuildAboutHero(const SettingsWindow& window) {
   return hero;
 }
 
-constexpr char kRepositoryUrl[] = "https://github.com/CoderDayton/nightcap";
+constexpr char kRepositoryUrl[] = "https://github.com/AsyncClyud/lightcap";
 
 void OnLinkActivated(AdwActionRow* row, gpointer user_data) {
   auto* window = static_cast<SettingsWindow*>(user_data);
@@ -3293,9 +3293,9 @@ void OnLinkActivated(AdwActionRow* row, gpointer user_data) {
       static_cast<const char*>(g_object_get_data(G_OBJECT(row), "link"));
   std::string url = kRepositoryUrl;
   if (g_strcmp0(link, "notes") == 0) {
-    url += window->nightcap_latest.empty()
+    url += window->lightcap_latest.empty()
                ? "/releases"
-               : "/releases/tag/v" + window->nightcap_latest;
+               : "/releases/tag/v" + window->lightcap_latest;
   } else if (g_strcmp0(link, "issues") == 0) {
     url += "/issues";
   }
@@ -3314,7 +3314,7 @@ GtkWidget* BuildLinksGroup(SettingsWindow* window) {
     const char* subtitle;
   } links[] = {
       {"notes", "What's new", "The newest release's notes on GitHub"},
-      {"source", "Source code", "github.com/CoderDayton/nightcap"},
+      {"source", "Source code", "github.com/AsyncClyud/lightcap"},
       {"issues", "Report a bug", "Attach the log copied below"},
   };
   for (const auto& link : links) {
@@ -3351,7 +3351,7 @@ GtkWidget* BuildAboutGroup(SettingsWindow* window) {
   GtkWidget* log_row = adw_action_row_new();
   adw_preferences_row_set_title(ADW_PREFERENCES_ROW(log_row), "Log");
   adw_action_row_set_subtitle(ADW_ACTION_ROW(log_row),
-                              "The log from the last time Nightcap ran");
+                              "The log from the last time Lightcap ran");
   GtkWidget* copy_log = gtk_button_new_with_label("Copy Log");
   gtk_widget_set_valign(copy_log, GTK_ALIGN_CENTER);
   gtk_widget_set_tooltip_text(copy_log, "Copy for a bug report");
@@ -3393,13 +3393,13 @@ gboolean OnGameTimer(gpointer user_data) {
 // Readies the game for Play or a join. `main` execs it once the window is
 // gone, so it takes this process's place: inside Flatpak a detached child
 // would die with the sandbox when the window exits.
-bool StartNightcap(SettingsWindow* window, const std::string& link) {
+bool StartLightcap(SettingsWindow* window, const std::string& link) {
   if (window->play_program.empty()) {
-    ShowError(window, "Start Nightcap from its menu entry to play.");
+    ShowError(window, "Start Lightcap from its menu entry to play.");
     return false;
   }
   if (access(window->play_program.c_str(), X_OK) != 0) {
-    ShowError(window, "Cannot start Nightcap: " + window->play_program.string() + ": " +
+    ShowError(window, "Cannot start Lightcap: " + window->play_program.string() + ": " +
                           std::strerror(errno));
     return false;
   }
@@ -3411,7 +3411,7 @@ bool StartNightcap(SettingsWindow* window, const std::string& link) {
     return false;
   }
   window->pending_game =
-      nightcap::launcher::BuildPlayCommand(window->play_program.string(),
+      lightcap::launcher::BuildPlayCommand(window->play_program.string(),
                                            window->game_options, link, environ);
   return true;
 }
@@ -3423,7 +3423,7 @@ void LaunchGame(SettingsWindow* window, const std::string& link) {
   if (UpdateGameRunning(window) && link.empty()) return;
   // Mid-restart there is no game holding the lock to send a join to yet.
   if (window->restarting) {
-    Toast(window, "Nightcap is restarting. Join once it is back.");
+    Toast(window, "Lightcap is restarting. Join once it is back.");
     return;
   }
   SaveStepped(window);
@@ -3432,16 +3432,16 @@ void LaunchGame(SettingsWindow* window, const std::string& link) {
   for (Row& row : window->rows) {
     if (TextEdited(row) && !ApplyText(&row)) return;
   }
-  if (!StartNightcap(window, link)) return;
+  if (!StartLightcap(window, link)) return;
   gtk_window_destroy(GTK_WINDOW(window->widget));
 }
 
 void AddLauncherPages(SettingsWindow* window, GtkWidget* stack) {
-  nightcap::ui::LauncherHost host;
+  lightcap::ui::LauncherHost host;
   host.servers_file = window->servers_file;
   host.place_cache = window->place_cache;
   host.roblox_version = window->roblox_version;
-  host.nightcap_version =
+  host.lightcap_version =
       mocktail::runtime::CurrentSessionBuildInformation().version;
   host.value = [window](std::string_view key) {
     return window->document.Value(key);
@@ -3469,8 +3469,8 @@ void AddLauncherPages(SettingsWindow* window, GtkWidget* stack) {
   host.launch = [window](const std::string& link) { LaunchGame(window, link); };
   host.toast = [window](const std::string& text) { Toast(window, text); };
   host.logo = [](int size) { return NewLogo(size, "sidebar-logo"); };
-  nightcap::ui::LauncherPages pages =
-      nightcap::ui::BuildLauncherPages(std::move(host));
+  lightcap::ui::LauncherPages pages =
+      lightcap::ui::BuildLauncherPages(std::move(host));
   gtk_stack_add_named(GTK_STACK(stack), pages.home, "home");
   gtk_stack_add_named(GTK_STACK(stack), pages.servers, "servers");
   window->launch_bar = pages.bar;
@@ -3505,14 +3505,14 @@ GtkWidget* BuildPages(SettingsWindow* window) {
     // A clamp of our own instead of AdwPreferencesPage, whose fixed 600 px
     // clamp leaves wide empty gutters.
     GtkWidget* groups = gtk_box_new(GTK_ORIENTATION_VERTICAL, 24);
-    gtk_widget_set_margin_top(groups, nightcap::ui::kPageMarginTop);
-    gtk_widget_set_margin_bottom(groups, nightcap::ui::kPageMarginTop);
-    gtk_widget_set_margin_start(groups, nightcap::ui::kPageMargin);
-    gtk_widget_set_margin_end(groups, nightcap::ui::kPageMargin);
+    gtk_widget_set_margin_top(groups, lightcap::ui::kPageMarginTop);
+    gtk_widget_set_margin_bottom(groups, lightcap::ui::kPageMarginTop);
+    gtk_widget_set_margin_start(groups, lightcap::ui::kPageMargin);
+    gtk_widget_set_margin_end(groups, lightcap::ui::kPageMargin);
     GtkWidget* clamp = adw_clamp_new();
-    adw_clamp_set_maximum_size(ADW_CLAMP(clamp), nightcap::ui::kPageMaxWidth);
+    adw_clamp_set_maximum_size(ADW_CLAMP(clamp), lightcap::ui::kPageMaxWidth);
     adw_clamp_set_tightening_threshold(ADW_CLAMP(clamp),
-                                       nightcap::ui::kPageMaxWidth);
+                                       lightcap::ui::kPageMaxWidth);
     adw_clamp_set_child(ADW_CLAMP(clamp), groups);
     GtkWidget* page_widget = gtk_scrolled_window_new();
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(page_widget),
@@ -3631,7 +3631,7 @@ GtkWidget* BuildSplitView(SettingsWindow* window,
   // The sidebar selects its first row, which needs the pages above.
   adw_navigation_split_view_set_sidebar(
       window->split,
-      adw_navigation_page_new(BuildSidebar(window), "Nightcap"));
+      adw_navigation_page_new(BuildSidebar(window), "Lightcap"));
 
   // The launcher's four-tile rows go to two a line before tiles get too
   // narrow. The last matching breakpoint wins, so the narrow one repeats it.
@@ -3757,7 +3757,7 @@ void OnActivate(GtkApplication* application, gpointer user_data) {
 
   GtkWidget* window_widget = adw_application_window_new(application);
   window->widget = window_widget;
-  gtk_window_set_title(GTK_WINDOW(window_widget), "Nightcap");
+  gtk_window_set_title(GTK_WINDOW(window_widget), "Lightcap");
   // Taller than a 1366x768 screen; window managers shrink it to fit there.
   gtk_window_set_default_size(GTK_WINDOW(window_widget), 1040, 800);
   gtk_widget_set_size_request(window_widget, 360, 420);
@@ -3786,7 +3786,7 @@ void OnActivate(GtkApplication* application, gpointer user_data) {
   adw_application_window_set_content(ADW_APPLICATION_WINDOW(window_widget),
                                      content);
   gtk_window_present(GTK_WINDOW(window_widget));
-  if (loaded && nightcap::ui::ShouldAskAboutLinks(window->links_marker)) {
+  if (loaded && lightcap::ui::ShouldAskAboutLinks(window->links_marker)) {
     AskAboutLinks(window);
   }
 }
@@ -3794,7 +3794,7 @@ void OnActivate(GtkApplication* application, gpointer user_data) {
 }  // namespace
 
 int main(int argc, char* argv[]) {
-  g_set_application_name("Nightcap");
+  g_set_application_name("Lightcap");
   const mocktail::runtime::RuntimePaths paths =
       mocktail::runtime::RuntimePaths::FromEnvironment(
           mocktail::runtime::ProcessEnvironment());
@@ -3821,10 +3821,10 @@ int main(int argc, char* argv[]) {
   window.restart_program =
       absolute_path(mocktail::runtime::kRestartProgramVariable);
   window.servers_file =
-      nightcap::session::ServerHistoryFile(paths.state_root());
-  window.links_marker = nightcap::ui::LinksAskedMarker(paths.state_root());
-  window.place_cache = nightcap::places::PlaceCacheDir(paths.cache_root());
-  window.play_program = absolute_path(nightcap::launcher::kPlayProgramVariable);
+      lightcap::session::ServerHistoryFile(paths.state_root());
+  window.links_marker = lightcap::ui::LinksAskedMarker(paths.state_root());
+  window.place_cache = lightcap::places::PlaceCacheDir(paths.cache_root());
+  window.play_program = absolute_path(lightcap::launcher::kPlayProgramVariable);
   // `mocktail` passes these; GApplication must not see them.
   int options = 1;
   if (argc >= 3 && std::string_view(argv[1]) == "--page" &&
@@ -3837,7 +3837,7 @@ int main(int argc, char* argv[]) {
   }
 
   // The application ID matches the desktop entry so the window gets
-  // Nightcap's icon. Nightcap itself does not own the name on the session
+  // Lightcap's icon. Lightcap itself does not own the name on the session
   // bus, and neither does this window.
   AdwApplication* application =
       adw_application_new(kApplicationId, G_APPLICATION_NON_UNIQUE);
@@ -3857,6 +3857,6 @@ int main(int argc, char* argv[]) {
   environment.push_back(nullptr);
   std::fflush(nullptr);
   execve(arguments.front(), arguments.data(), environment.data());
-  std::fprintf(stderr, "cannot start Nightcap: %s\n", std::strerror(errno));
+  std::fprintf(stderr, "cannot start Lightcap: %s\n", std::strerror(errno));
   return EXIT_FAILURE;
 }

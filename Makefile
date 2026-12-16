@@ -21,7 +21,7 @@ ANYLINUX_PACKAGER ?= quick-sharun
 ANYLINUX_APPIMAGETOOL ?= appimagetool
 PREFIX ?= /usr
 FLATPAK_BUILD_DIR ?= build-flatpak
-FLATPAK_MANIFEST ?= packaging/flatpak/io.github.CoderDayton.nightcap.json
+FLATPAK_MANIFEST ?= packaging/flatpak/io.github.asyncclyud.lightcap.json
 FLATPAK_JOBS ?= 2
 
 define build_native_runtime
@@ -57,7 +57,7 @@ install: ## Install an already-built dynamic runtime (use: sudo make install)
 register-url-handler: build ## Select this build for Roblox website links
 	@./scripts/register_url_handler.sh --set-default \
 		--executable "$(abspath $(BINARY))" \
-		--desktop-file "$(abspath packaging/io.github.CoderDayton.nightcap.desktop)"
+		--desktop-file "$(abspath packaging/io.github.asyncclyud.lightcap.desktop)"
 
 test: ## Build and run all unit tests in build-test/
 	$(call build_native_runtime,Debug,ON,$(TEST_BUILD_DIR))
@@ -100,7 +100,7 @@ flatpak-build: ## Build the local Flatpak without installing it
 		--jobs "$(FLATPAK_JOBS)"
 
 run-flatpak: ## Run the installed Flatpak
-	@flatpak run io.github.CoderDayton.nightcap
+	@flatpak run io.github.asyncclyud.lightcap
 
 run: export MOCKTAIL_AUTO_EXIT_AFTER_PRESENT_MS = 0
 run: build ## Run the native binary interactively until the window is closed

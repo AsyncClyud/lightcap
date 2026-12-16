@@ -19,7 +19,7 @@
 namespace mocktail::runtime {
 namespace {
 
-using nightcap_test::MapEnvironment;
+using lightcap_test::MapEnvironment;
 
 constexpr char kFlag[] = "FFlagAssetProviderUseAssetDeliveryV3";
 
@@ -33,7 +33,7 @@ TEST(FleasionTest, AWebsiteJoinStartsFreshWhenEveryLaunchClearsTheCache) {
   EXPECT_TRUE(NeedsFreshLaunch("1", "1"));
 }
 
-TEST(FleasionTest, AWebsiteJoinGoesToTheOpenNightcapOtherwise) {
+TEST(FleasionTest, AWebsiteJoinGoesToTheOpenLightcapOtherwise) {
   EXPECT_FALSE(NeedsFreshLaunch("1", "0"));
   EXPECT_FALSE(NeedsFreshLaunch("0", "1"));
   EXPECT_FALSE(NeedsFreshLaunch("0", "0"));
@@ -112,8 +112,8 @@ TEST_F(SoberInstallTest, IsFoundInTheUserInstallation) {
   EXPECT_EQ(Installed(), std::optional<bool>(true));
 }
 
-TEST_F(SoberInstallTest, IsUnknownInsideNightcapsFlatpak) {
-  EXPECT_EQ(Installed(MapEnvironment({{"FLATPAK_ID", "io.github.CoderDayton.nightcap"}})),
+TEST_F(SoberInstallTest, IsUnknownInsideLightcapsFlatpak) {
+  EXPECT_EQ(Installed(MapEnvironment({{"FLATPAK_ID", "io.github.asyncclyud.lightcap"}})),
             std::nullopt);
 }
 

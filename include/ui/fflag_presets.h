@@ -53,7 +53,7 @@ const std::vector<FlagGroup>& FlagGroups();
 const std::vector<CatalogFlag>& FlagCatalog();
 const CatalogFlag* FindCatalogFlag(std::string_view first_name);
 
-// Setting one of these does nothing in the Roblox version Nightcap runs.
+// Setting one of these does nothing in the Roblox version Lightcap runs.
 bool IsRemovedFlag(std::string_view name);
 
 struct PresetFlag {

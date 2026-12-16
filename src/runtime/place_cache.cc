@@ -10,7 +10,7 @@
 #include "runtime/json_file.h"
 #include "runtime/place_metadata.h"
 
-namespace nightcap::places {
+namespace lightcap::places {
 namespace {
 
 constexpr std::string_view kPngSignature("\x89PNG\r\n\x1a\n", 8);
@@ -122,4 +122,4 @@ bool StoreCachedPlace(const std::filesystem::path& dir, std::int64_t place_id,
       {"place cache", std::to_string(place_id) + ".json", ".place-"}, error);
 }
 
-}  // namespace nightcap::places
+}  // namespace lightcap::places

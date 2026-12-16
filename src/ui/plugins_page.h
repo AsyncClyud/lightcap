@@ -1,5 +1,5 @@
-#ifndef NIGHTCAP_UI_PLUGINS_PAGE_H_
-#define NIGHTCAP_UI_PLUGINS_PAGE_H_
+#ifndef LIGHTCAP_UI_PLUGINS_PAGE_H_
+#define LIGHTCAP_UI_PLUGINS_PAGE_H_
 
 #include <gtk/gtk.h>
 

@@ -340,7 +340,7 @@ void main() { color = texture(image, uv); }
   GLint bounds_location = -1, image_location = -1, max_texture_size = 0;
   bool initialized = false, failed = false, failure_logged = false;
   bool ready_logged = false;
-  std::array<Layer, kNightcapTextOverlayMaxLayers> layers{};
+  std::array<Layer, kLightcapTextOverlayMaxLayers> layers{};
 };
 
 GlesTextOverlayCompositor::GlesTextOverlayCompositor(
@@ -360,12 +360,12 @@ bool GlesTextOverlayCompositor::Draw(SDL_Window *window) {
     state.ReleaseAllLayersIfCurrent();
     return true;
   }
-  std::array<MocktailTextOverlayFrameInfo, kNightcapTextOverlayMaxLayers>
+  std::array<MocktailTextOverlayFrameInfo, kLightcapTextOverlayMaxLayers>
       frames{};
   std::uint32_t count = 0;
   if (source.query_layers != nullptr)
     count = std::min(source.query_layers(frames.data(), frames.size()),
-                     kNightcapTextOverlayMaxLayers);
+                     kLightcapTextOverlayMaxLayers);
   else if (source.query(&frames[0]))
     count = 1;
   bool ok = true;
@@ -435,18 +435,18 @@ bool GlesTextOverlayCompositor::Draw(SDL_Window *window) {
   gl.PixelStorei(GL_UNPACK_ROW_LENGTH, 0);
   gl.PixelStorei(GL_UNPACK_SKIP_ROWS, 0);
   gl.PixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
-  std::array<std::uint64_t, kNightcapTextOverlayMaxLayers> held{};
+  std::array<std::uint64_t, kLightcapTextOverlayMaxLayers> held{};
   for (std::size_t slot = 0; slot < held.size(); ++slot)
     held[slot] = state.layers[slot].uploaded ? state.layers[slot].revision : 0;
   const OverlaySlots slots = AssignOverlaySlots(held, frames.data(), shown);
-  std::array<bool, kNightcapTextOverlayMaxLayers> used_slots{};
+  std::array<bool, kLightcapTextOverlayMaxLayers> used_slots{};
   for (std::uint32_t i = 0; i < shown; ++i)
     used_slots[slots[i]] = true;
   for (std::size_t slot = 0; slot < state.layers.size(); ++slot) {
     if (!used_slots[slot])
       state.ReleaseLayer(state.layers[slot]);
   }
-  std::array<bool, kNightcapTextOverlayMaxLayers> ready{};
+  std::array<bool, kLightcapTextOverlayMaxLayers> ready{};
   for (std::uint32_t i = 0; i < shown; ++i) {
     ready[i] = state.Upload(state.layers[slots[i]], frames[i]);
     ok = ok && ready[i];

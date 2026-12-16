@@ -200,7 +200,7 @@ struct VulkanTextOverlayCompositor::Impl {
       std::uint32_t width = 0;
       std::uint32_t height = 0;
     };
-    std::array<Layer, kNightcapTextOverlayMaxLayers> layers{};
+    std::array<Layer, kLightcapTextOverlayMaxLayers> layers{};
     // Reused for every upload; cleared after each, but keeps its capacity
     // until the overlay hides.
     std::vector<std::uint8_t> source_pixels;
@@ -220,7 +220,7 @@ struct VulkanTextOverlayCompositor::Impl {
   struct WorkItem {
     SwapchainState* swapchain = nullptr;
     ImageState* image = nullptr;
-    std::array<LayerDraw, kNightcapTextOverlayMaxLayers> draws{};
+    std::array<LayerDraw, kLightcapTextOverlayMaxLayers> draws{};
     std::uint32_t draw_count = 0;
   };
 
@@ -292,7 +292,7 @@ struct VulkanTextOverlayCompositor::Impl {
     }
     if (overlay_query_layers == nullptr) {
       overlay_query_layers = reinterpret_cast<OverlayQueryLayersFn>(
-          dlsym(RTLD_DEFAULT, "nightcap_text_overlay_query_layers"));
+          dlsym(RTLD_DEFAULT, "lightcap_text_overlay_query_layers"));
     }
     return overlay_query != nullptr && overlay_copy != nullptr;
   }
@@ -403,7 +403,7 @@ struct VulkanTextOverlayCompositor::Impl {
   }
 
   void ReleaseUnusedLayers(DeviceState* device,
-                           const std::array<bool, kNightcapTextOverlayMaxLayers>&
+                           const std::array<bool, kLightcapTextOverlayMaxLayers>&
                                used_slots) {
     if (device == nullptr) {
       return;
@@ -419,7 +419,7 @@ struct VulkanTextOverlayCompositor::Impl {
     if (device == nullptr) {
       return;
     }
-    std::array<bool, kNightcapTextOverlayMaxLayers> unused{};
+    std::array<bool, kLightcapTextOverlayMaxLayers> unused{};
     ReleaseUnusedLayers(device, unused);
     SecureClear(&device->source_pixels);
     std::vector<std::uint8_t>().swap(device->source_pixels);
@@ -1112,13 +1112,13 @@ VkResult VulkanTextOverlayCompositor::QueuePresent(
   // global registry lock across a potentially blocking host queue call.
   std::lock_guard<std::mutex> overlay_lock(device->overlay_mutex);
 
-  std::array<MocktailTextOverlayFrameInfo, kNightcapTextOverlayMaxLayers>
+  std::array<MocktailTextOverlayFrameInfo, kLightcapTextOverlayMaxLayers>
       frames{};
   std::uint32_t queried = 0;
   if (impl_->overlay_query_layers != nullptr) {
     queried = std::min(impl_->overlay_query_layers(
-                           frames.data(), kNightcapTextOverlayMaxLayers),
-                       kNightcapTextOverlayMaxLayers);
+                           frames.data(), kLightcapTextOverlayMaxLayers),
+                       kLightcapTextOverlayMaxLayers);
   } else if (impl_->overlay_query(&frames[0])) {
     queried = 1;
   }
@@ -1146,7 +1146,7 @@ VkResult VulkanTextOverlayCompositor::QueuePresent(
     return impl_->CallFallback(shared_queue_mutex, queue, present_info,
                                fallback);
   }
-  std::array<std::uint64_t, kNightcapTextOverlayMaxLayers> held{};
+  std::array<std::uint64_t, kLightcapTextOverlayMaxLayers> held{};
   for (std::size_t slot = 0; slot < held.size(); ++slot) {
     held[slot] = device->layers[slot].texture != nullptr
                      ? device->layers[slot].revision
@@ -1154,7 +1154,7 @@ VkResult VulkanTextOverlayCompositor::QueuePresent(
   }
   const OverlaySlots assigned =
       AssignOverlaySlots(held, frames.data(), count);
-  std::array<bool, kNightcapTextOverlayMaxLayers> used_slots{};
+  std::array<bool, kLightcapTextOverlayMaxLayers> used_slots{};
   for (std::uint32_t index = 0; index < count; ++index) {
     used_slots[assigned[index]] = true;
   }

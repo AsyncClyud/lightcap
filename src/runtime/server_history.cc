@@ -15,7 +15,7 @@
 
 #include "runtime/json_file.h"
 
-namespace nightcap::session {
+namespace lightcap::session {
 namespace {
 
 namespace fs = std::filesystem;
@@ -269,7 +269,7 @@ bool UpdateServerHistory(const fs::path& file,
   for (const PastServer& server : list) servers.push_back(ToJson(server));
   return mocktail::runtime::WriteJsonFileAtomically(
       file, json{{"servers", servers}},
-      {"server history", "servers.json", ".nightcap-servers.tmp."}, error);
+      {"server history", "servers.json", ".lightcap-servers.tmp."}, error);
 }
 
 std::string RejoinLink(const PastServer& server) {
@@ -312,4 +312,4 @@ std::optional<GameJoinLine> ParseGameJoinLog(std::string_view message) {
   return line;
 }
 
-}  // namespace nightcap::session
+}  // namespace lightcap::session

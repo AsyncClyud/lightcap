@@ -1822,7 +1822,7 @@ bool SwapBuffers() {
     source.copy = reinterpret_cast<decltype(source.copy)>(
         dlsym(RTLD_DEFAULT, "mocktail_text_overlay_copy"));
     source.query_layers = reinterpret_cast<decltype(source.query_layers)>(
-        dlsym(RTLD_DEFAULT, "nightcap_text_overlay_query_layers"));
+        dlsym(RTLD_DEFAULT, "lightcap_text_overlay_query_layers"));
     g_gles_text_overlay =
         std::make_unique<graphics::GlesTextOverlayCompositor>(source);
   }

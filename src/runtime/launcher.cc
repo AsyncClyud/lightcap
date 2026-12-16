@@ -6,7 +6,7 @@
 #include "runtime/roblox_launch_uri.h"
 #include "runtime/running_instance.h"
 
-namespace nightcap::launcher {
+namespace lightcap::launcher {
 namespace {
 
 constexpr std::string_view kExperiencePrefix =
@@ -210,4 +210,4 @@ PlayCommand BuildPlayCommand(const std::string& program,
   return command;
 }
 
-}  // namespace nightcap::launcher
+}  // namespace lightcap::launcher

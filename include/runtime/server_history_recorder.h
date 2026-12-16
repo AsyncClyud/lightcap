@@ -1,8 +1,8 @@
 // Adds each server the game joins to the server history, on a worker thread.
 // A join without its own request is a teleport and keeps no codes.
 
-#ifndef NIGHTCAP_RUNTIME_SERVER_HISTORY_RECORDER_H_
-#define NIGHTCAP_RUNTIME_SERVER_HISTORY_RECORDER_H_
+#ifndef LIGHTCAP_RUNTIME_SERVER_HISTORY_RECORDER_H_
+#define LIGHTCAP_RUNTIME_SERVER_HISTORY_RECORDER_H_
 
 #include <condition_variable>
 #include <cstddef>
@@ -20,7 +20,7 @@
 #include "runtime/roblox_experience_presence.h"
 #include "runtime/server_history.h"
 
-namespace nightcap::session {
+namespace lightcap::session {
 
 class ServerHistoryRecorder final {
  public:
@@ -76,6 +76,6 @@ class ServerHistoryRecorder final {
   std::thread worker_;
 };
 
-}  // namespace nightcap::session
+}  // namespace lightcap::session
 
-#endif  // NIGHTCAP_RUNTIME_SERVER_HISTORY_RECORDER_H_
+#endif  // LIGHTCAP_RUNTIME_SERVER_HISTORY_RECORDER_H_

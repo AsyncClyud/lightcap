@@ -79,7 +79,7 @@ AnyLinuxVerifyInstalled() {
       /usr/lib/mocktail/mocktail_settings \
       /usr/lib/mocktail/mocktail_webview_helper \
       /usr/lib/mocktail/mocktail_cookie_helper \
-      /usr/lib/mocktail/nightcap_plugins; do
+      /usr/lib/mocktail/lightcap_plugins; do
     [[ -x "${entry}" ]] || AnyLinuxDie "missing installed executable: ${entry}"
   done
   for entry in libEGL.so libvulkan.so libmediandk.so; do
@@ -104,7 +104,7 @@ AnyLinuxVerifyAppDir() {
     AnyLinuxDie "a portable bundle was embedded in AppDir"
   for entry in mocktail mocktail_updater mocktail_failure_dialog \
       mocktail_settings mocktail_webview_helper mocktail_cookie_helper \
-      nightcap_plugins; do
+      lightcap_plugins; do
     [[ -x "${app_dir}/bin/${entry}" ]] ||
       AnyLinuxDie "quick-sharun did not deploy ${entry}"
   done
@@ -176,8 +176,8 @@ AnyLinuxDeploy() {
   local -a deployment_environment=(
     "APPDIR=${app_dir}" "MAIN_BIN=mocktail" "LIB_DIR=/usr/lib"
     "TMPDIR=${ANYLINUX_WORK}/tmp"
-    "DESKTOP=/usr/share/applications/io.github.CoderDayton.nightcap.desktop"
-    "ICON=/usr/share/icons/hicolor/scalable/apps/io.github.CoderDayton.nightcap.svg"
+    "DESKTOP=/usr/share/applications/io.github.asyncclyud.lightcap.desktop"
+    "ICON=/usr/share/icons/hicolor/scalable/apps/io.github.asyncclyud.lightcap.svg"
     "DEPLOY_DATADIR=0" "DEPLOY_LOCALE=0" "DEPLOY_VULKAN=0"
     "STRACE_MODE=1" "STRACE_BINARY=mocktail" "STRACE_FLAGS=--help"
     "STRACE_TIME=1"
@@ -221,7 +221,7 @@ EOF
     /usr/lib/mocktail/mocktail_updater \
     /usr/lib/mocktail /usr/share/mocktail /usr/bin/bash \
     /usr/lib/mocktail/mocktail_cookie_helper \
-    /usr/lib/mocktail/nightcap_plugins \
+    /usr/lib/mocktail/lightcap_plugins \
     "${video_libraries[@]}"
   AnyLinuxVerifyAppDir "${app_dir}"
 

@@ -22,7 +22,7 @@ namespace mocktail {
 namespace runtime {
 namespace {
 
-using nightcap_test::MapEnvironment;
+using lightcap_test::MapEnvironment;
 
 class FakeDialogHelper final {
  public:
@@ -140,16 +140,16 @@ TEST(FailureDialogTest, OneShotPassesAUserFacingMessage) {
   ASSERT_TRUE(ShowFailureDialog(environment, "Already running."));
   ASSERT_TRUE(ShowWarningDialog(environment, "Sign in again."));
   ASSERT_TRUE(ShowWarningDialog(environment, "Mount it.", "Home folder"));
-  ASSERT_TRUE(ShowWarningDialog(environment, "Update it.", "Update Nightcap",
-                                "yay -S nightcap-bin"));
-  ASSERT_TRUE(ShowWarningDialog(environment, "Rebuild it.", "Update Nightcap",
+  ASSERT_TRUE(ShowWarningDialog(environment, "Update it.", "Update Lightcap",
+                                "yay -S lightcap-bin"));
+  ASSERT_TRUE(ShowWarningDialog(environment, "Rebuild it.", "Update Lightcap",
                                 {}, /*quits=*/true));
   EXPECT_EQ(ReadLines(helper.capture()),
             std::vector<std::string>(
                 {"--message:Already running.", "--warning:Sign in again.",
                  "--warning:Mount it.:Home folder",
-                 "--warning:Update it.:Update Nightcap:yay -S nightcap-bin",
-                 "--warning:Rebuild it.:Update Nightcap:"}));
+                 "--warning:Update it.:Update Lightcap:yay -S lightcap-bin",
+                 "--warning:Rebuild it.:Update Lightcap:"}));
 }
 
 TEST(FailureDialogTest, MonitorDismissesAfterSuccessfulShutdown) {

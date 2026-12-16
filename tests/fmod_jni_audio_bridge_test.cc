@@ -25,7 +25,7 @@
 namespace mocktail::audio {
 namespace {
 
-using nightcap_test::ScopedEnvironment;
+using lightcap_test::ScopedEnvironment;
 
 class ScopedSdlAudioShutdown final {
 public:

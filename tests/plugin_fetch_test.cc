@@ -7,7 +7,7 @@
 
 #include "plugin_tls_server.h"
 
-namespace nightcap::plugins::host {
+namespace lightcap::plugins::host {
 namespace {
 
 namespace fs = std::filesystem;
@@ -138,7 +138,7 @@ TEST(PluginFetchTest, ReachesOnlyTheBuiltInHosts) {
 class PluginFetchServerTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    char pattern[] = "/tmp/nightcap-plugin-fetch-XXXXXX";
+    char pattern[] = "/tmp/lightcap-plugin-fetch-XXXXXX";
     ASSERT_NE(mkdtemp(pattern), nullptr);
     dir_ = pattern;
     if (!server_.Start(dir_)) GTEST_SKIP() << "openssl s_server is not available";

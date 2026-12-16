@@ -24,11 +24,11 @@
 
 // Each capability: the allowed path, the refused path and the limit, run
 // through the real helper.
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 namespace {
 
-using nightcap_test::ReadFile;
-using nightcap_test::WriteFile;
+using lightcap_test::ReadFile;
+using lightcap_test::WriteFile;
 
 namespace fs = std::filesystem;
 using std::chrono::milliseconds;
@@ -36,7 +36,7 @@ using std::chrono::milliseconds;
 class PluginCapabilitiesTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    char pattern[] = "/tmp/nightcap-plugin-caps-XXXXXX";
+    char pattern[] = "/tmp/lightcap-plugin-caps-XXXXXX";
     ASSERT_NE(mkdtemp(pattern), nullptr);
     root_ = pattern;
     dir_ = root_ / "plugins";
@@ -68,11 +68,11 @@ class PluginCapabilitiesTest : public ::testing::Test {
     HostOptions options;
     options.plugins_dir = dir_;
     options.storage_dir = root_ / "storage";
-    options.helper = NIGHTCAP_PLUGINS_HELPER;
+    options.helper = LIGHTCAP_PLUGINS_HELPER;
     for (char** item = environ; *item != nullptr; ++item) {
       options.environment.emplace_back(*item);
     }
-    options.edition = "nightcap";
+    options.edition = "lightcap";
     options.version = "1.2.3";
     options.restart_min = milliseconds(50);
     options.log = [this](std::string_view line) {
@@ -150,7 +150,7 @@ class RecordingPanels : public PanelSink {
 
 TEST_F(PluginCapabilitiesTest, HudPanelsShowUpdateAndClose) {
   AddPlugin("meter", std::string(kReport) + R"(
-    import { panel } from "nightcap:plugin";
+    import { panel } from "lightcap:plugin";
     const body = { type: "column", children: [{ type: "text", id: "fps", text: "60" }] };
     const hud = await panel.hud({ anchor: "top-left", body });
     await hud.update({ nodes: { fps: { text: "144" } } });
@@ -191,7 +191,7 @@ TEST_F(PluginCapabilitiesTest, HudPanelsShowUpdateAndClose) {
 
 TEST_F(PluginCapabilitiesTest, HiddenAndStoppedPluginsShowNoPanels) {
   AddPlugin("shy", R"(
-    import { panel } from "nightcap:plugin";
+    import { panel } from "lightcap:plugin";
     await panel.hud({ body: { type: "text", text: "hi" } });
     console.log("shown");
   )", R"(["panels"])");
@@ -199,7 +199,7 @@ TEST_F(PluginCapabilitiesTest, HiddenAndStoppedPluginsShowNoPanels) {
   WriteFile(dir_ / "state.json",
             nlohmann::json({{"version", 1}, {"plugins", state_}}).dump());
   AddPlugin("crash", R"(
-    import { panel } from "nightcap:plugin";
+    import { panel } from "lightcap:plugin";
     await panel.hud({ body: { type: "text", text: "bye" } });
     setTimeout(() => { for (;;) {} }, 200);
   )", R"(["panels"])");
@@ -217,7 +217,7 @@ TEST_F(PluginCapabilitiesTest, HiddenAndStoppedPluginsShowNoPanels) {
 
 TEST_F(PluginCapabilitiesTest, PanelsCloseWhenTheHelperDies) {
   AddPlugin("meter", R"(
-    import { panel } from "nightcap:plugin";
+    import { panel } from "lightcap:plugin";
     await panel.hud({ body: { type: "text", text: "hi" } });
     console.log("shown");
   )", R"(["panels"])");
@@ -240,7 +240,7 @@ TEST_F(PluginCapabilitiesTest, PanelsCloseWhenTheHelperDies) {
 
 TEST_F(PluginCapabilitiesTest, PanelsNeedAnEditionThatDrawsThem) {
   AddPlugin("nowhere", std::string(kReport) + R"(
-    import { panel } from "nightcap:plugin";
+    import { panel } from "lightcap:plugin";
     await panel.hud({ body: { type: "divider" } }).catch(report("hud"));
   )", R"(["panels"])");
   PluginHost host(Options());
@@ -252,7 +252,7 @@ TEST_F(PluginCapabilitiesTest, PanelsNeedAnEditionThatDrawsThem) {
 
 TEST_F(PluginCapabilitiesTest, TheRobloxVersionArrivesWithoutAPermission) {
   AddPlugin("versions", std::string(R"(
-    import { session } from "nightcap:plugin";
+    import { session } from "lightcap:plugin";
     session.on("roblox", (r) => console.log("roblox", r.version, r.versionCode));
   )"), "[]");
   PluginHost host(Options());
@@ -266,7 +266,7 @@ TEST_F(PluginCapabilitiesTest, TheRobloxVersionArrivesWithoutAPermission) {
 
 TEST_F(PluginCapabilitiesTest, ReadyReachesPluginsThatStartAfterTheFirstFrame) {
   AddPlugin("waiter", std::string(R"(
-    import { session } from "nightcap:plugin";
+    import { session } from "lightcap:plugin";
     session.on("ready", () => console.log("ready"));
     session.on("roblox", (r) => console.log("roblox", r.version));
   )"), "[]");
@@ -280,7 +280,7 @@ TEST_F(PluginCapabilitiesTest, ReadyReachesPluginsThatStartAfterTheFirstFrame) {
 
 TEST_F(PluginCapabilitiesTest, SessionFactsReachHandlersAddedAfterAnAwait) {
   AddPlugin("late", std::string(R"(
-    import { session } from "nightcap:plugin";
+    import { session } from "lightcap:plugin";
     await new Promise((resolve) => setTimeout(resolve, 300));
     session.on("ready", () => console.log("ready"));
     session.on("roblox", (r) => console.log("roblox", r.version));
@@ -295,7 +295,7 @@ TEST_F(PluginCapabilitiesTest, SessionFactsReachHandlersAddedAfterAnAwait) {
 
 TEST_F(PluginCapabilitiesTest, ServerInfoReachesOnlyPluginsThatMayReadIt) {
   const char* code = R"(
-    import { server } from "nightcap:plugin";
+    import { server } from "lightcap:plugin";
     server.on("info", (s) => console.log(s ? `${s.location} ${s.ping} ${s.fps} ${s.port}` : "left"));
     console.log("subscribed");
   )";
@@ -317,7 +317,7 @@ TEST_F(PluginCapabilitiesTest, ServerInfoReachesOnlyPluginsThatMayReadIt) {
 
 TEST_F(PluginCapabilitiesTest, GameGivesTheCurrentPhaseFirstAndOnRequest) {
   AddPlugin("watcher", std::string(R"(
-    import { game } from "nightcap:plugin";
+    import { game } from "lightcap:plugin";
     game.on("phase", (p, info) => console.log("phase", p.phase, p.placeId ?? "-", info.seq));
     setTimeout(async () => {
       const now = await game.state();
@@ -336,7 +336,7 @@ TEST_F(PluginCapabilitiesTest, GameGivesTheCurrentPhaseFirstAndOnRequest) {
 
 TEST_F(PluginCapabilitiesTest, DataIsKeptSavedAndCapped) {
   AddPlugin("keeper", std::string(kReport) + R"(
-    import { data } from "nightcap:plugin";
+    import { data } from "lightcap:plugin";
     await data.set("best", 42);
     await data.set("names", ["a", "b"]);
     await data.delete("names");
@@ -371,7 +371,7 @@ TEST_F(PluginCapabilitiesTest, DataIsCappedAtExactlyOneMebibyte) {
     seed << R"({"seed":1})";
   }
   AddPlugin("edge", std::string(kReport) + R"(
-    import { data } from "nightcap:plugin";
+    import { data } from "lightcap:plugin";
     const fill = 1048576 - 17;
     await data.set("a", "x".repeat(fill));
     console.log("full");
@@ -401,7 +401,7 @@ TEST_F(PluginCapabilitiesTest, DataIsCappedAtExactlyOneMebibyte) {
 
 TEST_F(PluginCapabilitiesTest, DataNeedsItsCapability) {
   AddPlugin("nodata", std::string(kReport) + R"(
-    import { data } from "nightcap:plugin";
+    import { data } from "lightcap:plugin";
     data.get("a").catch(report("get"));
   )", R"(["data"])", /*granted=*/false);
   PluginHost host(Options());
@@ -413,7 +413,7 @@ TEST_F(PluginCapabilitiesTest, DataNeedsItsCapability) {
 
 TEST_F(PluginCapabilitiesTest, FilesReadsOnlyThePluginsOwnFiles) {
   AddPlugin("shipper", std::string(kReport) + R"(
-    import { files } from "nightcap:plugin";
+    import { files } from "lightcap:plugin";
     const config = await files.json("assets/config.json");
     console.log("config", config.speed);
     console.log("text", await files.read("assets/hello.txt"));
@@ -437,7 +437,7 @@ TEST_F(PluginCapabilitiesTest, FilesReadsOnlyThePluginsOwnFiles) {
 
 TEST_F(PluginCapabilitiesTest, StorageKeepsFilesWithinItsLimit) {
   AddPlugin("saver", std::string(kReport) + R"(
-    import { storage } from "nightcap:plugin";
+    import { storage } from "lightcap:plugin";
     await storage.write("runs/1.json", JSON.stringify({ score: 7 }));
     await storage.write("blob.bin", new Uint8Array([0, 255, 7]));
     console.log("json", (await storage.json("runs/1.json")).score);
@@ -475,7 +475,7 @@ TEST_F(PluginCapabilitiesTest, StorageKeepsFilesWithinItsLimit) {
 
 TEST_F(PluginCapabilitiesTest, StorageCountsFilesAndFolders) {
   AddPlugin("hoarder", std::string(kReport) + R"(
-    import { storage } from "nightcap:plugin";
+    import { storage } from "lightcap:plugin";
     for (const name of ["a", "b", "c"]) await storage.write(name, "");
     await storage.write("d", "").catch(report("fourth"));
     await storage.write("a", "again");
@@ -498,7 +498,7 @@ TEST_F(PluginCapabilitiesTest, StorageCountsFilesAndFolders) {
 
 TEST_F(PluginCapabilitiesTest, APathThatIsNotTextIsRefused) {
   AddPlugin("odd", std::string(kReport) + R"(
-    import { storage } from "nightcap:plugin";
+    import { storage } from "lightcap:plugin";
     await storage.delete(5).catch(report("number"));
     console.log("alive");
   )", R"(["storage"])");
@@ -542,7 +542,7 @@ struct FakeService {
 
 TEST_F(PluginCapabilitiesTest, NotificationsAreCheckedAndRateLimited) {
   AddPlugin("pinger", std::string(kReport) + R"(
-    import { notify } from "nightcap:plugin";
+    import { notify } from "lightcap:plugin";
     for (let i = 1; i <= 4; ++i) {
       await notify.send({ title: "Round " + i, body: "done" }).then(
         () => console.log("sent", i), report("send " + i));
@@ -570,7 +570,7 @@ TEST_F(PluginCapabilitiesTest, NotificationsAreCheckedAndRateLimited) {
 
 TEST_F(PluginCapabilitiesTest, ConfigNeedsItsPermissionsAndKeepsImageLinksSafe) {
   AddPlugin("tuner", std::string(kReport) + R"(
-    import { config } from "nightcap:plugin";
+    import { config } from "lightcap:plugin";
     const large = "integrations.discord_rpc.images.large";
     await config.set(large, "https://example.com/?leak").catch(report("link"));
     await config.set(large, "{place_icon}");
@@ -578,7 +578,7 @@ TEST_F(PluginCapabilitiesTest, ConfigNeedsItsPermissionsAndKeepsImageLinksSafe) 
     console.log("done");
   )", R"(["config.write"])");
   AddPlugin("nosy", std::string(kReport) + R"(
-    import { config } from "nightcap:plugin";
+    import { config } from "lightcap:plugin";
     await config.get("overlay.fps").catch(report("get"));
     await config.set("overlay.fps", true).catch(report("set"));
   )", "[]");
@@ -603,13 +603,13 @@ TEST_F(PluginCapabilitiesTest, ConfigNeedsItsPermissionsAndKeepsImageLinksSafe) 
 
 TEST_F(PluginCapabilitiesTest, MediaIsReadThroughTheEdition) {
   AddPlugin("listener", std::string(kReport) + R"(
-    import { media } from "nightcap:plugin";
+    import { media } from "lightcap:plugin";
     media.on("track", (track) => console.log("track", track.title));
     const now = await media.now();
     console.log("now", now.artist, "-", now.title);
   )", R"(["media.read"])");
   AddPlugin("nosy", std::string(kReport) + R"(
-    import { media } from "nightcap:plugin";
+    import { media } from "lightcap:plugin";
     media.on("track", (track) => console.log("track", track.title));
     await media.now().catch(report("now"));
   )", "[]");
@@ -626,7 +626,7 @@ TEST_F(PluginCapabilitiesTest, MediaIsReadThroughTheEdition) {
   host.Publish("media.track", {{"title", "Words"}});
   EXPECT_TRUE(WaitForLine("listener: track Words")) << Lines();
   EXPECT_EQ(Lines().find("nosy: track"), std::string::npos) << Lines();
-  // media.on asks once too, so Nightcap starts watching.
+  // media.on asks once too, so Lightcap starts watching.
   const auto calls = fake.Calls();
   ASSERT_EQ(calls.size(), 2u);
   EXPECT_EQ(calls[0].method, "media.now");
@@ -634,7 +634,7 @@ TEST_F(PluginCapabilitiesTest, MediaIsReadThroughTheEdition) {
 }
 
 TEST_F(PluginCapabilitiesTest, TheNowPlayingExampleShowsTheSong) {
-  fs::copy(fs::path(NIGHTCAP_EXAMPLES_DIR) / "now-playing", dir_ / "now-playing",
+  fs::copy(fs::path(LIGHTCAP_EXAMPLES_DIR) / "now-playing", dir_ / "now-playing",
            fs::copy_options::recursive);
   state_["now-playing"] = {{"enabled", true}, {"granted", {"media.read", "panels"}}};
   WriteFile(dir_ / "state.json",
@@ -666,7 +666,7 @@ TEST_F(PluginCapabilitiesTest, TheNowPlayingExampleShowsTheSong) {
 
 // main.js is tsc's output for main.ts, so this runs what the TypeScript compiles to.
 TEST_F(PluginCapabilitiesTest, TheTypeScriptStarterRuns) {
-  fs::copy(fs::path(NIGHTCAP_EXAMPLES_DIR) / "typescript-starter", dir_ / "my-plugin",
+  fs::copy(fs::path(LIGHTCAP_EXAMPLES_DIR) / "typescript-starter", dir_ / "my-plugin",
            fs::copy_options::recursive);
   state_["my-plugin"] = {{"enabled", true}, {"granted", {"game.read", "panels"}}};
   WriteFile(dir_ / "state.json",
@@ -703,7 +703,7 @@ TEST_F(PluginCapabilitiesTest, TheTypeScriptStarterRuns) {
 TEST_F(PluginCapabilitiesTest, PluginsCannotOpenLinks) {
   AddPlugin("asker", "console.log('ran');", R"(["url.open"])");
   AddPlugin("linker", std::string(kReport) + R"(
-    import * as sdk from "nightcap:plugin";
+    import * as sdk from "lightcap:plugin";
     console.log("sdk", "url" in sdk);
   )", "[]");
   FakeService fake;
@@ -721,7 +721,7 @@ TEST_F(PluginCapabilitiesTest, PluginsCannotOpenLinks) {
 // would let a plugin send what it knows there.
 TEST_F(PluginCapabilitiesTest, PresenceImagesComeOnlyFromTheBuiltInHosts) {
   AddPlugin("status", std::string(kReport) + R"(
-    import { presence } from "nightcap:plugin";
+    import { presence } from "lightcap:plugin";
     await presence.set({ details: "x", image: "https://tr.rbxcdn.com/abc/150/150/Image/Png" });
     console.log("set");
     await presence.set({ details: "x", image: "https://attacker.example/p.png?u=1" })
@@ -754,7 +754,7 @@ TEST_F(PluginCapabilitiesTest, PresenceImagesComeOnlyFromTheBuiltInHosts) {
 
 TEST_F(PluginCapabilitiesTest, PresenceIsClearedWhenThePluginStops) {
   AddPlugin("status", std::string(kReport) + R"(
-    import { presence } from "nightcap:plugin";
+    import { presence } from "lightcap:plugin";
     await presence.set({ details: "Racing", state: "Lap 2", image: "car_1",
                          startedAt: 1700000000000 });
     console.log("set");
@@ -786,7 +786,7 @@ TEST_F(PluginCapabilitiesTest, PresenceIsClearedWhenThePluginStops) {
 
 TEST_F(PluginCapabilitiesTest, PresenceLimitsCountCharactersNotBytes) {
   AddPlugin("status", std::string(kReport) + R"(
-    import { presence } from "nightcap:plugin";
+    import { presence } from "lightcap:plugin";
     await presence.set({ details: "曲".repeat(128) });
     console.log("wide set");
     await presence.set({ details: "x".repeat(129) }).catch(report("long"));
@@ -804,12 +804,12 @@ TEST_F(PluginCapabilitiesTest, PresenceLimitsCountCharactersNotBytes) {
 
 TEST_F(PluginCapabilitiesTest, OnlyTheLastPluginToSetTheStatusClearsIt) {
   AddPlugin("first", R"(
-    import { presence } from "nightcap:plugin";
+    import { presence } from "lightcap:plugin";
     await presence.set({ details: "first" });
     setTimeout(async () => { await presence.clear(); console.log("cleared"); }, 600);
   )", R"(["presence.set"])");
   AddPlugin("second", R"(
-    import { presence } from "nightcap:plugin";
+    import { presence } from "lightcap:plugin";
     setTimeout(async () => { await presence.set({ details: "second" }); console.log("set"); }, 300);
   )", R"(["presence.set"])");
   FakeService fake;
@@ -832,24 +832,24 @@ TEST_F(PluginCapabilitiesTest, OnlyTheLastPluginToSetTheStatusClearsIt) {
 
 TEST_F(PluginCapabilitiesTest, AnEditionRefusalReachesThePlugin) {
   AddPlugin("status", std::string(kReport) + R"(
-    import { presence } from "nightcap:plugin";
+    import { presence } from "lightcap:plugin";
     await presence.set({ details: "x" }).catch(report("set"));
   )", R"(["presence.set"])");
   FakeService fake;
-  fake.fail_with = "Nightcap's own Discord status is on";
+  fake.fail_with = "Lightcap's own Discord status is on";
   HostOptions options = Options();
   options.service = fake.service();
   PluginHost host(std::move(options));
   host.Start();
   EXPECT_TRUE(WaitForLine("status: set failed: RequestError: presence.set: "
-                          "Nightcap's own Discord status is on"))
+                          "Lightcap's own Discord status is on"))
       << Lines();
 }
 
 // The set is still queued for the edition when the clear arrives.
 TEST_F(PluginCapabilitiesTest, AClearRightAfterASetStillClears) {
   AddPlugin("status", R"(
-    import { presence } from "nightcap:plugin";
+    import { presence } from "lightcap:plugin";
     presence.set({ details: "x" });
     await presence.clear();
     console.log("cleared");
@@ -868,7 +868,7 @@ TEST_F(PluginCapabilitiesTest, AClearRightAfterASetStillClears) {
 
 TEST_F(PluginCapabilitiesTest, AStartTimeBeyondAnyClockIsRefused) {
   AddPlugin("status", std::string(kReport) + R"(
-    import { presence } from "nightcap:plugin";
+    import { presence } from "lightcap:plugin";
     await presence.set({ details: "x", startedAt: 1e300 }).catch(report("huge"));
   )", R"(["presence.set"])");
   FakeService fake;
@@ -888,7 +888,7 @@ TEST_F(PluginCapabilitiesTest, FetchReachesOnlyListedHosts) {
   const std::string base =
       "https://users.roblox.com:" + std::to_string(server.port()) + "/";
   AddPlugin("fetcher", std::string(kReport) + R"(
-    import { net } from "nightcap:plugin";
+    import { net } from "lightcap:plugin";
     const response = await net.fetch(")" + base + R"(");
     const text = await response.text();
     console.log("got", response.status, response.ok, text.includes("s_server"),
@@ -928,11 +928,11 @@ HostOptions RobloxOptions(HostOptions options, const TlsServer& server) {
 
 TEST_F(PluginCapabilitiesTest, RobloxHelpersReadThePublicApis) {
   TlsServer server;
-  if (!server.Start(root_, NIGHTCAP_ROBLOX_SERVER)) {
+  if (!server.Start(root_, LIGHTCAP_ROBLOX_SERVER)) {
     GTEST_SKIP() << "openssl or python3 is not available";
   }
   AddPlugin("social", std::string(kReport) + R"(
-    import { roblox } from "nightcap:plugin";
+    import { roblox } from "lightcap:plugin";
     const me = await roblox.users.get();
     console.log("me", me.id, me.name, (await roblox.users.get(42)).displayName);
     const found = await roblox.users.find(["Builderman", "Shedletsky"]);
@@ -980,11 +980,11 @@ TEST_F(PluginCapabilitiesTest, RobloxHelpersReadThePublicApis) {
 
 TEST_F(PluginCapabilitiesTest, RobloxHelpersExplainWhatWentWrong) {
   TlsServer server;
-  if (!server.Start(root_, NIGHTCAP_ROBLOX_SERVER)) {
+  if (!server.Start(root_, LIGHTCAP_ROBLOX_SERVER)) {
     GTEST_SKIP() << "openssl or python3 is not available";
   }
   AddPlugin("careless", std::string(kReport) + R"(
-    import { roblox } from "nightcap:plugin";
+    import { roblox } from "lightcap:plugin";
     await roblox.users.get().catch(report("signed-out"));
     await roblox.users.get("1").catch(report("text-id"));
     await roblox.games.get([]).catch(report("no-ids"));
@@ -1008,7 +1008,7 @@ TEST_F(PluginCapabilitiesTest, RobloxHelpersExplainWhatWentWrong) {
 
 TEST_F(PluginCapabilitiesTest, FlagsShowThisLaunchAndSetTheNext) {
   AddPlugin("tuner", std::string(kReport) + R"(
-    import { flags } from "nightcap:plugin";
+    import { flags } from "lightcap:plugin";
     const all = await flags.list();
     console.log("list", Object.keys(all).sort().join(","), all.FIntMine.source);
     console.log("get", JSON.stringify(await flags.get("FIntTheirs")),
@@ -1024,7 +1024,7 @@ TEST_F(PluginCapabilitiesTest, FlagsShowThisLaunchAndSetTheNext) {
   HostOptions options = Options();
   options.flags = {{"FIntMine", {{"value", "144"}, {"source", "user"}}},
                    {"FIntTheirs", {{"value", "5"}, {"source", "plugin:fps"}}},
-                   {"FIntCap", {{"value", "60"}, {"source", "nightcap"}}}};
+                   {"FIntCap", {{"value", "60"}, {"source", "lightcap"}}}};
   {
     PluginHost host(std::move(options));
     host.Start();
@@ -1052,7 +1052,7 @@ TEST_F(PluginCapabilitiesTest, SettingAFlagRepairsABadLayer) {
   // A layer that would be skipped whole at launch, such as one edited by hand.
   WriteFile(dir_ / "flags" / "tuner.json", R"({"FIntOld": 1.5, "FIntKept": 3})");
   AddPlugin("tuner", std::string(kReport) + R"(
-    import { flags } from "nightcap:plugin";
+    import { flags } from "lightcap:plugin";
     await flags.set("FIntTargetFps", 144);
     console.log("done");
   )", R"(["flags.write"])");
@@ -1070,18 +1070,18 @@ TEST_F(PluginCapabilitiesTest, SettingAFlagRepairsABadLayer) {
 TEST_F(PluginCapabilitiesTest, PluginsHearEachOthersEvents) {
   // The listener subscribes before the scorer has published anything.
   AddPlugin("listener", std::string(kReport) + R"(
-    import { events } from "nightcap:plugin";
+    import { events } from "lightcap:plugin";
     events.on("scorer/score", (p, info) => console.log("heard", p.points, info.seq));
     try { events.on("score", () => {}); } catch (e) { console.log("bad", e.name); }
   )", R"(["events.subscribe"])");
   AddPlugin("scorer", std::string(kReport) + R"(
-    import { events } from "nightcap:plugin";
+    import { events } from "lightcap:plugin";
     setTimeout(() => events.publish("score", { points: 3 }), 300);
     try { events.publish("Bad Name", {}); } catch (e) { console.log("bad", e.name); }
     await events.publish("big", "x".repeat(20000)).catch(report("big"));
   )", R"(["events.publish"])");
   AddPlugin("deaf", std::string(kReport) + R"(
-    import { events } from "nightcap:plugin";
+    import { events } from "lightcap:plugin";
     events.on("scorer/score", () => console.log("heard anyway"));
   )", R"(["events.subscribe"])", /*granted=*/false);
   PluginHost host(Options());
@@ -1099,14 +1099,14 @@ TEST_F(PluginCapabilitiesTest, PluginsHearEachOthersEvents) {
 
 TEST_F(PluginCapabilitiesTest, APluginListensToAtMost64Events) {
   AddPlugin("ears", std::string(kReport) + R"(
-    import { events } from "nightcap:plugin";
+    import { events } from "lightcap:plugin";
     for (let i = 0; i < 65; ++i) {
       events.on("mouth/e" + i, () => console.log("heard", i));
     }
     events.on("mouth/e0", () => {});
   )", R"(["events.subscribe"])");
   AddPlugin("mouth", std::string(kReport) + R"(
-    import { events } from "nightcap:plugin";
+    import { events } from "lightcap:plugin";
     setTimeout(() => events.publish("e63", 1), 5000);
   )", R"(["events.publish"])");
   PluginHost host(Options());
@@ -1120,7 +1120,7 @@ TEST_F(PluginCapabilitiesTest, APluginListensToAtMost64Events) {
 
 TEST_F(PluginCapabilitiesTest, PreferencesAreCompleteAndFollowChanges) {
   AddPlugin("tuned", R"(
-    import { prefs } from "nightcap:plugin";
+    import { prefs } from "lightcap:plugin";
     console.log("start", prefs.get("size"), prefs.get("corner"));
     prefs.on("change", ({ key, value }) =>
       console.log("changed", key, value, prefs.get(key)));
@@ -1146,7 +1146,7 @@ TEST_F(PluginCapabilitiesTest, PreferencesAreCompleteAndFollowChanges) {
 
 TEST_F(PluginCapabilitiesTest, TooManyRequestsAreRefused) {
   AddPlugin("flood", R"(
-    import { game } from "nightcap:plugin";
+    import { game } from "lightcap:plugin";
     const results = await Promise.allSettled(
       Array.from({ length: 150 }, () => game.state()));
     const refused = results.filter((r) => r.status === "rejected");
@@ -1161,7 +1161,7 @@ TEST_F(PluginCapabilitiesTest, TooManyRequestsAreRefused) {
 
 TEST_F(PluginCapabilitiesTest, AccountIsOnlyTheUserIdAndNeedsItsGrant) {
   const std::string code = std::string(kReport) + R"(
-    import { account } from "nightcap:plugin";
+    import { account } from "lightcap:plugin";
     account.get().then((a) => console.log("account", JSON.stringify(a)), report("get"));
   )";
   AddPlugin("friends", code, R"(["account.read"])");
@@ -1189,7 +1189,7 @@ TEST_F(PluginCapabilitiesTest, PluginsSendNoCredentials) {
   const std::string base =
       "https://users.roblox.com:" + std::to_string(server.port()) + "/";
   AddPlugin("friends", std::string(kReport) + R"(
-    import { net } from "nightcap:plugin";
+    import { net } from "lightcap:plugin";
     const plain = await net.fetch(")" + base + R"(", {
       headers: { Accept: "application/json", "Content-Type": "application/json" } });
     console.log("plain", plain.status);

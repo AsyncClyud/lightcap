@@ -230,7 +230,7 @@ class TerminalWriter final {
       queued_bytes_ -= chunk.bytes.size();
       std::string notice;
       if (dropped_bytes_ != 0) {
-        notice = "[nightcap] terminal fell behind; " +
+        notice = "[lightcap] terminal fell behind; " +
                  std::to_string(dropped_bytes_) +
                  " bytes were left out here but are in the session log\n";
         dropped_bytes_ = 0;
@@ -766,7 +766,7 @@ std::string SessionLog::Header(const Environment& environment,
   const unsigned int threads = std::thread::hardware_concurrency();
 
   std::ostringstream output;
-  output << "[nightcap] version=" << build.version
+  output << "[lightcap] version=" << build.version
          << " commit=" << build.git_commit;
   if (build.git_dirty == "true") {
     output << " dirty=true";
@@ -775,7 +775,7 @@ std::string SessionLog::Header(const Environment& environment,
   }
   output << " build=" << build.build_type << " compiler=\"" << build.compiler
          << "\"\n"
-         << "[nightcap] started=" << IsoLocalTimestamp(started_at_)
+         << "[lightcap] started=" << IsoLocalTimestamp(started_at_)
          << " package=" << PackageKind(environment, executable)
          << " target=" << build.target;
   if (has_system) {
@@ -783,7 +783,7 @@ std::string SessionLog::Header(const Environment& environment,
            << system.machine << '"';
   }
   output << " pid=" << getpid() << '\n'
-         << "[nightcap] cpu=\"" << CpuModel() << "\" threads=";
+         << "[lightcap] cpu=\"" << CpuModel() << "\" threads=";
   if (threads == 0) {
     output << "unknown";
   } else {
@@ -793,10 +793,10 @@ std::string SessionLog::Header(const Environment& environment,
          << "\" gpu_driver=\"" << graphics.drivers
          << "\" display=" << DisplayServer(environment) << " graphics="
          << (graphics_backend.empty() ? "unknown" : graphics_backend) << '\n'
-         << "[nightcap] executable=" << DisplayPath(executable, paths)
+         << "[lightcap] executable=" << DisplayPath(executable, paths)
          << " config=" << DisplayPath(paths.config_file(), paths) << '\n'
-         << "[nightcap] log=" << DisplayPath(path_, paths) << '\n';
-  if (!warning_.empty()) output << "[nightcap] warning=" << warning_ << '\n';
+         << "[lightcap] log=" << DisplayPath(path_, paths) << '\n';
+  if (!warning_.empty()) output << "[lightcap] warning=" << warning_ << '\n';
   return output.str();
 }
 
@@ -843,7 +843,7 @@ bool ReadLatestSessionLog(const std::filesystem::path& logs_root,
   const std::filesystem::path latest = logs_root / "latest.log";
   std::ifstream input(latest, std::ios::binary);
   if (!input) {
-    *error = errno == ENOENT ? "No log yet. Start Nightcap once, then copy it."
+    *error = errno == ENOENT ? "No log yet. Start Lightcap once, then copy it."
                              : "Cannot read " + latest.string() + ": " +
                                    std::strerror(errno);
     return false;

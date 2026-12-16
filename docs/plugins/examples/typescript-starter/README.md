@@ -8,9 +8,9 @@ joining or playing a game.
 | --- | --- |
 | `plugin.json` | The plugin's name, permissions and settings. |
 | `main.ts` | The code you edit. |
-| `main.js` | What Nightcap runs: `main.ts` compiled. It's included, so the starter works before you build anything. |
+| `main.js` | What Lightcap runs: `main.ts` compiled. It's included, so the starter works before you build anything. |
 | `tsconfig.json` | Settings for the TypeScript compiler. |
-| `nightcap-plugin.d.ts` | Types for everything a plugin can use. Don't edit it. |
+| `lightcap-plugin.d.ts` | Types for everything a plugin can use. Don't edit it. |
 
 ## Make it yours
 
@@ -22,7 +22,7 @@ joining or playing a game.
    if you copied it by hand.
 3. In Settings, open it under **Plugins** and switch on **Use this plugin**.
    If you copied it by hand, then pick **Review…** and **Allow**.
-4. Start Nightcap. The panel shows in the top-left corner.
+4. Start Lightcap. The panel shows in the top-left corner.
 
 ## Change the code
 
@@ -35,7 +35,7 @@ joining or playing a game.
 
    This checks your code, then writes `main.js`. If it reports an error,
    `main.js` may still be written, so fix the error before you restart.
-3. Restart Nightcap.
+3. Restart Lightcap.
 
 When you use a new part of the SDK, add its permission to `capabilities` in
 `plugin.json`, then allow it on the plugin's page in Settings. Hover over a

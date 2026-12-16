@@ -31,7 +31,7 @@ bool GroupGoneWithin(pid_t group, milliseconds limit) {
   return !GroupAlive(group);
 }
 
-// Stands in for Nightcap: starts the program, then exits normally when
+// Stands in for Lightcap: starts the program, then exits normally when
 // `control` closes. The program writes its pid, which is its group, to a file.
 struct Owner {
   pid_t pid = -1;
@@ -73,7 +73,7 @@ Owner StartOwner(const std::string& command, const std::string& lock = "") {
   return owner;
 }
 
-TEST(LaunchProgramTest, StopsTheProgramAndItsChildrenWhenNightcapExits) {
+TEST(LaunchProgramTest, StopsTheProgramAndItsChildrenWhenLightcapExits) {
   Owner owner = StartOwner("sleep 30 & exec sleep 30");
   ASSERT_GT(owner.program, 0);
   EXPECT_TRUE(GroupAlive(owner.program));
@@ -83,7 +83,7 @@ TEST(LaunchProgramTest, StopsTheProgramAndItsChildrenWhenNightcapExits) {
   EXPECT_TRUE(GroupGoneWithin(owner.program, milliseconds(2000)));
 }
 
-TEST(LaunchProgramTest, StopsTheProgramWhenNightcapIsKilled) {
+TEST(LaunchProgramTest, StopsTheProgramWhenLightcapIsKilled) {
   Owner owner = StartOwner("exec sleep 30");
   ASSERT_GT(owner.program, 0);
 
@@ -93,7 +93,7 @@ TEST(LaunchProgramTest, StopsTheProgramWhenNightcapIsKilled) {
   EXPECT_TRUE(GroupGoneWithin(owner.program, milliseconds(2000)));
 }
 
-TEST(LaunchProgramTest, KillsAProgramIgnoringSigtermWithoutHoldingNightcapsLocks) {
+TEST(LaunchProgramTest, KillsAProgramIgnoringSigtermWithoutHoldingLightcapsLocks) {
   const std::string lock = (std::filesystem::temp_directory_path() /
                             ("launch-program-lock-" + std::to_string(getpid())))
                                .string();
@@ -134,7 +134,7 @@ TEST(LaunchProgramTest, DoesNotPassTheVariableToTheProgram) {
   EXPECT_TRUE(GroupGoneWithin(owner.program, milliseconds(2000)));
 }
 
-TEST(LaunchProgramTest, DoesNotHoldNightcapsOutputOpen) {
+TEST(LaunchProgramTest, DoesNotHoldLightcapsOutputOpen) {
   int output[2];
   ASSERT_EQ(pipe(output), 0);
   const int saved_stdout = dup(STDOUT_FILENO);

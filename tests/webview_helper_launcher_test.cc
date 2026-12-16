@@ -24,8 +24,8 @@ namespace mocktail {
 namespace runtime {
 namespace {
 
-using nightcap_test::ReadFile;
-using nightcap_test::TemporaryDirectory;
+using lightcap_test::ReadFile;
+using lightcap_test::TemporaryDirectory;
 
 class ScopedVariable final {
 public:

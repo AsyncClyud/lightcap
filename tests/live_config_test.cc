@@ -14,7 +14,7 @@
 namespace mocktail::runtime {
 namespace {
 
-using nightcap_test::MapEnvironment;
+using lightcap_test::MapEnvironment;
 
 class LiveConfigTest : public ::testing::Test {
  protected:

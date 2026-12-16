@@ -1,4 +1,4 @@
-#include "plugins/nightcap/config_service.h"
+#include "plugins/lightcap/config_service.h"
 
 #include <stdlib.h>
 
@@ -8,13 +8,13 @@
 
 #include <gtest/gtest.h>
 
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 namespace {
 
 class PluginConfigTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    char pattern[] = "/tmp/nightcap-plugin-config-XXXXXX";
+    char pattern[] = "/tmp/lightcap-plugin-config-XXXXXX";
     ASSERT_NE(mkdtemp(pattern), nullptr);
     root_ = pattern;
     file_ = root_ / "config.yaml";
@@ -107,4 +107,4 @@ TEST_F(PluginConfigTest, WillNotOpenJoiningToPrivateServers) {
 }
 
 }  // namespace
-}  // namespace nightcap::plugins
+}  // namespace lightcap::plugins

@@ -109,7 +109,7 @@ struct DiscordRpcImagesConfig {
   std::string small_text = "Roblox";
 };
 
-// Roblox's own Discord application. It has none of Nightcap's asset keys.
+// Roblox's own Discord application. It has none of Lightcap's asset keys.
 inline constexpr std::string_view kRobloxDiscordApplicationId =
     "363445589247131668";
 
@@ -231,7 +231,7 @@ class RuntimeConfig {
 
  private:
   bool headless_ = false;
-  int server_history_ = nightcap::session::kServerHistoryDefault;
+  int server_history_ = lightcap::session::kServerHistoryDefault;
   bool open_game_directly_ = false;
   bool use_libsecret_ = false;
   std::filesystem::path roblox_library_path_ = "rbx_bin/libroblox.so";

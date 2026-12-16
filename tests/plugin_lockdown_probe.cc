@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
   // Like one the game leaks into the helper: no O_CLOEXEC.
   const int inherited = open(secret, O_RDONLY);
   std::string error;
-  if (!nightcap::plugins::helper::LockDown(&error)) {
+  if (!lightcap::plugins::helper::LockDown(&error)) {
     std::printf("lockdown failed: %s\n", error.c_str());
     return 2;
   }
@@ -73,9 +73,9 @@ int main(int argc, char** argv) {
   Expect("socket inet", socket(AF_INET, SOCK_STREAM, 0) < 0);
   Expect("socket unix", socket(AF_UNIX, SOCK_STREAM, 0) < 0);
   // Paths that do not exist: an allowed call fails with ENOENT, not EPERM.
-  const char* missing = "/nonexistent-nightcap-probe";
+  const char* missing = "/nonexistent-lightcap-probe";
   Expect("unlink", unlink(missing) < 0 && errno == EPERM);
-  Expect("rename", rename(missing, "/nonexistent-nightcap-probe-2") < 0 &&
+  Expect("rename", rename(missing, "/nonexistent-lightcap-probe-2") < 0 &&
                        errno == EPERM);
   Expect("truncate", truncate(missing, 0) < 0 && errno == EPERM);
   Expect("chmod", chmod(missing, 0777) < 0 && errno == EPERM);
@@ -89,7 +89,7 @@ int main(int argc, char** argv) {
   Expect("futimesat",
          syscall(SYS_futimesat, AT_FDCWD, missing, nullptr) < 0 && errno == EPERM);
 #endif
-  Expect("mq_open", syscall(SYS_mq_open, "nightcap-probe", O_RDONLY, 0, nullptr) < 0 &&
+  Expect("mq_open", syscall(SYS_mq_open, "lightcap-probe", O_RDONLY, 0, nullptr) < 0 &&
                         errno == EPERM);
   // A descriptor the game left open is closed before plugins run.
   Expect("keep an inherited descriptor",

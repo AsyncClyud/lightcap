@@ -1,12 +1,12 @@
-#ifndef NIGHTCAP_RUNTIME_PLACE_METADATA_H_
-#define NIGHTCAP_RUNTIME_PLACE_METADATA_H_
+#ifndef LIGHTCAP_RUNTIME_PLACE_METADATA_H_
+#define LIGHTCAP_RUNTIME_PLACE_METADATA_H_
 
 #include <atomic>
 #include <cstdint>
 #include <string>
 #include <string_view>
 
-namespace nightcap::places {
+namespace lightcap::places {
 
 struct PlaceMetadata {
   std::string name;
@@ -24,6 +24,6 @@ PlaceMetadata ResolvePlaceMetadata(std::int64_t place_id,
                                    const std::atomic<bool>* cancel,
                                    std::string_view icon_size = "512x512");
 
-}  // namespace nightcap::places
+}  // namespace lightcap::places
 
-#endif  // NIGHTCAP_RUNTIME_PLACE_METADATA_H_
+#endif  // LIGHTCAP_RUNTIME_PLACE_METADATA_H_

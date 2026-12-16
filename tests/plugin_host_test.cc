@@ -24,7 +24,7 @@
 
 extern char** environ;
 
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 namespace {
 
 namespace fs = std::filesystem;
@@ -47,7 +47,7 @@ void WriteFile(const fs::path& path, const std::string& text,
 class PluginHostTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    char pattern[] = "/tmp/nightcap-plugin-host-XXXXXX";
+    char pattern[] = "/tmp/lightcap-plugin-host-XXXXXX";
     ASSERT_NE(mkdtemp(pattern), nullptr);
     root_ = pattern;
     dir_ = root_ / "plugins";
@@ -73,12 +73,12 @@ class PluginHostTest : public ::testing::Test {
               R"({"version":1,"plugins":)" + plugins + "}");
   }
 
-  HostOptions Options(const fs::path& helper = NIGHTCAP_PLUGINS_HELPER) {
+  HostOptions Options(const fs::path& helper = LIGHTCAP_PLUGINS_HELPER) {
     HostOptions options;
     options.plugins_dir = dir_;
     options.helper = helper;
     options.environment = Environment();
-    options.edition = "nightcap";
+    options.edition = "lightcap";
     options.version = "1.2.3";
     options.log = [this](std::string_view line) {
       std::lock_guard<std::mutex> lock(mutex_);
@@ -115,7 +115,7 @@ class PluginHostTest : public ::testing::Test {
 // No capabilities: nothing to approve, so enabling it is enough.
 TEST_F(PluginHostTest, RunsAnEnabledPluginAndLogsItsOutput) {
   AddPlugin("greeter", R"(
-    import { session } from "nightcap:plugin";
+    import { session } from "lightcap:plugin";
     console.log("hello from", session.edition, session.version);
     console.warn("careful");
     session.on("stop", () => console.log("bye"));
@@ -123,7 +123,7 @@ TEST_F(PluginHostTest, RunsAnEnabledPluginAndLogsItsOutput) {
   WriteState(R"({"greeter":{"enabled":true,"granted":[]}})");
   PluginHost host(Options());
   host.Start();
-  EXPECT_TRUE(WaitForLine("greeter: hello from nightcap 1.2.3")) << Lines();
+  EXPECT_TRUE(WaitForLine("greeter: hello from lightcap 1.2.3")) << Lines();
   EXPECT_TRUE(WaitForLine("greeter: warning: careful")) << Lines();
   EXPECT_TRUE(WaitForLine("greeter started")) << Lines();
   host.Shutdown(milliseconds(300));
@@ -136,12 +136,12 @@ TEST_F(PluginHostTest, RunsAnEnabledPluginAndLogsItsOutput) {
   EXPECT_EQ(status["helper"]["state"], "stopped");
   EXPECT_EQ(status["helper"]["starts"], 1);
   EXPECT_EQ(status["plugins"]["greeter"].value("log", nlohmann::json()),
-            nlohmann::json({"hello from nightcap 1.2.3", "warning: careful", "bye"}));
+            nlohmann::json({"hello from lightcap 1.2.3", "warning: careful", "bye"}));
 }
 
 TEST_F(PluginHostTest, ARefusedCallNamesTheCapability) {
   AddPlugin("asker", R"(
-    import { game } from "nightcap:plugin";
+    import { game } from "lightcap:plugin";
     game.state().catch((e) => console.log("refused", e.name, e.capability));
   )", R"(["game.read"])");
   WriteState(R"({"asker":{"enabled":true,"granted":[]}})");
@@ -152,7 +152,7 @@ TEST_F(PluginHostTest, ARefusedCallNamesTheCapability) {
 
 TEST_F(PluginHostTest, GrantsOutsideTheManifestDoNotCount) {
   AddPlugin("narrow", R"(
-    import { game } from "nightcap:plugin";
+    import { game } from "lightcap:plugin";
     game.state().catch((e) => console.log("refused", e.capability));
   )", "[]");
   WriteState(R"({"narrow":{"enabled":true,"granted":["game.read"]}})");
@@ -354,7 +354,7 @@ TEST_F(PluginHostTest, ADeadHelperIsRestartedWithBackoff) {
 
 TEST_F(PluginHostTest, ARestartedPluginDoesNotReportMissedEvents) {
   AddPlugin("counter", R"(
-    import { game } from "nightcap:plugin";
+    import { game } from "lightcap:plugin";
     game.on("phase", (p, info) => console.log("seen", p.n, info.seq, info.missed));
   )", R"(["game.read"])");
   WriteState(R"({"counter":{"enabled":true,"granted":["game.read"]}})");
@@ -442,7 +442,7 @@ class PluginBwrapTest : public ::testing::Test {
     bwrap_ = *found;
     // Ubuntu 24.04+ may block the user namespace bwrap needs.
     std::string error;
-    if (!host::Probe(host::BwrapCommand(bwrap_, NIGHTCAP_PLUGINS_HELPER),
+    if (!host::Probe(host::BwrapCommand(bwrap_, LIGHTCAP_PLUGINS_HELPER),
                      Environment(), milliseconds(3000), &error)) {
       GTEST_SKIP() << "bwrap cannot run here: " << error;
     }
@@ -452,16 +452,16 @@ class PluginBwrapTest : public ::testing::Test {
 };
 
 TEST_F(PluginBwrapTest, BwrapAloneHidesFilesAndTheNetwork) {
-  auto command = host::BwrapCommand(bwrap_, NIGHTCAP_LOCKDOWN_PROBE);
-  command.push_back(NIGHTCAP_SECRET_FILE);
+  auto command = host::BwrapCommand(bwrap_, LIGHTCAP_LOCKDOWN_PROBE);
+  command.push_back(LIGHTCAP_SECRET_FILE);
   command.push_back("--no-lockdown");
   const auto [status, output] = RunCommand(command);
   EXPECT_EQ(status, 0) << output;
 }
 
 TEST_F(PluginBwrapTest, TheHelpersSandboxRefusesEverything) {
-  auto command = host::BwrapCommand(bwrap_, NIGHTCAP_LOCKDOWN_PROBE);
-  command.push_back(NIGHTCAP_SECRET_FILE);
+  auto command = host::BwrapCommand(bwrap_, LIGHTCAP_LOCKDOWN_PROBE);
+  command.push_back(LIGHTCAP_SECRET_FILE);
   const auto [status, output] = RunCommand(command);
   EXPECT_EQ(status, 0) << output;
   EXPECT_NE(output.find("started thread"), std::string::npos) << output;

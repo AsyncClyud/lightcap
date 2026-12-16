@@ -48,27 +48,27 @@ class FlatpakEnvironment final : public Environment {
 
 TEST(CanRestartFromSettingsTest, IsOffInAFlatpak) {
   EXPECT_FALSE(CanRestartFromSettings(
-      FlatpakEnvironment("io.github.CoderDayton.nightcap")));
+      FlatpakEnvironment("io.github.asyncclyud.lightcap")));
   EXPECT_TRUE(CanRestartFromSettings(FlatpakEnvironment(std::nullopt)));
   EXPECT_TRUE(CanRestartFromSettings(FlatpakEnvironment("")));
 }
 
 TEST(ParseProcArgumentsTest, DropsAWipedJoinLink) {
-  EXPECT_EQ(ParseProcArguments("nightcap\0--windowed\0\0\0\0\0"s),
-            (Strings{"nightcap", "--windowed"}));
+  EXPECT_EQ(ParseProcArguments("lightcap\0--windowed\0\0\0\0\0"s),
+            (Strings{"lightcap", "--windowed"}));
 }
 
 TEST(ParseProcArgumentsTest, DropsTheFlagOfAWipedJoinLink) {
   EXPECT_EQ(
-      ParseProcArguments("nightcap\0--launch-uri\0\0\0\0\0--headless\0"s),
-      (Strings{"nightcap", "--headless"}));
-  EXPECT_EQ(ParseProcArguments("nightcap\0--launch-request-json\0\0\0\0"s),
-            (Strings{"nightcap"}));
+      ParseProcArguments("lightcap\0--launch-uri\0\0\0\0\0--headless\0"s),
+      (Strings{"lightcap", "--headless"}));
+  EXPECT_EQ(ParseProcArguments("lightcap\0--launch-request-json\0\0\0\0"s),
+            (Strings{"lightcap"}));
 }
 
 TEST(ParseProcArgumentsTest, KeepsEveryOtherArgument) {
-  EXPECT_EQ(ParseProcArguments("nightcap\0--profile\0dev\0"s),
-            (Strings{"nightcap", "--profile", "dev"}));
+  EXPECT_EQ(ParseProcArguments("lightcap\0--profile\0dev\0"s),
+            (Strings{"lightcap", "--profile", "dev"}));
   EXPECT_EQ(ParseProcArguments(""), Strings{});
 }
 
@@ -222,7 +222,7 @@ TEST_F(RunningInstanceTest, ReadsHowAProcessWasStarted) {
     }
     char* const arguments[] = {const_cast<char*>("sleep"),
                                const_cast<char*>("30"), nullptr};
-    char* const environment[] = {const_cast<char*>("NIGHTCAP_TEST=1"),
+    char* const environment[] = {const_cast<char*>("LIGHTCAP_TEST=1"),
                                  nullptr};
     execve("/bin/sleep", arguments, environment);
     _exit(127);
@@ -238,7 +238,7 @@ TEST_F(RunningInstanceTest, ReadsHowAProcessWasStarted) {
   }
   ASSERT_TRUE(command.has_value());
   EXPECT_EQ(command->arguments, (Strings{"sleep", "30"}));
-  EXPECT_EQ(command->environment, (Strings{"NIGHTCAP_TEST=1"}));
+  EXPECT_EQ(command->environment, (Strings{"LIGHTCAP_TEST=1"}));
   EXPECT_EQ(command->working_directory,
             std::filesystem::canonical(directory_));
   EXPECT_FALSE(ReadLaunchCommand(-1).has_value());

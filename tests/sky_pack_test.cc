@@ -46,7 +46,7 @@ namespace mocktail {
 namespace ui {
 namespace {
 
-using nightcap_test::ReadFile;
+using lightcap_test::ReadFile;
 
 struct FailRename {
   FailRename(std::string from, std::string to) {

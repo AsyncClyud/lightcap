@@ -23,7 +23,7 @@ namespace mocktail {
 namespace runtime {
 namespace {
 
-using nightcap_test::MapEnvironment;
+using lightcap_test::MapEnvironment;
 
 class SettingsLauncherTest : public testing::Test {
  protected:

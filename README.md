@@ -1,33 +1,22 @@
-<!-- Modified by lightcap from komaruworld/mocktail. See "About this fork" below. -->
 <div align="center">
-  <img src="https://raw.githubusercontent.com/lightcap/lightcap/main/packaging/io.github.lightcap.lightcap.svg" alt="Lightcap logo" width="128">
-  <h1 style="margin-top: 5px;">
-    Lightcap
-    <br>
-    <a href="https://github.com/lightcap/lightcap/actions/workflows/ci.yml"><img src="https://github.com/lightcap/lightcap/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-    <a href="https://github.com/lightcap/lightcap/stargazers"><img src="https://img.shields.io/github/stars/lightcap/lightcap?style=flat&logo=github" alt="Stars"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License"></a>
-    <a href="https://discord.gg/lightcap"><img alt="Discord" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2Flightcap%3Fwith_counts%3Dtrue&query=%24.approximate_member_count&label=Discord&logo=discord&logoColor=white&color=5865F2&suffix=%20members"></a>
-  </h1>
+  <img src="packaging/io.github.asyncclyud.lightcap.svg" alt="Lightcap logo" width="128">
+  <h1 style="margin-top: 5px;">Lightcap</h1>
 </div>
 
-Lightcap is Roblox on Linux, tuned for desktop play. It is a Mocktail fork
-that keeps up with Roblox updates, with extra bug fixes, custom assets and
-more. It runs the Android `x86_64` Roblox client on Linux, including a Linux
-userspace hosted by FreeBSD's Linuxulator. It provides the Android ABI and JNI
-pieces the client expects, then connects them to SDL3 and Vulkan or OpenGL on
-the Linux side.
+Lightcap is Roblox on Linux, tuned for desktop play. It runs the Android
+`x86_64` Roblox client on Linux, including a Linux userspace hosted by
+FreeBSD's Linuxulator. It provides the Android ABI and JNI pieces the client
+expects, then connects them to SDL3 and Vulkan or OpenGL on the Linux side.
 
 Lightcap is an independent community project. It is not affiliated with Roblox
 Corporation or VinegarHQ and does not distribute the Roblox client.
 
 ## About this fork
 
-Lightcap is a fork of [komaruworld/mocktail](https://github.com/komaruworld/mocktail)
-with extra fixes for playing on a PC. The program and config paths keep the
-`mocktail` name so upstream fixes still apply cleanly. The app ID is
-`io.github.lightcap.lightcap`, so Lightcap and upstream can be installed
-side by side.
+Lightcap is a fork of [this project](https://github.com/CoderDayton/nightcap).
+The program and config paths keep the `mocktail` name so upstream fixes still
+apply cleanly. The app ID is `io.github.asyncclyud.lightcap`, so Lightcap and
+upstream can be installed side by side.
 
 - **Roblox updates.** New versions work soon after release. The last working
   one is kept if an update fails.
@@ -56,10 +45,15 @@ More: [custom textures](textures/README.md) ·
 [performance](docs/PERFORMANCE.md) · [FFlags](docs/FFLAGS.md) · [plugins](docs/plugins/README.md) ·
 [FAQ](FAQ.md) · [changelog](CHANGELOG.md)
 
+## Availability
+
+Only the AppImage and building from source are available. No other packages,
+installers, or distribution repositories are currently provided.
+
 ## Install with AppImage
 
 Grab the AppImage from the
-[latest release](https://github.com/lightcap/lightcap/releases/latest),
+[latest release](https://github.com/AsyncClyud/lightcap/releases/latest),
 make it executable, and run it:
 
 ```bash
@@ -70,61 +64,80 @@ chmod +x Lightcap-x86_64.AppImage
 On first run it offers to add Lightcap to your app menu. If you move the
 AppImage, run it once from its new place and the entry follows it.
 
-## Install on Arch Linux from the AUR
+## Build from source
 
-[`lightcap-bin`](https://aur.archlinux.org/packages/lightcap-bin) installs the
-prebuilt latest release, with nothing to compile.
-[`lightcap-git`](https://aur.archlinux.org/packages/lightcap-git) builds the
-current `main` branch. Both are maintained by
-[@lightcap-maintainers](https://github.com/lightcap):
-
-```bash
-paru -S lightcap-bin    # or: yay -S lightcap-bin
-paru -S lightcap-git    # latest main, built from source
-```
-
-Install one or the other; they replace each other.
-
-## Install with Flatpak
+Linux `x86_64` is supported. Experimental FreeBSD 15.1 Linuxulator support has
+been tested with an `x86_64` Fedora 44 userspace. On FreeBSD, Lightcap runs
+inside Linuxulator; it is not a native FreeBSD binary. Building requires CMake
+3.20+, Git, pkg-config, LLD, binutils, a C++17 compiler, SDL 3.4+, SDL3_ttf,
+Vulkan, EGL, libplacebo, fontconfig, libcurl, OpenSSL, libelf, libyaml, libpng,
+minizip, Capstone 5, utf8proc, nlohmann/json, GTK4, libadwaita 1.6+, and
+WebKitGTK 6.0. FFmpeg's libavcodec is optional: without it, in-game video
+stays black. libsecret is optional: without it, `auth.use_libsecret` has no
+effect and the sign-in stays in a private file.
 
 ```bash
-flatpak install --user https://lightcap.github.io/lightcap/lightcap.flatpakref
-flatpak run io.github.lightcap.lightcap
+git clone --recurse-submodules https://github.com/AsyncClyud/lightcap.git
+cd lightcap
+make build
+./build/mocktail
 ```
 
-Updates arrive through `flatpak update`. Lightcap is not on Flathub yet.
-
-A nightly build of `main` installs beside it and shares its settings:
+To install it for your user, with an app menu entry and Roblox link handling:
 
 ```bash
-flatpak install --user https://lightcap.github.io/lightcap/lightcap-nightly.flatpakref
-flatpak run --branch=nightly io.github.lightcap.lightcap
+make install PREFIX=~/.local
 ```
 
-`flatpak make-current --user io.github.lightcap.lightcap stable` points
-the app menu back at the regular build.
+Use `sudo make install` instead to install system-wide under `/usr`. To make
+Roblox website links open the build tree copy without installing, run
+`make register-url-handler`.
 
-## Distribution packages
+See the [FreeBSD Guide](packaging/freebsd/README.md) for setup and launch
+instructions.
 
-Each release also carries a DEB, an RPM for each supported Fedora release
-(`fc44`, `fc45`), and a pacman package, with a signed `SHA256SUMS` covering
-every file, on the
-[releases page](https://github.com/lightcap/lightcap/releases/latest).
-Pick the RPM whose `fc` number matches your Fedora:
+<details>
+<summary>Ubuntu 26.04+</summary>
 
 ```bash
-sudo apt install ./lightcap_<version>_amd64.deb
-sudo dnf install ./lightcap-<version>-1.fc45.x86_64.rpm
-sudo pacman -U lightcap-<version>-1-x86_64.pkg.tar.zst
+sudo apt update
+sudo apt install build-essential cmake git ninja-build pkg-config lld \
+  libsdl3-dev libsdl3-ttf-dev libcurl4-openssl-dev libssl-dev \
+  nlohmann-json3-dev libyaml-dev libpng-dev libelf-dev libminizip-dev \
+  libcapstone-dev libgtk-4-dev libadwaita-1-dev libwebkitgtk-6.0-dev \
+  libsecret-1-dev \
+  libutf8proc-dev libfontconfig1-dev libegl-dev libvulkan-dev \
+  libplacebo-dev libavcodec-dev zlib1g-dev
 ```
 
-They install `/usr/bin/mocktail`, so they conflict with upstream's `mocktail`
-package.
+</details>
 
-Lightcap is in no other distribution repository.
+<details>
+<summary>Arch Linux</summary>
 
-Or build and install from source using the steps under
-[Building](#building).
+```bash
+sudo pacman -S --needed base-devel cmake git ninja pkgconf lld sdl3 sdl3_ttf \
+  curl openssl nlohmann-json libyaml libpng libelf minizip capstone gtk4 \
+  libadwaita libsecret webkitgtk-6.0 libutf8proc fontconfig libglvnd \
+  libplacebo ffmpeg vulkan-headers vulkan-icd-loader zlib
+```
+
+</details>
+
+<details>
+<summary>Fedora 44+</summary>
+
+```bash
+sudo dnf install gcc-c++ cmake git ninja-build pkgconf-pkg-config lld \
+  SDL3-devel SDL3_ttf-devel libcurl-devel openssl-devel \
+  nlohmann-json-devel libyaml-devel libpng-devel elfutils-libelf-devel \
+  minizip-ng-compat-devel \
+  capstone-devel gtk4-devel libadwaita-devel webkitgtk6.0-devel libsecret-devel \
+  utf8proc-devel fontconfig-devel libglvnd-devel vulkan-headers \
+  vulkan-loader-devel libplacebo-devel ffmpeg-free-devel zlib-ng-compat-devel
+```
+
+</details>
 
 ## How it works
 
@@ -141,15 +154,6 @@ recovery after a publication or restoration failure and blocks further payload
 publication and garbage collection. Check `current.json` and `previous_good.json`
 against the saved recovery state and fix the underlying problem before manually
 removing the marker.
-
-<details>
-<summary>Screenshots</summary>
-
-![Roblox home in Lightcap](assets/screenshots/flatpak-home.png)
-
-![Roblox gameplay in Lightcap](assets/screenshots/flatpak-gameplay-tower.png)
-
-</details>
 
 ## Plugins
 
@@ -219,17 +223,15 @@ Settings. Or run:
 mocktail --settings
 ```
 
-With the Flatpak, run
-`flatpak run io.github.lightcap.lightcap --settings`. To open it with a
-key, bind that command to a keyboard shortcut in your desktop's settings. If
-Settings is missing from the menu right after you install, log out and back
-in.
+To open it with a key, bind that command to a keyboard shortcut in your
+desktop's settings. If Settings is missing from the menu right after you
+install, log out and back in.
 
 The window edits `~/.config/mocktail/config.yaml`. It keeps your comments
 and layout, saves each change at once, and does not save a value Lightcap
 could not start with. The overlay settings apply at once, even in game.
 Other changes apply the next time Lightcap starts. If Lightcap is open, the
-window offers to restart it, except in the Flatpak.
+window offers to restart it.
 
 You can also edit the file by hand. Useful options:
 
@@ -237,106 +239,7 @@ You can also edit the file by hand. Useful options:
 - `graphics.vsync: off` for the lowest lag, at the cost of tearing.
 - `graphics.backend: opengl` if Vulkan does not work on your GPU.
 
-## Building
-
-Linux `x86_64` is supported. Experimental FreeBSD 15.1 Linuxulator support has
-been tested with an `x86_64` Fedora 44 userspace. On FreeBSD, Lightcap runs
-inside Linuxulator; it is not a native FreeBSD binary. Building requires CMake
-3.20+, Git, pkg-config, LLD, binutils, a C++17 compiler, SDL 3.4+, SDL3_ttf,
-Vulkan, EGL, libplacebo, fontconfig, libcurl, OpenSSL, libelf, libyaml, libpng,
-minizip, Capstone 5, utf8proc, nlohmann/json, GTK4, libadwaita 1.6+, and
-WebKitGTK 6.0. FFmpeg's libavcodec is optional: without it, in-game video
-stays black. libsecret is optional: without it, `auth.use_libsecret` has no
-effect and the sign-in stays in a private file.
-
-See the [FreeBSD Guide](packaging/freebsd/README.md) for setup and launch instructions.
-
-<details>
-<summary>Ubuntu 26.04+</summary>
-
-```bash
-sudo apt update
-sudo apt install build-essential cmake git ninja-build pkg-config lld \
-  libsdl3-dev libsdl3-ttf-dev libcurl4-openssl-dev libssl-dev \
-  nlohmann-json3-dev libyaml-dev libpng-dev libelf-dev libminizip-dev \
-  libcapstone-dev libgtk-4-dev libadwaita-1-dev libwebkitgtk-6.0-dev \
-  libsecret-1-dev \
-  libutf8proc-dev libfontconfig1-dev libegl-dev libvulkan-dev \
-  libplacebo-dev libavcodec-dev zlib1g-dev
-```
-
-</details>
-
-<details>
-<summary>Arch Linux</summary>
-
-```bash
-sudo pacman -S --needed base-devel cmake git ninja pkgconf lld sdl3 sdl3_ttf \
-  curl openssl nlohmann-json libyaml libpng libelf minizip capstone gtk4 \
-  libadwaita libsecret webkitgtk-6.0 libutf8proc fontconfig libglvnd \
-  libplacebo ffmpeg vulkan-headers vulkan-icd-loader zlib
-```
-
-</details>
-
-<details>
-<summary>Fedora 44+</summary>
-
-```bash
-sudo dnf install gcc-c++ cmake git ninja-build pkgconf-pkg-config lld \
-  SDL3-devel SDL3_ttf-devel libcurl-devel openssl-devel \
-  nlohmann-json-devel libyaml-devel libpng-devel elfutils-libelf-devel \
-  minizip-ng-compat-devel \
-  capstone-devel gtk4-devel libadwaita-devel webkitgtk6.0-devel libsecret-devel \
-  utf8proc-devel fontconfig-devel libglvnd-devel vulkan-headers \
-  vulkan-loader-devel libplacebo-devel ffmpeg-free-devel zlib-ng-compat-devel
-```
-
-</details>
-
-```bash
-git clone --recurse-submodules https://github.com/lightcap/lightcap.git
-cd lightcap
-make build
-./build/mocktail
-```
-
-To install it for your user, with an app menu entry and Roblox link handling:
-
-```bash
-make install PREFIX=~/.local
-```
-
-Use `sudo make install` instead to install system-wide under `/usr`. To make
-Roblox website links open the build tree copy without installing, run
-`make register-url-handler`.
-
-To build and install the Flatpak from source, install `flatpak-builder` and run
-`make flatpak`. It builds with 2 parallel jobs to keep memory use low. Pass
-`FLATPAK_JOBS=N` to `make flatpak`, or set `MOCKTAIL_FLATPAK_JOBS=N` for
-`scripts/build_flatpak.sh`, to change that. To build without installing, run
-`make flatpak-build`; the result stays in `build-flatpak/`.
-
-To run the same checks as CI before each commit and push, install
-[lefthook](https://github.com/evilmartians/lefthook) and run once:
-
-```bash
-lefthook install
-```
-
 ## License
 
-[Apache License 2.0](LICENSE). Third-party components keep their own licenses.
-
-## Support
-
-Support this fork by giving it a star or with:
-
-<a href='https://ko-fi.com/lightcap' target='_blank'><img height='36' style='border:0px;height:36px;' src='https://storage.ko-fi.com/cdn/kofi2.png?v=6' border='0' alt='Buy Me a Coffee at ko-fi.com' /></a>
-
-LTC: `LdABR2ELRYrUESWZWrEk1uNx38gHHMuHUU`
-
-Support the upstream project:
-
-- USDT (TON): `UQCi6Yzcc9cOctoij6n_r1K90-OdVxAT0D_xo2UzGKkQaJDY`
-- USDT (TRC20): `TNPMG9Vig2xiuo2r1QqnXRChPH7Vu28Jmx`
+[Apache License 2.0](LICENSE). Copyright 2026 AsyncClyud. Third-party
+components keep their own licenses.

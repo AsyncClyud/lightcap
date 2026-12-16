@@ -50,7 +50,7 @@ using UpgradeActionQuery = std::function<std::string(
 // The installed Roblox version, e.g. "2.746.123"; empty when none is.
 std::string ActiveVersionName(const RuntimePaths& paths);
 
-struct NightcapUpdateNeed {
+struct LightcapUpdateNeed {
   bool required = false;
   std::string installed_roblox;
   std::string newest_roblox;
@@ -58,11 +58,11 @@ struct NightcapUpdateNeed {
 
 // Required when this build rejected the newest Roblox and Roblox refuses the
 // installed one. Roblox is asked only when such a rejection is on record.
-NightcapUpdateNeed AssessNightcapUpdateNeed(const RuntimePaths& paths,
+LightcapUpdateNeed AssessLightcapUpdateNeed(const RuntimePaths& paths,
                                             std::string_view runtime_build_id,
                                             const UpgradeActionQuery& ask_roblox);
 
-struct NightcapUpdaterStatus {
+struct LightcapUpdaterStatus {
   std::string error;
   std::string installed;
   std::string installed_pending;
@@ -76,14 +76,14 @@ struct NightcapUpdaterStatus {
 
 // kCached asks GitHub only when the last answer is 6 hours old; kOffline
 // never asks; kForce always does.
-enum class NightcapCheck { kCached, kOffline, kForce };
+enum class LightcapCheck { kCached, kOffline, kForce };
 
-NightcapUpdaterStatus ReadNightcapUpdaterStatus(const Environment& environment,
+LightcapUpdaterStatus ReadLightcapUpdaterStatus(const Environment& environment,
                                                 const RuntimePaths& paths,
-                                                NightcapCheck check);
+                                                LightcapCheck check);
 
-// `mocktail_updater nightcap install` behind the update progress window.
-PayloadUpdatePreflightResult RunNightcapInstall(const Environment& environment,
+// `mocktail_updater lightcap install` behind the update progress window.
+PayloadUpdatePreflightResult RunLightcapInstall(const Environment& environment,
                                                 const RuntimePaths& paths);
 
 class BackgroundPayloadUpdate final {

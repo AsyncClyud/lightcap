@@ -64,7 +64,7 @@ bool ParseLaunchLink(const std::string& argument,
                      std::string* error) {
   std::string resolved;
   std::string_view link = argument;
-  if (const auto code = nightcap::share_links::ServerShareLinkCode(argument)) {
+  if (const auto code = lightcap::share_links::ServerShareLinkCode(argument)) {
     const Status resolve_status = resolve_share_link(*code, &resolved);
     if (!resolve_status.ok()) {
       *error = "cannot open Roblox share link: " + resolve_status.message();
@@ -87,7 +87,7 @@ bool ParseLaunchLink(const std::string& argument,
 CommandLineParseResult ParseCommandLine(int argc, const char* const argv[]) {
   return ParseCommandLine(
       argc, argv, [](std::string_view code, std::string* link) {
-        return nightcap::share_links::ResolveServerShareLink(code, link);
+        return lightcap::share_links::ResolveServerShareLink(code, link);
       });
 }
 

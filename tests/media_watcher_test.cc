@@ -1,9 +1,9 @@
-#include "plugins/nightcap/media_watcher.h"
+#include "plugins/lightcap/media_watcher.h"
 
 #include <gio/gio.h>
 #include <gtest/gtest.h>
 
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 namespace {
 
 GVariant* Properties(const char* status, const char* title,

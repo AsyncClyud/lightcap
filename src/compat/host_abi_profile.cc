@@ -8,17 +8,17 @@
 
 namespace mocktail::compat {
 // config/roblox_compatibility.json, embedded at build time by
-// cmake/NightcapEmbedCatalog.cmake.
-extern const unsigned char kNightcapBuiltinCatalog[];
-extern const std::size_t kNightcapBuiltinCatalogSize;
+// cmake/LightcapEmbedCatalog.cmake.
+extern const unsigned char kLightcapBuiltinCatalog[];
+extern const std::size_t kLightcapBuiltinCatalogSize;
 
 namespace {
 
 const HostAbiProfileCatalog& BuiltinCatalog() {
   static const HostAbiProfileCatalog catalog = [] {
     HostAbiProfileCatalog parsed = HostAbiProfileCatalog::Parse(
-        {reinterpret_cast<const char*>(kNightcapBuiltinCatalog),
-         kNightcapBuiltinCatalogSize});
+        {reinterpret_cast<const char*>(kLightcapBuiltinCatalog),
+         kLightcapBuiltinCatalogSize});
     for (const std::string& error : parsed.errors()) {
       std::fprintf(stderr, "[host-abi] built-in profile rejected: %s\n",
                    error.c_str());

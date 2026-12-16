@@ -24,7 +24,7 @@ TEST(ElfBuildIdTest, ReadsBuildIdFromCurrentExecutable) {
 // Probation approvals need the runtime's SHA-1 build ID, and toolchains such
 // as nixpkgs' do not emit one unless asked.
 TEST(ElfBuildIdTest, RuntimeCarriesASha1BuildId) {
-  const BuildIdResult result = ReadElfBuildId(NIGHTCAP_RUNTIME_BINARY);
+  const BuildIdResult result = ReadElfBuildId(LIGHTCAP_RUNTIME_BINARY);
   ASSERT_TRUE(result) << result.error;
   EXPECT_EQ(result.build_id.size(), 40u);
 }

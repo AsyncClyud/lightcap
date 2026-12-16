@@ -268,7 +268,7 @@ RuntimeConfig RuntimeConfig::FromEnvironment(const Environment& environment) {
   config.headless_ = LegacyEnabled(environment, "MOCKTAIL_HEADLESS");
   config.use_libsecret_ = environment.GetOr("MOCKTAIL_USE_LIBSECRET", "0") == "1";
   config.open_game_directly_ =
-      environment.GetOr("NIGHTCAP_OPEN_GAME_DIRECTLY", "0") == "1";
+      environment.GetOr("LIGHTCAP_OPEN_GAME_DIRECTLY", "0") == "1";
   config.roblox_library_path_ = environment.GetOr(
       "ROBLOX_LIB_PATH", config.roblox_library_path_.string());
   config.graphics_backend_name_ = environment.GetOr(
@@ -307,10 +307,10 @@ RuntimeConfig RuntimeConfig::FromEnvironment(const Environment& environment) {
     config.overlay_.location_offset =
         parsed.value_or(config.overlay_.location_offset);
   }
-  if (const auto servers = environment.Get("NIGHTCAP_SERVER_HISTORY");
+  if (const auto servers = environment.Get("LIGHTCAP_SERVER_HISTORY");
       servers.has_value()) {
     config.server_history_ =
-        nightcap::session::ParseServerHistoryLimit(*servers).value_or(
+        lightcap::session::ParseServerHistoryLimit(*servers).value_or(
             config.server_history_);
   }
   const std::optional<std::string> configured_device =
@@ -505,7 +505,7 @@ RuntimeConfig RuntimeConfig::FromEnvironment(const Environment& environment) {
       config.discord_rpc_.join_button_label);
   // An ID of your own wins over the app picked; the bundled one saved by hand
   // does not count as your own.
-  const std::string app = environment.GetOr("MOCKTAIL_DISCORD_APP", "nightcap");
+  const std::string app = environment.GetOr("MOCKTAIL_DISCORD_APP", "lightcap");
   std::string application_id = environment.GetOr(
       "MOCKTAIL_DISCORD_APPLICATION_ID", MOCKTAIL_DISCORD_APPLICATION_ID);
   if (app == "roblox" && (application_id.empty() ||
@@ -549,7 +549,7 @@ RuntimeConfig RuntimeConfig::FromEnvironment(const Environment& environment) {
   }
   config.discord_rpc_valid_ =
       discord_booleans_valid && discord_presence_valid &&
-      (app == "nightcap" || app == "roblox") &&
+      (app == "lightcap" || app == "roblox") &&
       IsDiscordApplicationId(config.discord_rpc_.application_id) &&
       IsDiscordText(config.discord_rpc_.join_button_label, 32) &&
       IsDiscordText(config.discord_rpc_.text.browsing, 128) &&

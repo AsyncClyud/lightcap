@@ -10,8 +10,8 @@ readonly REPOSITORY="${1:?Flatpak repository path is required}"
 readonly BUNDLE="${2:?Flatpak bundle path is required}"
 readonly PUBLIC_KEY="${3:?GPG public key path is required}"
 readonly OUTPUT="${4:?Pages output path is required}"
-readonly BASE_URL="https://coderdayton.github.io/nightcap"
-readonly APP_ID="io.github.CoderDayton.nightcap"
+readonly BASE_URL="https://asyncclyud.github.io/lightcap"
+readonly APP_ID="io.github.asyncclyud.lightcap"
 readonly SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly PROJECT_DIR="$(dirname -- "${SCRIPT_DIR}")"
 
@@ -34,23 +34,23 @@ readonly PROJECT_DIR="$(dirname -- "${SCRIPT_DIR}")"
 
 mkdir -p -- "${OUTPUT}"
 cp -a -- "${REPOSITORY}" "${OUTPUT}/repo"
-install -m 0644 -- "${BUNDLE}" "${OUTPUT}/Nightcap-x86_64.flatpak"
-install -m 0644 -- "${PUBLIC_KEY}" "${OUTPUT}/nightcap-flatpak.gpg"
+install -m 0644 -- "${BUNDLE}" "${OUTPUT}/Lightcap-x86_64.flatpak"
+install -m 0644 -- "${PUBLIC_KEY}" "${OUTPUT}/lightcap-flatpak.gpg"
 install -m 0644 -- \
   "${PROJECT_DIR}/packaging/${APP_ID}.svg" \
-  "${OUTPUT}/nightcap.svg"
+  "${OUTPUT}/lightcap.svg"
 touch -- "${OUTPUT}/.nojekyll"
 
 readonly GPG_KEY="$(base64 --wrap=0 "${PUBLIC_KEY}")"
 
-cat >"${OUTPUT}/nightcap.flatpakrepo" <<EOF
+cat >"${OUTPUT}/lightcap.flatpakrepo" <<EOF
 [Flatpak Repo]
-Title=Nightcap
+Title=Lightcap
 Url=${BASE_URL}/repo/
-Homepage=https://github.com/CoderDayton/nightcap
-Comment=Nightcap releases
-Description=Signed x86_64 release builds of Nightcap
-Icon=${BASE_URL}/nightcap.svg
+Homepage=https://github.com/AsyncClyud/lightcap
+Comment=Lightcap releases
+Description=Signed x86_64 release builds of Lightcap
+Icon=${BASE_URL}/lightcap.svg
 GPGKey=${GPG_KEY}
 EOF
 
@@ -62,26 +62,33 @@ Name=${APP_ID}
 Branch=$3
 Url=${BASE_URL}/repo/
 RuntimeRepo=https://dl.flathub.org/repo/flathub.flatpakrepo
-Homepage=https://github.com/CoderDayton/nightcap
+Homepage=https://github.com/AsyncClyud/lightcap
 Comment=Roblox on Linux, tuned for desktop play
-Icon=${BASE_URL}/nightcap.svg
+Icon=${BASE_URL}/lightcap.svg
 GPGKey=${GPG_KEY}
 IsRuntime=false
 EOF
 }
 
-WriteFlatpakRef "${OUTPUT}/nightcap.flatpakref" "Nightcap" stable
-WriteFlatpakRef "${OUTPUT}/nightcap-nightly.flatpakref" "Nightcap Nightly" nightly
+WriteFlatpakRef "${OUTPUT}/lightcap.flatpakref" "Lightcap" stable
+WriteFlatpakRef "${OUTPUT}/lightcap-nightly.flatpakref" "Lightcap Nightly" nightly
 
-install -m 0644 -- "${PROJECT_DIR}/site/index.html" "${OUTPUT}/index.html"
-install -m 0644 -- "${PROJECT_DIR}/site/styles.css" "${OUTPUT}/styles.css"
-install -m 0644 -- "${PROJECT_DIR}/site/terms.html" "${OUTPUT}/terms.html"
-install -m 0644 -- "${PROJECT_DIR}/site/privacy.html" "${OUTPUT}/privacy.html"
-install -m 0644 -- "${PROJECT_DIR}/site/preview.png" "${OUTPUT}/preview.png"
-install -m 0644 -- "${PROJECT_DIR}/site/brand.svg" "${OUTPUT}/brand.svg"
-install -d -m 0755 -- "${OUTPUT}/shots/crops"
-install -m 0644 -- "${PROJECT_DIR}"/site/shots/*.png "${OUTPUT}/shots/"
-install -m 0644 -- "${PROJECT_DIR}"/site/shots/crops/*.png "${OUTPUT}/shots/crops/"
+cat >"${OUTPUT}/index.html" <<EOF
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Lightcap</title>
+</head>
+<body>
+  <h1>Lightcap</h1>
+  <p>Install the Flatpak directly with:</p>
+  <pre>flatpak install --user ${BASE_URL}/lightcap.flatpakref</pre>
+  <p>Lightcap is also available as an AppImage and from source on
+  <a href="https://github.com/AsyncClyud/lightcap">GitHub</a>.</p>
+</body>
+</html>
+EOF
 
 cat >"${OUTPUT}/robots.txt" <<EOF
 User-agent: *
@@ -94,7 +101,5 @@ cat >"${OUTPUT}/sitemap.xml" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${BASE_URL}/</loc></url>
-  <url><loc>${BASE_URL}/terms.html</loc></url>
-  <url><loc>${BASE_URL}/privacy.html</loc></url>
 </urlset>
 EOF

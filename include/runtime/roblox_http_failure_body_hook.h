@@ -17,7 +17,7 @@ namespace runtime {
 // Roblox's HttpTraceError line gives a failed response's status and body
 // size but not its text. Right after writing it, the trace function reads the
 // body with `lea rdi,[response+0x48]; call getter`. The hook sends that one
-// call through Nightcap, which logs the body of 4xx and 5xx responses.
+// call through Lightcap, which logs the body of 4xx and 5xx responses.
 
 struct HttpFailureBodyCall {
   std::uintptr_t call = 0;

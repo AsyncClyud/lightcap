@@ -89,7 +89,7 @@ using mocktail::runtime::ConfigureRestartPaths;
 using mocktail::runtime::ForgetLauncherLink;
 using mocktail::runtime::OtaPatchBackupDirectory;
 using mocktail::runtime::OtaPatchRestartWatch;
-using mocktail::runtime::RestartNightcap;
+using mocktail::runtime::RestartLightcap;
 using mocktail::runtime::SetLauncherLink;
 using mocktail::runtime::WasRestartedAfterOtaPatches;
 using mocktail::runtime::WasSignedOutRestart;
@@ -210,8 +210,8 @@ void UpdateAppImageMenu(const mocktail::runtime::Environment& environment,
           mocktail::runtime::RunningAppImage(environment),
           mocktail::runtime::AppImageIcon(environment), [&environment] {
             return mocktail::runtime::AskYesNo(
-                environment, "Add Nightcap to the app menu?",
-                "Nightcap will show in your app menu and can open Roblox "
+                environment, "Add Lightcap to the app menu?",
+                "Lightcap will show in your app menu and can open Roblox "
                 "links. If you delete this AppImage, the entry goes away.",
                 "No Thanks", "Add");
           });
@@ -241,11 +241,11 @@ void UpdateAppImageMenu(const mocktail::runtime::Environment& environment,
   }
 }
 
-enum class NightcapGate { kPlay, kExit, kFailed };
+enum class LightcapGate { kPlay, kExit, kFailed };
 
 // Roblox stops old builds from joining. When the newest one also failed its
-// test launch with this Nightcap, only a Nightcap update lets the user play.
-NightcapGate RequireNightcapThatCanJoin(
+// test launch with this Lightcap, only a Lightcap update lets the user play.
+LightcapGate RequireLightcapThatCanJoin(
     const mocktail::runtime::Environment& environment,
     const mocktail::runtime::RuntimePaths& paths) {
   // The updater records rejections against this binary; under the AppImage's
@@ -254,69 +254,69 @@ NightcapGate RequireNightcapThatCanJoin(
   const mocktail::compat::BuildIdResult self = mocktail::compat::ReadElfBuildId(
       runtime_binary && !runtime_binary->empty() ? *runtime_binary
                                                  : "/proc/self/exe");
-  if (!self) return NightcapGate::kPlay;
-  const mocktail::runtime::NightcapUpdateNeed need =
-      mocktail::runtime::AssessNightcapUpdateNeed(
+  if (!self) return LightcapGate::kPlay;
+  const mocktail::runtime::LightcapUpdateNeed need =
+      mocktail::runtime::AssessLightcapUpdateNeed(
           paths, self.build_id, mocktail::runtime::QueryRobloxUpgradeAction);
-  if (!need.required) return NightcapGate::kPlay;
+  if (!need.required) return LightcapGate::kPlay;
   std::cerr << "  [update] Roblox stopped letting " << need.installed_roblox
             << " join, and " << need.newest_roblox
-            << " failed its test launch with this Nightcap\n";
+            << " failed its test launch with this Lightcap\n";
   if (!mocktail::runtime::FailureDialogsEnabled(environment)) {
-    return NightcapGate::kPlay;
+    return LightcapGate::kPlay;
   }
-  mocktail::runtime::NightcapUpdaterStatus status =
-      mocktail::runtime::ReadNightcapUpdaterStatus(
-          environment, paths, mocktail::runtime::NightcapCheck::kCached);
+  mocktail::runtime::LightcapUpdaterStatus status =
+      mocktail::runtime::ReadLightcapUpdaterStatus(
+          environment, paths, mocktail::runtime::LightcapCheck::kCached);
   // The last check can be 6 hours old, older than the release that fixes this.
   if (status.error.empty() && !status.newer &&
       status.installed_pending.empty()) {
-    status = mocktail::runtime::ReadNightcapUpdaterStatus(
-        environment, paths, mocktail::runtime::NightcapCheck::kForce);
+    status = mocktail::runtime::ReadLightcapUpdaterStatus(
+        environment, paths, mocktail::runtime::LightcapCheck::kForce);
   }
-  const std::string heading = "Update Nightcap";
+  const std::string heading = "Update Lightcap";
   std::string body = "Roblox no longer lets version " + need.installed_roblox +
                      " join games, and Roblox " + need.newest_roblox +
-                     " needs a newer Nightcap.";
+                     " needs a newer Lightcap.";
   if (!status.error.empty() || !status.newer) {
-    std::cerr << "  [update] no newer Nightcap to install"
+    std::cerr << "  [update] no newer Lightcap to install"
               << (status.error.empty() ? "" : ": " + status.error) << '\n';
     (void)mocktail::runtime::ShowWarningDialog(
         environment,
         body + (status.error.empty()
-                    ? "\n\nThat Nightcap isn't out yet. You can still open "
+                    ? "\n\nThat Lightcap isn't out yet. You can still open "
                       "Roblox, but joining games may fail until it is."
-                    : "\n\nNightcap could not check for that update: " +
+                    : "\n\nLightcap could not check for that update: " +
                           status.error +
                           "\n\nYou can still open Roblox, but joining games "
                           "may fail."),
         heading);
-    return NightcapGate::kPlay;
+    return LightcapGate::kPlay;
   }
   if (!status.can_install) {
-    body += "\n\nNightcap " + status.latest + " is out. ";
+    body += "\n\nLightcap " + status.latest + " is out. ";
     body += status.command.empty() ? status.note : "Update it with:";
     (void)mocktail::runtime::ShowWarningDialog(environment, body, heading,
                                                status.command, /*quits=*/true);
-    return NightcapGate::kExit;
+    return LightcapGate::kExit;
   }
   const std::optional<bool> update = mocktail::runtime::AskYesNo(
       environment, heading,
-      body + "\n\nNightcap " + status.latest + " is ready to install.", "Quit",
+      body + "\n\nLightcap " + status.latest + " is ready to install.", "Quit",
       "Update");
-  if (!update.value_or(false)) return NightcapGate::kExit;
+  if (!update.value_or(false)) return LightcapGate::kExit;
   const mocktail::runtime::PayloadUpdatePreflightResult installed =
-      mocktail::runtime::RunNightcapInstall(environment, paths);
+      mocktail::runtime::RunLightcapInstall(environment, paths);
   if (!installed) {
-    std::cerr << "  [update] Nightcap update failed: "
+    std::cerr << "  [update] Lightcap update failed: "
               << (installed.details.empty() ? installed.error
                                             : installed.details)
               << '\n';
     (void)mocktail::runtime::ShowFailureDialog(
-        environment, "Nightcap could not update itself.\n\n" +
+        environment, "Lightcap could not update itself.\n\n" +
                          (installed.details.empty() ? installed.error
                                                     : installed.details));
-    return NightcapGate::kFailed;
+    return LightcapGate::kFailed;
   }
   // Same path, new file. The launch as it was started, read from /proc, so
   // this session's own setenv choices (Fleasion off while its proxy was
@@ -326,13 +326,13 @@ NightcapGate RequireNightcapThatCanJoin(
       mocktail::runtime::ReadLaunchCommand(getpid());
   if (status.kind == "appimage" && appimage && !appimage->empty() && launch &&
       !launch->environment.empty()) {
-    std::cerr << "  [update] starting Nightcap " << status.latest << '\n';
+    std::cerr << "  [update] starting Lightcap " << status.latest << '\n';
     // exec drops whatever stdio still buffers.
     std::cout.flush();
     std::fflush(nullptr);
     std::string error;
     mocktail::runtime::LaunchCommand updated = *launch;
-    nightcap::launcher::AddSkipLauncher(&updated.environment, nullptr);
+    lightcap::launcher::AddSkipLauncher(&updated.environment, nullptr);
     AddLauncherLink(&updated);
     if (!mocktail::runtime::ReplaceProcess(*appimage, updated, &error)) {
       std::cerr << "  [update] cannot start the new AppImage: " << error
@@ -341,13 +341,13 @@ NightcapGate RequireNightcapThatCanJoin(
   }
   (void)mocktail::runtime::ShowWarningDialog(
       environment,
-      "Nightcap " + status.latest + " is installed. Start Nightcap again to play.",
-      "Nightcap updated", {}, /*quits=*/true);
-  return NightcapGate::kExit;
+      "Lightcap " + status.latest + " is installed. Start Lightcap again to play.",
+      "Lightcap updated", {}, /*quits=*/true);
+  return LightcapGate::kExit;
 }
 
 // One line per plugin with how many flags it sets, then each conflict.
-void PrintPluginFlags(const nightcap::plugins::MergedFlags& merged) {
+void PrintPluginFlags(const lightcap::plugins::MergedFlags& merged) {
   std::map<std::string, std::size_t> per_plugin;
   for (const auto& item : merged.sources.items()) {
     const std::string source = item.value().get<std::string>();
@@ -363,18 +363,18 @@ void PrintPluginFlags(const nightcap::plugins::MergedFlags& merged) {
 }
 
 // Replaces this process with the launcher window, on Home or on its
-// settings. Its Play and joins start Nightcap again. Returns only on failure.
+// settings. Its Play and joins start Lightcap again. Returns only on failure.
 std::string OpenLauncher(const mocktail::runtime::ProcessEnvironment& environment,
                          bool settings_page,
                          const std::vector<std::string>& game_arguments) {
-  // The window finds and restarts a running Nightcap through these.
+  // The window finds and restarts a running Lightcap through these.
   if (mocktail::runtime::CanRestartFromSettings(environment)) {
     setenv(mocktail::runtime::kInstanceLockVariable,
            mocktail::runtime::CurrentUserInstanceLockPath().c_str(), 1);
     setenv(mocktail::runtime::kRestartProgramVariable,
            mocktail::runtime::CurrentExecutableIdentityPath().c_str(), 1);
   }
-  setenv(nightcap::launcher::kPlayProgramVariable,
+  setenv(lightcap::launcher::kPlayProgramVariable,
          mocktail::runtime::CurrentExecutableIdentityPath().c_str(), 1);
   std::cout.flush();
   std::cerr.flush();
@@ -388,7 +388,7 @@ std::string OpenLauncher(const mocktail::runtime::ProcessEnvironment& environmen
 void RunLauncher(const mocktail::runtime::CommandLineOptions& options, int argc,
                  char* argv[]) {
   const mocktail::runtime::ProcessEnvironment environment;
-  nightcap::launcher::LauncherGate gate;
+  lightcap::launcher::LauncherGate gate;
   gate.run_mode = options.mode == mocktail::runtime::CommandMode::kRun;
   gate.play = options.play;
   gate.has_link = !options.launch_request_json.empty();
@@ -398,8 +398,8 @@ void RunLauncher(const mocktail::runtime::CommandLineOptions& options, int argc,
   gate.isolated_canary =
       environment.GetOr("MOCKTAIL_ISOLATED_CANARY", "0") == "1";
   gate.skip_requested =
-      environment.GetOr(nightcap::launcher::kSkipLauncherVariable, "0") == "1";
-  if (!nightcap::launcher::ShouldShowLauncher(gate)) return;
+      environment.GetOr(lightcap::launcher::kSkipLauncherVariable, "0") == "1";
+  if (!lightcap::launcher::ShouldShowLauncher(gate)) return;
   const mocktail::runtime::RuntimeConfigLoadResult saved =
       mocktail::runtime::LoadRuntimeConfig(
           environment,
@@ -413,7 +413,7 @@ void RunLauncher(const mocktail::runtime::CommandLineOptions& options, int argc,
     return;
   }
   gate.open_game_directly = saved.config.open_game_directly();
-  if (!nightcap::launcher::ShouldShowLauncher(gate)) return;
+  if (!lightcap::launcher::ShouldShowLauncher(gate)) return;
   // A second start only reaches the "already running" message below.
   if (mocktail::runtime::FindRunningInstance(
           mocktail::runtime::CurrentUserInstanceLockPath())
@@ -425,7 +425,7 @@ void RunLauncher(const mocktail::runtime::CommandLineOptions& options, int argc,
   const std::string error = OpenLauncher(
       environment, false, std::vector<std::string>(argv + 1, argv + argc));
   // The game must not inherit what only the window uses.
-  unsetenv(nightcap::launcher::kPlayProgramVariable);
+  unsetenv(lightcap::launcher::kPlayProgramVariable);
   unsetenv(mocktail::runtime::kInstanceLockVariable);
   unsetenv(mocktail::runtime::kRestartProgramVariable);
   std::cerr << "  [launcher] " << error << "; starting the game\n";
@@ -442,11 +442,11 @@ int main(int argc, char* argv[]) {
     std::cerr << command_line.error << "\n\n"
               << mocktail::runtime::CommandLineUsage(
                      command_line.options.program_name);
-    // A browser or chat app starts Nightcap with no terminal to show this.
+    // A browser or chat app starts Lightcap with no terminal to show this.
     if (command_line.launch_link_rejected) {
       (void)mocktail::runtime::ShowFailureDialog(
           mocktail::runtime::ProcessEnvironment(),
-          "Nightcap could not open that Roblox link.\n\n" + command_line.error);
+          "Lightcap could not open that Roblox link.\n\n" + command_line.error);
     }
     return EXIT_FAILURE;
   }
@@ -456,7 +456,7 @@ int main(int argc, char* argv[]) {
     return EXIT_SUCCESS;
   }
   if (command_line.options.mode == mocktail::runtime::CommandMode::kVersion) {
-    std::cout << "Nightcap "
+    std::cout << "Lightcap "
               << mocktail::runtime::FormatBuildVersion(
                      mocktail::runtime::CurrentSessionBuildInformation())
               << '\n';
@@ -474,7 +474,7 @@ int main(int argc, char* argv[]) {
     return EXIT_FAILURE;
   }
   // A --launch-request-json document is not a link a restart can pass back.
-  if (std::getenv(nightcap::launcher::kFromLauncherVariable) != nullptr) {
+  if (std::getenv(lightcap::launcher::kFromLauncherVariable) != nullptr) {
     mocktail::runtime::RobloxExperienceLaunchRequest link_request;
     if (mocktail::runtime::ParseRobloxLaunchUri(
             command_line.options.raw_launch_argument, &link_request)
@@ -569,7 +569,7 @@ int main(int argc, char* argv[]) {
           mocktail::runtime::LoadRuntimeConfig(environment,
                                                paths.config_file());
       if (saved && mocktail::runtime::WebsiteJoinNeedsFreshLaunch(saved.config)) {
-        std::cout << "  [launch] closing the running Nightcap so the Roblox "
+        std::cout << "  [launch] closing the running Lightcap so the Roblox "
                      "cache clears before this join\n"
                   << std::flush;
         std::string stop_error;
@@ -581,7 +581,7 @@ int main(int argc, char* argv[]) {
               mocktail::runtime::SingleInstanceLock::AcquireForLaunch(
                   environment, paths));
         } else {
-          std::cerr << "  [launch] cannot close the running Nightcap, so the "
+          std::cerr << "  [launch] cannot close the running Lightcap, so the "
                        "join goes to it: "
                     << stop_error << '\n';
         }
@@ -602,16 +602,16 @@ int main(int argc, char* argv[]) {
                   << forward_status.message() << '\n';
         (void)mocktail::runtime::ShowFailureDialog(
             environment,
-            "Nightcap is already running, but the requested experience "
+            "Lightcap is already running, but the requested experience "
             "could not be sent to it.");
       } else if (instance_lock->already_running()) {
         std::cerr << "[FATAL] Mocktail is already running for this user\n";
         (void)mocktail::runtime::ShowFailureDialog(
-            environment, "An instance of Nightcap is already running.");
+            environment, "An instance of Lightcap is already running.");
       } else {
         std::cerr << "[FATAL] " << instance_lock->error() << '\n';
         (void)mocktail::runtime::ShowFailureDialog(
-            environment, "Nightcap could not acquire its launch lock.");
+            environment, "Lightcap could not acquire its launch lock.");
       }
       return EXIT_FAILURE;
     }
@@ -635,12 +635,12 @@ int main(int argc, char* argv[]) {
     if (!roblox_data_lock->acquired()) {
       std::cerr << "[FATAL] Roblox data is in use"
                 << (roblox_data_lock->already_running()
-                        ? std::string(" by another Nightcap or a cache clear")
+                        ? std::string(" by another Lightcap or a cache clear")
                         : ": " + roblox_data_lock->error())
                 << '\n';
       (void)mocktail::runtime::ShowFailureDialog(
           environment,
-          "Nightcap could not start because another Nightcap is using its "
+          "Lightcap could not start because another Lightcap is using its "
           "Roblox data, or its cache is being cleared.");
       return EXIT_FAILURE;
     }
@@ -665,7 +665,7 @@ int main(int argc, char* argv[]) {
               << config_bootstrap.error << '\n';
     if (command_line.options.mode == mocktail::runtime::CommandMode::kRun) {
       (void)mocktail::runtime::ShowFailureDialog(
-          environment, "Nightcap could not prepare its configuration.");
+          environment, "Lightcap could not prepare its configuration.");
     }
     return EXIT_FAILURE;
   }
@@ -682,7 +682,7 @@ int main(int argc, char* argv[]) {
               << runtime_config.error << '\n';
     if (command_line.options.mode == mocktail::runtime::CommandMode::kRun) {
       (void)mocktail::runtime::ShowFailureDialog(
-          environment, "Nightcap could not load its configuration.");
+          environment, "Lightcap could not load its configuration.");
     }
     return EXIT_FAILURE;
   }
@@ -736,7 +736,7 @@ int main(int argc, char* argv[]) {
                  "execution.\n";
     (void)mocktail::runtime::ShowFailureDialog(
         environment,
-        "Nightcap cannot start with unsupported legacy thread "
+        "Lightcap cannot start with unsupported legacy thread "
         "overrides enabled.");
     return EXIT_FAILURE;
   }
@@ -792,7 +792,7 @@ int main(int argc, char* argv[]) {
     std::cerr << "  [fleasion] nothing is listening on 127.0.0.1:"
               << runtime_config.config.fleasion_proxy_port()
               << "; running without Fleasion this session. Start Fleasion, or"
-                 " set its routing mode (env or hosts) to match Nightcap's\n";
+                 " set its routing mode (env or hosts) to match Lightcap's\n";
     if (mocktail::runtime::SoberInstalled(environment, paths.home()) ==
         std::optional<bool>(false)) {
       std::cerr << "  [fleasion] Sober (org.vinegarhq.Sober) is not installed."
@@ -978,7 +978,7 @@ int main(int argc, char* argv[]) {
   if (command_line.options.mode == mocktail::runtime::CommandMode::kRun) {
     failure_dialog = mocktail::runtime::FailureDialogMonitor::Start(
         environment,
-        "Nightcap could not start Roblox.");
+        "Lightcap could not start Roblox.");
     failure_dialog.SetLogFolder(paths.logs_root() / "sessions");
     if (session_log) {
       failure_dialog.SetSessionLog(session_log.path());
@@ -987,7 +987,7 @@ int main(int argc, char* argv[]) {
   if (use_memory_limit) {
     if (!memory_limit_watchdog.Start(memory_limit_bytes, &command_line_error)) {
       failure_dialog.SetMessage(
-          "Nightcap could not start its memory safety monitor.");
+          "Lightcap could not start its memory safety monitor.");
       std::cerr << "[FATAL] " << command_line_error << '\n';
       return EXIT_FAILURE;
     }
@@ -1022,7 +1022,7 @@ int main(int argc, char* argv[]) {
       return EXIT_FAILURE;
     }
     failure_dialog.SetMessage(
-        "Nightcap could not update or verify the Roblox installation.");
+        "Lightcap could not update or verify the Roblox installation.");
     const mocktail::runtime::PayloadUpdatePreflightResult update_preflight =
         mocktail::runtime::RunPayloadUpdatePreflight(environment, paths);
     if (!update_preflight) {
@@ -1030,7 +1030,7 @@ int main(int argc, char* argv[]) {
       if (!update_preflight.details.empty()) {
         std::cerr << ": " << update_preflight.details;
         failure_dialog.SetMessage(
-            "Nightcap could not update or verify the Roblox installation.\n\n" +
+            "Lightcap could not update or verify the Roblox installation.\n\n" +
             mocktail::runtime::DescribeUpdateFailure(
                 update_preflight.details));
       }
@@ -1038,16 +1038,16 @@ int main(int argc, char* argv[]) {
       return EXIT_FAILURE;
     }
     if (!environment.HasNonEmpty("MOCKTAIL_ISOLATED_CANARY")) {
-      const NightcapGate gate =
-          RequireNightcapThatCanJoin(environment, paths);
-      if (gate != NightcapGate::kPlay) {
+      const LightcapGate gate =
+          RequireLightcapThatCanJoin(environment, paths);
+      if (gate != LightcapGate::kPlay) {
         // The gate showed its own dialog.
         failure_dialog.MarkSuccessful();
-        if (gate == NightcapGate::kExit) support_bundle_guard.Disarm();
-        return gate == NightcapGate::kFailed ? EXIT_FAILURE : EXIT_SUCCESS;
+        if (gate == LightcapGate::kExit) support_bundle_guard.Disarm();
+        return gate == LightcapGate::kFailed ? EXIT_FAILURE : EXIT_SUCCESS;
       }
     }
-    failure_dialog.SetMessage("Nightcap could not finish starting Roblox.");
+    failure_dialog.SetMessage("Lightcap could not finish starting Roblox.");
     background_update.Start(environment, paths, std::chrono::minutes(30),
                             mocktail::runtime::QueryRobloxUpgradeAction);
   }
@@ -1200,20 +1200,20 @@ int main(int argc, char* argv[]) {
       std::cout << "  [runtime] loaded " << fflags.count
                 << " FFlag overrides from " << fflags_path << '\n';
     }
-    // Plugin flags go under the user's and over Nightcap's defaults, which
+    // Plugin flags go under the user's and over Lightcap's defaults, which
     // the merges below fill in only where nothing is set.
     // Only what Fleasion and the CA bundle added: nothing may change those.
-    const nlohmann::json fixed = nightcap::plugins::AddedFlags(
+    const nlohmann::json fixed = lightcap::plugins::AddedFlags(
         nlohmann::json::parse(user_env_fflags, nullptr, false, true),
         nlohmann::json::parse(env_fflags, nullptr, false, true));
     nlohmann::json user = nlohmann::json::parse(fflags.json, nullptr, false, true);
     for (const auto& item : fixed.items()) user.erase(item.key());
-    const nightcap::plugins::MergedFlags with_plugins =
-        nightcap::plugins::MergePluginFlags(
+    const lightcap::plugins::MergedFlags with_plugins =
+        lightcap::plugins::MergePluginFlags(
             fixed, user,
-            nightcap::plugins::ResolvePluginFlags(paths.config_root() / "plugins"));
+            lightcap::plugins::ResolvePluginFlags(paths.config_root() / "plugins"));
     PrintPluginFlags(with_plugins);
-    setenv("NIGHTCAP_FFLAG_SOURCES", with_plugins.sources.dump().c_str(), 1);
+    setenv("LIGHTCAP_FFLAG_SOURCES", with_plugins.sources.dump().c_str(), 1);
     const std::string user_and_plugin_flags = with_plugins.values.dump();
     std::string client_settings_overrides;
     std::vector<std::string> kept_fflag_overrides;
@@ -1635,7 +1635,7 @@ int main(int argc, char* argv[]) {
     if (ota_restart_watch.restart_requested() ||
         AccountSwitchRestartRequested()) {
       session_log = mocktail::runtime::SessionLog();
-      RestartNightcap(ota_restart_watch.restart_requested());
+      RestartLightcap(ota_restart_watch.restart_requested());
     }
     // Guest atexit handlers target workers that cannot be joined. Host
     // shutdown is already complete here, so do not re-enter guest teardown.

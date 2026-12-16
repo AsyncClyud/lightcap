@@ -19,7 +19,7 @@ namespace mocktail {
 namespace services {
 namespace {
 
-using nightcap_test::ReadFile;
+using lightcap_test::ReadFile;
 
 class FakeHttpClient final : public HttpClient {
  public:

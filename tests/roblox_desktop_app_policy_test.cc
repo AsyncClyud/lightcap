@@ -15,7 +15,7 @@ namespace mocktail {
 namespace runtime {
 namespace {
 
-using nightcap_test::TemporaryDirectory;
+using lightcap_test::TemporaryDirectory;
 
 bool WriteJson(const std::filesystem::path& path, const nlohmann::json& value) {
   std::error_code error;

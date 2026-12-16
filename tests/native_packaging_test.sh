@@ -8,12 +8,12 @@ set -Eeuo pipefail
 readonly ROOT="${1:?source root is required}"
 readonly CMAKE_FILE="${ROOT}/CMakeLists.txt"
 readonly PKGBUILD="${ROOT}/packaging/arch/PKGBUILD"
-readonly AUR_STABLE_PKGBUILD="${ROOT}/packaging/aur/nightcap/PKGBUILD"
-readonly AUR_STABLE_SRCINFO="${ROOT}/packaging/aur/nightcap/.SRCINFO"
-readonly AUR_BIN_PKGBUILD="${ROOT}/packaging/aur/nightcap-bin/PKGBUILD"
-readonly AUR_BIN_SRCINFO="${ROOT}/packaging/aur/nightcap-bin/.SRCINFO"
-readonly AUR_PKGBUILD="${ROOT}/packaging/aur/nightcap-git/PKGBUILD"
-readonly AUR_SRCINFO="${ROOT}/packaging/aur/nightcap-git/.SRCINFO"
+readonly AUR_STABLE_PKGBUILD="${ROOT}/packaging/aur/lightcap/PKGBUILD"
+readonly AUR_STABLE_SRCINFO="${ROOT}/packaging/aur/lightcap/.SRCINFO"
+readonly AUR_BIN_PKGBUILD="${ROOT}/packaging/aur/lightcap-bin/PKGBUILD"
+readonly AUR_BIN_SRCINFO="${ROOT}/packaging/aur/lightcap-bin/.SRCINFO"
+readonly AUR_PKGBUILD="${ROOT}/packaging/aur/lightcap-git/PKGBUILD"
+readonly AUR_SRCINFO="${ROOT}/packaging/aur/lightcap-git/.SRCINFO"
 readonly AUR_WORKFLOW="${ROOT}/.github/workflows/aur.yml"
 readonly AUR_PUBLISH_WORKFLOW="${ROOT}/.github/workflows/aur-publish.yml"
 readonly WORKFLOW="${ROOT}/.github/workflows/packages.yml"
@@ -47,9 +47,9 @@ grep -Fq 'CPACK_RPM_PACKAGE_REQUIRES "libavcodec.so.${MOCKTAIL_LIBAVCODEC_MAJOR}
   Fail 'RPM packages do not require the libavcodec video opens at runtime'
 grep -Fq 'set(MOCKTAIL_PACKAGE_VERSION' "${CMAKE_FILE}" ||
   Fail 'native package version cannot be set from the release tag'
-grep -Fq 'https://github.com/CoderDayton/nightcap' "${CMAKE_FILE}" ||
+grep -Fq 'https://github.com/AsyncClyud/lightcap' "${CMAKE_FILE}" ||
   Fail 'native packages point at the upstream project page'
-grep -Fq 'pkgname=nightcap' "${PKGBUILD}" ||
+grep -Fq 'pkgname=lightcap' "${PKGBUILD}" ||
   Fail 'Arch package name is not stable'
 grep -Fq "provides=('mocktail')" "${PKGBUILD}" ||
   Fail 'Arch package does not provide the upstream package name'
@@ -62,28 +62,28 @@ grep -Fq "'libplacebo'" "${PKGBUILD}" ||
 grep -Fq "'libplacebo.so'" "${PKGBUILD}" ||
   Fail 'Arch package does not pin the libplacebo soname it was built with'
 grep -Fq '.PKGINFO' "${AUR_PUBLISH_WORKFLOW}" ||
-  Fail 'nightcap-bin does not require the sonames of the release package'
+  Fail 'lightcap-bin does not require the sonames of the release package'
 grep -Fq "'ffmpeg'" "${PKGBUILD}" ||
   Fail 'Arch package does not declare the video decoding dependency'
-grep -Fq 'pkgname=nightcap-git' "${AUR_PKGBUILD}" ||
+grep -Fq 'pkgname=lightcap-git' "${AUR_PKGBUILD}" ||
   Fail 'AUR VCS package name is not stable'
-grep -Fq 'pkgname=nightcap' "${AUR_STABLE_PKGBUILD}" ||
+grep -Fq 'pkgname=lightcap' "${AUR_STABLE_PKGBUILD}" ||
   Fail 'AUR source package name is not stable'
 grep -Fq '#tag=v${pkgver}' "${AUR_STABLE_PKGBUILD}" ||
   Fail 'AUR source package does not pin its Git tag'
 grep -Fq "'vulkan-headers'" "${AUR_STABLE_PKGBUILD}" ||
   Fail 'AUR source package does not use the packaged Vulkan headers'
-grep -Fq 'pkgbase = nightcap' "${AUR_STABLE_SRCINFO}" ||
+grep -Fq 'pkgbase = lightcap' "${AUR_STABLE_SRCINFO}" ||
   Fail 'AUR source package has no generated .SRCINFO metadata'
-grep -Fq 'pkgname=nightcap-bin' "${AUR_BIN_PKGBUILD}" ||
+grep -Fq 'pkgname=lightcap-bin' "${AUR_BIN_PKGBUILD}" ||
   Fail 'AUR binary package name is not stable'
-grep -Fq 'pkgbase = nightcap-bin' "${AUR_BIN_SRCINFO}" ||
+grep -Fq 'pkgbase = lightcap-bin' "${AUR_BIN_SRCINFO}" ||
   Fail 'AUR binary package has no generated .SRCINFO metadata'
 grep -Fq -- \
-  "'nightcap::git+https://github.com/CoderDayton/nightcap.git#branch=main'" \
+  "'lightcap::git+https://github.com/AsyncClyud/lightcap.git#branch=main'" \
   "${AUR_PKGBUILD}" ||
   Fail 'AUR package does not build from this project Git repository'
-grep -Fq "provides=('mocktail' 'nightcap')" "${AUR_PKGBUILD}" ||
+grep -Fq "provides=('mocktail' 'lightcap')" "${AUR_PKGBUILD}" ||
   Fail 'AUR VCS package does not provide the stable package name'
 grep -Fq "'vulkan-headers'" "${AUR_PKGBUILD}" ||
   Fail 'AUR VCS package does not use the packaged Vulkan headers'
@@ -101,7 +101,7 @@ grep -Fq -- \
   '-DMOCKTAIL_DEFAULT_COMPATIBILITY_MANIFEST=/usr/share/mocktail/metadata/' \
   "${AUR_PKGBUILD}" ||
   Fail 'AUR package embeds a build-tree compatibility manifest path'
-grep -Fq 'pkgbase = nightcap-git' "${AUR_SRCINFO}" ||
+grep -Fq 'pkgbase = lightcap-git' "${AUR_SRCINFO}" ||
   Fail 'AUR package has no generated .SRCINFO metadata'
 grep -Fq 'git describe' "${AUR_PKGBUILD}" ||
   Fail 'AUR VCS package does not version from the release tag'
@@ -116,7 +116,7 @@ for pkgbuild in "${PKGBUILD}" "${AUR_STABLE_PKGBUILD}" "${AUR_BIN_PKGBUILD}"; do
     Fail "package version does not match the release being prepared: ${pkgbuild}"
 done
 
-# aur.yml only checks the nightcap-git recipe. Publishing is aur-publish.yml.
+# aur.yml only checks the lightcap-git recipe. Publishing is aur-publish.yml.
 for unexpected in \
     'aur.archlinux.org' \
     'AUR_SSH_PRIVATE_KEY' \
@@ -129,7 +129,7 @@ done
 for expected in \
     'workflow_call:' \
     'workflow_dispatch:' \
-    'for package in nightcap nightcap-bin' \
+    'for package in lightcap lightcap-bin' \
     '/releases/download/${TAG}/SHA256SUMS' \
     'makepkg --printsrcinfo' \
     'secrets.AUR_SSH_PRIVATE_KEY' \
@@ -141,12 +141,12 @@ for expected in \
 done
 
 # The publish workflow holds the AUR key. It runs for a release tag or by hand,
-# never for a push or a pull request, and it leaves nightcap-git to its own
+# never for a push or a pull request, and it leaves lightcap-git to its own
 # maintainer.
 for unexpected in \
     'pull_request' \
     'push:' \
-    'nightcap-git' \
+    'lightcap-git' \
     'StrictHostKeyChecking=no' \
     'set -x'; do
   if grep -Fq -- "${unexpected}" "${AUR_PUBLISH_WORKFLOW}"; then
@@ -170,13 +170,13 @@ for expected in \
     'MOCKTAIL_ANYLINUX_SYSTEM_INSTALL=1' \
     '--appimage-extract-and-run mocktail_updater status' \
     '--appimage-updateinformation' \
-    'Nightcap-x86_64.AppImage' \
-    'Nightcap-nightly-x86_64.AppImage' \
+    'Lightcap-x86_64.AppImage' \
+    'Lightcap-nightly-x86_64.AppImage' \
     '|continuous|$name.zsync' \
     '-G DEB' \
     '-G RPM' \
     'makepkg --dir' \
-    '-DMOCKTAIL_PACKAGE_NAME=nightcap' \
+    '-DMOCKTAIL_PACKAGE_NAME=lightcap' \
     '-DMOCKTAIL_PACKAGE_VERSION=' \
     'package_version.sh --nightly'; do
   grep -Fq -- "${expected}" "${BUILD_WORKFLOW}" ||
@@ -198,11 +198,11 @@ for expected in \
     'cron:' \
     'uses: ./.github/workflows/build-packages.yml' \
     'channel: nightly' \
-    'Nightcap-nightly-x86_64.AppImage.zsync' \
-    'nightcap-nightly_amd64.deb' \
-    'nightcap-nightly-fc44-x86_64.rpm' \
-    'nightcap-nightly-fc45-x86_64.rpm' \
-    'nightcap-nightly-x86_64.pkg.tar.zst' \
+    'Lightcap-nightly-x86_64.AppImage.zsync' \
+    'lightcap-nightly_amd64.deb' \
+    'lightcap-nightly-fc44-x86_64.rpm' \
+    'lightcap-nightly-fc45-x86_64.rpm' \
+    'lightcap-nightly-x86_64.pkg.tar.zst' \
     'github-actions[bot]' \
     'gh release upload continuous'; do
   grep -Fq -- "${expected}" "${WORKFLOW}" ||
@@ -220,10 +220,10 @@ done
 for expected in \
     'uses: ./.github/workflows/build-packages.yml' \
     'channel: release' \
-    'Nightcap-x86_64.AppImage' \
+    'Lightcap-x86_64.AppImage' \
     'uses: ./.github/workflows/flatpak.yml' \
     'needs: [build, flatpak]' \
-    'Nightcap-x86_64.flatpak' \
+    'Lightcap-x86_64.flatpak' \
     'gh release upload' \
     'release/SHA256SUMS' \
     'release/SHA256SUMS.sig' \
@@ -275,7 +275,7 @@ VersionGit tag continuous
 GateIn() {
   (cd "${version_repo}" && bash "${GATE_SCRIPT}" "$@") >/dev/null 2>&1
 }
-printf 'project(Nightcap\n  VERSION 0.4.0\n  LANGUAGES CXX\n)\n' \
+printf 'project(Lightcap\n  VERSION 0.4.0\n  LANGUAGES CXX\n)\n' \
   >"${version_repo}/CMakeLists.txt"
 VersionGit add CMakeLists.txt
 VersionGit commit --quiet -m bump

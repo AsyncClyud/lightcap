@@ -7,22 +7,22 @@ machine.
 
 ## Two layers, two tools
 
-Roblox measures its own work. Nightcap measures the layer between Roblox and
+Roblox measures its own work. Lightcap measures the layer between Roblox and
 your driver.
 
 | Layer | What it covers | Tool |
 | --- | --- | --- |
 | Roblox | Scripts, physics, rendering jobs, network | Roblox's stats overlays, Shift+F4 and Shift+F5 in game |
-| Nightcap | Vulkan adapter: present, swapchain and GPU waits, submits, ETC2 texture decode, pipeline and shader creation | `--profile` |
+| Lightcap | Vulkan adapter: present, swapchain and GPU waits, submits, ETC2 texture decode, pipeline and shader creation | `--profile` |
 
-A Nightcap change should move the `--profile` numbers. If it only moves the
+A Lightcap change should move the `--profile` numbers. If it only moves the
 Roblox overlay numbers, say so in the pull request, since the cause is then
 less direct.
 
 ## Recording a trace
 
 ```sh
-mocktail --profile ~/nightcap-before.json
+mocktail --profile ~/lightcap-before.json
 ```
 
 The Vulkan adapter writes a Chrome-format trace to that file, a few times a

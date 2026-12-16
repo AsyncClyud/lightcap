@@ -7,12 +7,12 @@
 #include <string>
 #include <vector>
 
-namespace nightcap::ui {
+namespace lightcap::ui {
 
 using namespace mocktail::ui;
 namespace {
 
-using nightcap::session::PastServer;
+using lightcap::session::PastServer;
 
 std::vector<std::string> Keys(const std::vector<const Setting*>& settings) {
   std::vector<std::string> keys;
@@ -67,21 +67,21 @@ TEST(LauncherModelTest, ShowsAtMostFour) {
 }
 
 TEST(LauncherModelTest, TheVariableOverridesTheSavedChoiceForOneRun) {
-  EXPECT_EQ(std::string(kQuickSettingsVariable), "NIGHTCAP_QUICK_SETTINGS");
+  EXPECT_EQ(std::string(kQuickSettingsVariable), "LIGHTCAP_QUICK_SETTINGS");
   EXPECT_EQ(QuickSettingsInUse("overlay.fps", nullptr), "overlay.fps");
   EXPECT_EQ(QuickSettingsInUse("overlay.fps", "overlay.ping"), "overlay.ping");
   // Set but empty means the defaults, as for an unset key.
   EXPECT_EQ(QuickSettingsInUse("overlay.fps", ""), "");
 }
 
-TEST(LauncherModelTest, HomeBackgroundDefaultsToTheNightcapScene) {
+TEST(LauncherModelTest, HomeBackgroundDefaultsToTheLightcapScene) {
   EXPECT_EQ(HomeBackgroundInUse("", nullptr, "", nullptr).kind,
-            HomeBackground::kNightcap);
-  EXPECT_EQ(HomeBackgroundInUse("nightcap", nullptr, "", nullptr).kind,
-            HomeBackground::kNightcap);
+            HomeBackground::kLightcap);
+  EXPECT_EQ(HomeBackgroundInUse("lightcap", nullptr, "", nullptr).kind,
+            HomeBackground::kLightcap);
   // A value from a newer release shows the scene rather than nothing.
   EXPECT_EQ(HomeBackgroundInUse("aurora", nullptr, "", nullptr).kind,
-            HomeBackground::kNightcap);
+            HomeBackground::kLightcap);
   EXPECT_EQ(HomeBackgroundInUse("off", nullptr, "", nullptr).kind,
             HomeBackground::kOff);
 }
@@ -101,10 +101,10 @@ TEST(LauncherModelTest, CustomHomeBackgroundNeedsAnAbsolutePicture) {
 }
 
 TEST(LauncherModelTest, HomeBackgroundVariablesOverrideForOneRun) {
-  EXPECT_EQ(std::string(kHomeBackgroundVariable), "NIGHTCAP_HOME_BACKGROUND");
+  EXPECT_EQ(std::string(kHomeBackgroundVariable), "LIGHTCAP_HOME_BACKGROUND");
   EXPECT_EQ(std::string(kHomeBackgroundImageVariable),
-            "NIGHTCAP_HOME_BACKGROUND_IMAGE");
-  EXPECT_EQ(HomeBackgroundInUse("nightcap", "off", "", nullptr).kind,
+            "LIGHTCAP_HOME_BACKGROUND_IMAGE");
+  EXPECT_EQ(HomeBackgroundInUse("lightcap", "off", "", nullptr).kind,
             HomeBackground::kOff);
   const HomeBackgroundChoice custom =
       HomeBackgroundInUse("custom", nullptr, "/a.png", "/b.png");
@@ -112,7 +112,7 @@ TEST(LauncherModelTest, HomeBackgroundVariablesOverrideForOneRun) {
 }
 
 TEST(LauncherModelTest, WindowOpacityIsAPercentFromFiftyToAHundred) {
-  EXPECT_EQ(std::string(kWindowOpacityVariable), "NIGHTCAP_WINDOW_OPACITY");
+  EXPECT_EQ(std::string(kWindowOpacityVariable), "LIGHTCAP_WINDOW_OPACITY");
   EXPECT_EQ(WindowOpacityInUse("", nullptr), 100);
   EXPECT_EQ(WindowOpacityInUse("80", nullptr), 80);
   EXPECT_EQ(WindowOpacityInUse("80", "60"), 60);
@@ -220,4 +220,4 @@ TEST(LauncherModelTest, NamesAndLabels) {
 }
 
 }  // namespace
-}  // namespace nightcap::ui
+}  // namespace lightcap::ui

@@ -14,7 +14,7 @@ namespace mocktail {
 namespace webview {
 namespace {
 
-using nightcap_test::ScopedEnvironment;
+using lightcap_test::ScopedEnvironment;
 
 class JavaScriptContext final {
  public:

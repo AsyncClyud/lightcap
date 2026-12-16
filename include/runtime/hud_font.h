@@ -1,5 +1,5 @@
-#ifndef NIGHTCAP_RUNTIME_HUD_FONT_H_
-#define NIGHTCAP_RUNTIME_HUD_FONT_H_
+#ifndef LIGHTCAP_RUNTIME_HUD_FONT_H_
+#define LIGHTCAP_RUNTIME_HUD_FONT_H_
 
 #include <mutex>
 #include <string>

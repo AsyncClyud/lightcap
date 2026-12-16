@@ -83,7 +83,7 @@ std::vector<UpdateCandidatePlan> PlanUpdateCandidates(
     const PayloadStoreResult& current, const PayloadStoreResult& installed);
 
 // Guest-ABI native libraries the candidate payload's APKs ship that the
-// reference payload's did not, other than those Nightcap loads itself. Empty
+// reference payload's did not, other than those Lightcap loads itself. Empty
 // when the reference has no APKs to compare against.
 std::vector<std::string> NewNativeLibraries(
     const std::filesystem::path& reference_payload,
@@ -100,7 +100,7 @@ bool LacksFmodBridge(const std::filesystem::path& compatibility_manifest);
 bool NeedsRepair(const PayloadStoreResult& current);
 
 // Restages `staged` from its own APKs when they ship librobloxwebrtc.so and
-// the payload, staged before Nightcap kept that library, lacks it. Returns
+// the payload, staged before Lightcap kept that library, lacks it. Returns
 // `staged` unchanged when there is nothing to add.
 PayloadStoreResult AddMissingVoiceLibrary(
     const UpdatePaths& paths, const PayloadStoreResult& staged,

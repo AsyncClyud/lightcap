@@ -56,7 +56,7 @@ void SetLauncherLink(std::string_view link);
 void ForgetLauncherLink();
 void AddLauncherLink(LaunchCommand* command);
 
-void RestartNightcap(bool after_ota_patches);
+void RestartLightcap(bool after_ota_patches);
 
 }  // namespace runtime
 }  // namespace mocktail

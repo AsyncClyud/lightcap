@@ -21,8 +21,8 @@ namespace mocktail {
 namespace runtime {
 namespace {
 
-using nightcap_test::MapEnvironment;
-using nightcap_test::TemporaryDirectory;
+using lightcap_test::MapEnvironment;
+using lightcap_test::TemporaryDirectory;
 
 class ScopedProcessEnvironment {
  public:

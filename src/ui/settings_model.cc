@@ -777,7 +777,7 @@ const std::vector<SettingsPage>& SettingsPages() {
             {},
             false,
             "One font for Roblox's menus and games. Emoji and other scripts "
-            "keep Roblox's fonts. A new pick shows the next time Nightcap "
+            "keep Roblox's fonts. A new pick shows the next time Lightcap "
             "starts."},
            {"Cursors",
             {
@@ -793,7 +793,7 @@ const std::vector<SettingsPage>& SettingsPages() {
             {},
             false,
             "Click one to pick a PNG, right-click it for Roblox's. A new pick "
-            "shows the next time Nightcap starts."},
+            "shows the next time Lightcap starts."},
            {"Sky",
             {
                 {"sky",
@@ -814,7 +814,7 @@ const std::vector<SettingsPage>& SettingsPages() {
             {},
             {},
             false,
-            "The sky in games. A new pick shows the next time Nightcap "
+            "The sky in games. A new pick shows the next time Lightcap "
             "starts. Right-click a sky to remove it."},
            {"Launcher",
             {
@@ -823,11 +823,11 @@ const std::vector<SettingsPage>& SettingsPages() {
                  "The banner at the top of Home.",
                  SettingKind::kChoice,
                  {
-                     {"nightcap", "Nightcap"},
+                     {"lightcap", "Lightcap"},
                      {"off", "Off"},
                      {"custom", "Custom"},
                  },
-                 "nightcap",
+                 "lightcap",
                  {}},
                 {"launcher.home_background_image", "Custom picture", "",
                  SettingKind::kFile, {}, "", {}},
@@ -868,7 +868,7 @@ const std::vector<SettingsPage>& SettingsPages() {
             {},
             false,
             "Pick an OGG, MP3 or WAV for any of these. A new pick plays the "
-            "next time Nightcap starts. Games that bring their own sounds "
+            "next time Lightcap starts. Games that bring their own sounds "
             "keep them."},
        }},
       {"files",
@@ -959,7 +959,7 @@ const std::vector<SettingsPage>& SettingsPages() {
             {
                 {"performance.memory_limit_mb",
                  "Memory limit",
-                 "Hard cap in MiB for Nightcap and Roblox.",
+                 "Hard cap in MiB for Lightcap and Roblox.",
                  SettingKind::kNumber,
                  {},
                  "0",
@@ -1059,8 +1059,8 @@ const std::vector<SettingsPage>& SettingsPages() {
                  "Discord app",
                  "Roblox shows your activity as Roblox itself.",
                  SettingKind::kChoice,
-                 {{"nightcap", "Nightcap"}, {"roblox", "Roblox"}},
-                 "nightcap",
+                 {{"lightcap", "Lightcap"}, {"roblox", "Roblox"}},
+                 "lightcap",
                  {}},
                 {"integrations.discord_rpc.application_id",
                  "Application ID", "", SettingKind::kText, {}, "", {}},
@@ -1232,7 +1232,7 @@ const std::vector<SettingsPage>& SettingsPages() {
                  "Keep the sign-in in the keyring",
                  "Saves the Roblox sign-in with libsecret, such as GNOME "
                  "Keyring or KWallet, instead of a private file. Applies the "
-                 "next time Nightcap starts. Turning it off signs you out.",
+                 "next time Lightcap starts. Turning it off signs you out.",
                  SettingKind::kToggle,
                  {},
                  "false",
@@ -1255,7 +1255,7 @@ const std::vector<SettingsPage>& SettingsPages() {
             {},
             false,
             "Leave the Roblox library empty to run the verified build "
-            "Nightcap downloads."},
+            "Lightcap downloads."},
            {"Launcher",
             {
                 {"launcher.open_game_directly",
@@ -1270,19 +1270,19 @@ const std::vector<SettingsPage>& SettingsPages() {
                  "Servers to remember",
                  "Kept in servers.json in the state folder, with the codes "
                  "of private servers. Off keeps none and empties the list "
-                 "when Nightcap next starts.",
+                 "when Lightcap next starts.",
                  SettingKind::kNumber,
                  {},
                  "20",
                  {},
                  0,
-                 nightcap::session::kServerHistoryMax,
+                 lightcap::session::kServerHistoryMax,
                  1,
                  "Off"},
                 {"roblox_links",
                  "Open Roblox links",
                  "Play buttons and server links on the Roblox website open "
-                 "Nightcap. Off gives them back to the desktop's default.",
+                 "Lightcap. Off gives them back to the desktop's default.",
                  SettingKind::kLinkHandler,
                  {},
                  "",
@@ -1313,14 +1313,14 @@ const std::vector<SettingsPage>& SettingsPages() {
        {
            {"Updates",
             {
-                {"nightcap_release",
+                {"lightcap_release",
                  "Newest release",
                  "",
-                 SettingKind::kNightcapRelease,
+                 SettingKind::kLightcapRelease,
                  {},
                  "",
                  {}},
-                {"updates.nightcap",
+                {"updates.lightcap",
                  "Install updates",
                  "Automatic installs a new AppImage by itself; other installs "
                  "update from the row above. Off never checks GitHub.",
@@ -1464,7 +1464,7 @@ std::string PresentModeDefaultLabel(std::string_view vsync,
 }
 
 FrameRate ParseFrameRate(std::string_view value) {
-  // The loader's own reading of the key, so the window and Nightcap cannot
+  // The loader's own reading of the key, so the window and Lightcap cannot
   // disagree about what a value means.
   const runtime::FrameRatePolicy policy = runtime::ParseFrameRatePolicy(value);
   FrameRate rate;
@@ -1678,7 +1678,7 @@ bool SettingsDocument::IsChanged(const Setting& setting) const {
     case SettingKind::kEditor:
     case SettingKind::kFolder:
     case SettingKind::kCache:
-    case SettingKind::kNightcapRelease:
+    case SettingKind::kLightcapRelease:
     case SettingKind::kSky:
     case SettingKind::kFont:
     case SettingKind::kCursor:
@@ -1757,7 +1757,7 @@ bool SettingsDocument::Save(runtime::RuntimeConfigEdit edit,
     return false;
   }
   std::string edited = std::move(edit.text);
-  // Nightcap refuses a file without keys, which taking out the last one
+  // Lightcap refuses a file without keys, which taking out the last one
   // leaves. An empty mapping stands for every default.
   if (!HasYamlContent(edited)) {
     if (!edited.empty() && edited.back() != '\n') {
@@ -1834,7 +1834,7 @@ bool FFlagsDocument::Save(std::string_view text, std::string* error) {
     *error = std::move(content_error);
     return false;
   }
-  // Nightcap refuses to start on a file its loader rejects, so the loader
+  // Lightcap refuses to start on a file its loader rejects, so the loader
   // itself checks the text.
   const runtime::RuntimeConfigSaveResult saved = runtime::SaveCheckedTextFile(
       file_, disk_, text, [](const std::filesystem::path& candidate) {

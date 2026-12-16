@@ -8,7 +8,7 @@
 
 #include <gtest/gtest.h>
 
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 namespace {
 
 ManifestResult Parse(const std::string& text,
@@ -128,8 +128,8 @@ TEST(PluginManifestTest, IdRules) {
   EXPECT_FALSE(IsValidPluginId("-ab"));
   EXPECT_FALSE(IsValidPluginId("ab-"));
   EXPECT_FALSE(IsValidPluginId("a--b"));
-  EXPECT_FALSE(IsValidPluginId("nightcap"));
-  EXPECT_FALSE(IsValidPluginId("nightcap-tools"));
+  EXPECT_FALSE(IsValidPluginId("lightcap"));
+  EXPECT_FALSE(IsValidPluginId("lightcap-tools"));
   EXPECT_FALSE(IsValidPluginId("a/b"));
 }
 
@@ -138,7 +138,7 @@ TEST(PluginManifestTest, RefusesAnIdThatDiffersFromTheFolder) {
 }
 
 TEST(PluginManifestTest, RefusesBadIdsAndNames) {
-  ExpectRefused(R"({"id":"nightcap-x","name":"x"})", "\"id\"", "nightcap-x");
+  ExpectRefused(R"({"id":"lightcap-x","name":"x"})", "\"id\"", "lightcap-x");
   ExpectRefused(R"({"id":7,"name":"x"})", "\"id\"");
   ExpectRefused(R"({"name":"x"})", "\"id\"");
   ExpectRefused(R"({"id":"server-region"})", "\"name\"");
@@ -307,4 +307,4 @@ TEST_F(PluginManifestFolderTest, RefusesAFolderWithoutAManifest) {
 }
 
 }  // namespace
-}  // namespace nightcap::plugins
+}  // namespace lightcap::plugins

@@ -35,10 +35,10 @@ namespace runtime {
 namespace {
 
 using Json = nlohmann::json;
-using nightcap::places::IsSafeExternalImageUrl;
-using nightcap::places::PlaceMetadata;
-using nightcap::places::ResolvePlaceMetadata;
-using nightcap::places::TruncateUtf8;
+using lightcap::places::IsSafeExternalImageUrl;
+using lightcap::places::PlaceMetadata;
+using lightcap::places::ResolvePlaceMetadata;
+using lightcap::places::TruncateUtf8;
 
 constexpr std::size_t kMaximumDiscordFrameBytes = 1024U * 1024U;
 constexpr std::size_t kDiscordWorkerStackBytes = 16U * 1024U * 1024U;
@@ -552,7 +552,7 @@ class DiscordRpcSession::Impl final {
   bool SetPluginActivity(std::optional<DiscordRpcActivity> activity,
                          std::string* error) {
     if (config_.enabled) {
-      *error = "Nightcap's own Discord status is on; turn it off in Settings "
+      *error = "Lightcap's own Discord status is on; turn it off in Settings "
                "to let plugins set it";
       return false;
     }

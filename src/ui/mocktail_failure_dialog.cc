@@ -21,7 +21,7 @@ constexpr char kProgressPacket = 'P';
 constexpr char kLogFolderPacket = 'L';
 constexpr char kSessionLogPacket = 'G';
 constexpr std::size_t kMaximumPacketBytes = 4096;
-constexpr std::string_view kDefaultMessage = "Nightcap closed unexpectedly.";
+constexpr std::string_view kDefaultMessage = "Lightcap closed unexpectedly.";
 constexpr std::string_view kDefaultProgressMessage = "Installing Roblox...";
 // Keep AdwAlertDialog semantics while preventing host GTK themes such as
 // Breeze from replacing the compact dark crash-card appearance.
@@ -128,9 +128,9 @@ void InstallDialogStyle(GdkDisplay* display) {
 }
 
 bool InitializeUi(UiStyle style) {
-  g_set_application_name("Nightcap");
+  g_set_application_name("Lightcap");
   // GTK names a window's app after the program. Without this, docks cannot
-  // tie the window to Nightcap's desktop entry and give it an icon of its own.
+  // tie the window to Lightcap's desktop entry and give it an icon of its own.
   g_set_prgname(mocktail::platform::kApplicationId);
   if (!gtk_init_check()) {
     return false;
@@ -235,7 +235,7 @@ GtkWidget* NewCommandBox(const char* command) {
 }
 
 int ShowDialog(std::string_view requested_message,
-               const char* heading = "Nightcap",
+               const char* heading = "Lightcap",
                const char* response_label = "Close",
                std::string_view log_folder = {},
                std::string_view details = {},
@@ -355,14 +355,14 @@ gboolean OnProgressWindowClose(GtkWindow*, gpointer user_data) {
 void PresentProgressWindow(ProgressState* state, std::string_view message) {
   GtkWidget* window_widget = adw_window_new();
   state->window = GTK_WINDOW(g_object_ref_sink(window_widget));
-  gtk_window_set_title(state->window, "Nightcap");
+  gtk_window_set_title(state->window, "Lightcap");
   gtk_window_set_default_size(state->window, 460, 420);
 
   GtkWidget* toolbar_widget = adw_toolbar_view_new();
   auto* toolbar = ADW_TOOLBAR_VIEW(toolbar_widget);
   GtkWidget* header_widget = adw_header_bar_new();
   adw_header_bar_set_title_widget(ADW_HEADER_BAR(header_widget),
-                                  adw_window_title_new("Nightcap", ""));
+                                  adw_window_title_new("Lightcap", ""));
   adw_toolbar_view_add_top_bar(toolbar, header_widget);
 
   GtkWidget* page_widget = adw_status_page_new();
@@ -450,7 +450,7 @@ int ShowFailure(const std::string& message, const std::string& log_folder,
                 const std::string& session_log) {
   const std::string details = mocktail::runtime::FailureReasonFromLog(
       mocktail::runtime::ReadSettledLogTail(session_log));
-  return ShowDialog(message, "Nightcap", "Close", log_folder, details);
+  return ShowDialog(message, "Lightcap", "Close", log_folder, details);
 }
 
 int MonitorParent() {

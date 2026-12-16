@@ -17,10 +17,10 @@ namespace mocktail {
 namespace ui {
 namespace {
 
-namespace plugins = nightcap::plugins;
+namespace plugins = lightcap::plugins;
 using nlohmann::json;
 
-constexpr char kPageKey[] = "nightcap-plugins-page";
+constexpr char kPageKey[] = "lightcap-plugins-page";
 
 struct Page {
   PluginsPageHost host;
@@ -58,13 +58,13 @@ struct Target {
 
 Target* Attach(gpointer object, Target target) {
   auto* data = new Target(std::move(target));
-  g_object_set_data_full(G_OBJECT(object), "nightcap-target", data,
+  g_object_set_data_full(G_OBJECT(object), "lightcap-target", data,
                          [](gpointer p) { delete static_cast<Target*>(p); });
   return data;
 }
 
 Target* TargetOf(gpointer object) {
-  return static_cast<Target*>(g_object_get_data(G_OBJECT(object), "nightcap-target"));
+  return static_cast<Target*>(g_object_get_data(G_OBJECT(object), "lightcap-target"));
 }
 
 void Clear(GtkWidget* box) {
@@ -130,14 +130,14 @@ GtkWidget* Button(const char* label, GCallback clicked, gpointer data) {
 
 // Scrolls `box` in the same clamp as the other pages.
 GtkWidget* Scroller(GtkWidget* box) {
-  gtk_widget_set_margin_top(box, nightcap::ui::kPageMarginTop);
-  gtk_widget_set_margin_bottom(box, nightcap::ui::kPageMarginTop);
-  gtk_widget_set_margin_start(box, nightcap::ui::kPageMargin);
-  gtk_widget_set_margin_end(box, nightcap::ui::kPageMargin);
+  gtk_widget_set_margin_top(box, lightcap::ui::kPageMarginTop);
+  gtk_widget_set_margin_bottom(box, lightcap::ui::kPageMarginTop);
+  gtk_widget_set_margin_start(box, lightcap::ui::kPageMargin);
+  gtk_widget_set_margin_end(box, lightcap::ui::kPageMargin);
   GtkWidget* clamp = adw_clamp_new();
-  adw_clamp_set_maximum_size(ADW_CLAMP(clamp), nightcap::ui::kPageMaxWidth);
+  adw_clamp_set_maximum_size(ADW_CLAMP(clamp), lightcap::ui::kPageMaxWidth);
   adw_clamp_set_tightening_threshold(ADW_CLAMP(clamp),
-                                     nightcap::ui::kPageMaxWidth);
+                                     lightcap::ui::kPageMaxWidth);
   adw_clamp_set_child(ADW_CLAMP(clamp), box);
   GtkWidget* scroller = gtk_scrolled_window_new();
   gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroller), GTK_POLICY_NEVER,
@@ -264,7 +264,7 @@ void OnNewResponse(AdwAlertDialog* dialog, const char* response, gpointer) {
 void OnNewPlugin(GtkButton*, gpointer data) {
   auto* page = static_cast<Page*>(data);
   AdwDialog* dialog = adw_alert_dialog_new(
-      "New plugin", "Nightcap writes the TypeScript starter into its own folder.");
+      "New plugin", "Lightcap writes the TypeScript starter into its own folder.");
   auto* form = new NewPlugin{page, adw_entry_row_new(), adw_entry_row_new()};
   g_object_set_data_full(G_OBJECT(dialog), "form", form,
                          [](gpointer p) { delete static_cast<NewPlugin*>(p); });
@@ -490,7 +490,7 @@ void OnInstallResponse(AdwAlertDialog* dialog, const char* response, gpointer) {
   std::string error;
   prompt->installed = prompt->page->document.Install(prompt->staged, &error);
   Report(prompt->page, prompt->installed, error);
-  if (prompt->installed) prompt->page->host.toast("Installed. It starts with Nightcap.");
+  if (prompt->installed) prompt->page->host.toast("Installed. It starts with Lightcap.");
   RefreshSoon(prompt->page);
 }
 
@@ -956,7 +956,7 @@ GtkWidget* BuildPluginsPage(PluginsPageHost host) {
 
   GtkWidget* content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   GtkWidget* banner = adw_banner_new(
-      "Changes here apply the next time Nightcap starts. Preferences apply right away.");
+      "Changes here apply the next time Lightcap starts. Preferences apply right away.");
   adw_banner_set_revealed(ADW_BANNER(banner), TRUE);
   gtk_box_append(GTK_BOX(content), banner);
   page->list = gtk_box_new(GTK_ORIENTATION_VERTICAL, 24);

@@ -29,12 +29,12 @@
 #include "ui/launcher_model.h"
 #include "ui/settings_model.h"
 
-namespace nightcap::ui {
+namespace lightcap::ui {
 
 using namespace mocktail::ui;
 namespace {
 
-using nightcap::session::PastServer;
+using lightcap::session::PastServer;
 
 constexpr std::size_t kShelfSize = 3;
 constexpr int kShelfArtHeight = 128;
@@ -72,7 +72,7 @@ struct Launcher {
   std::vector<const Setting*> quick_shown;
   std::vector<GtkWidget*> quick_controls;
   // Place names and icons from the cache, and the thread that fills it.
-  std::map<std::int64_t, nightcap::places::CachedPlace> places;
+  std::map<std::int64_t, lightcap::places::CachedPlace> places;
   std::map<std::int64_t, GdkTexture*> icons;
   std::thread fetcher;
   std::atomic<bool> cancel_fetch{false};
@@ -138,7 +138,7 @@ PastServer Shown(const Launcher* launcher, PastServer server) {
 void LoadPlaces(Launcher* launcher, const std::vector<PastServer>& servers) {
   for (const PastServer& server : servers) {
     if (launcher->places.count(server.place_id) != 0) continue;
-    if (auto cached = nightcap::places::ReadCachedPlace(launcher->host.place_cache,
+    if (auto cached = lightcap::places::ReadCachedPlace(launcher->host.place_cache,
                                                         server.place_id)) {
       launcher->places.emplace(server.place_id, std::move(*cached));
     }
@@ -277,7 +277,7 @@ GtkWidget* RejoinButton(Launcher* launcher, const PastServer& server,
   }
   gtk_widget_set_valign(button, GTK_ALIGN_CENTER);
   g_object_set_data_full(G_OBJECT(button), "link",
-                         g_strdup(nightcap::session::RejoinLink(server).c_str()),
+                         g_strdup(lightcap::session::RejoinLink(server).c_str()),
                          g_free);
   SetAccessibleLabel(button, "Rejoin " + ServerName(server));
   g_signal_connect(button, "clicked", G_CALLBACK(OnRejoin), launcher);
@@ -741,29 +741,29 @@ void DrawScene(GtkDrawingArea*, cairo_t* cr, int width, int height, gpointer) {
 // The banner's background layers, faded out toward the bottom and drawn at
 // the window's opacity as one group. Fading to clear rather than to the page's
 // colour lets the banner meet a see-through page without a seam.
-struct NightcapBackdrop {
+struct LightcapBackdrop {
   GtkWidget parent;
   double opacity;
 };
-struct NightcapBackdropClass {
+struct LightcapBackdropClass {
   GtkWidgetClass parent_class;
 };
-G_DEFINE_TYPE(NightcapBackdrop, nightcap_backdrop, GTK_TYPE_WIDGET)
+G_DEFINE_TYPE(LightcapBackdrop, lightcap_backdrop, GTK_TYPE_WIDGET)
 
-void nightcap_backdrop_init(NightcapBackdrop* self) { self->opacity = 1; }
+void lightcap_backdrop_init(LightcapBackdrop* self) { self->opacity = 1; }
 
 void BackdropDispose(GObject* object) {
   while (GtkWidget* child = gtk_widget_get_first_child(GTK_WIDGET(object))) {
     gtk_widget_unparent(child);
   }
-  G_OBJECT_CLASS(nightcap_backdrop_parent_class)->dispose(object);
+  G_OBJECT_CLASS(lightcap_backdrop_parent_class)->dispose(object);
 }
 
 void BackdropSnapshot(GtkWidget* widget, GtkSnapshot* snapshot) {
   const float width = static_cast<float>(gtk_widget_get_width(widget));
   const float height = static_cast<float>(gtk_widget_get_height(widget));
   gtk_snapshot_push_opacity(snapshot,
-                            reinterpret_cast<NightcapBackdrop*>(widget)->opacity);
+                            reinterpret_cast<LightcapBackdrop*>(widget)->opacity);
   gtk_snapshot_push_mask(snapshot, GSK_MASK_MODE_ALPHA);
   const graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, width, height);
   const graphene_point_t top = GRAPHENE_POINT_INIT(0, 0);
@@ -779,7 +779,7 @@ void BackdropSnapshot(GtkWidget* widget, GtkSnapshot* snapshot) {
   gtk_snapshot_pop(snapshot);
 }
 
-void nightcap_backdrop_class_init(NightcapBackdropClass* klass) {
+void lightcap_backdrop_class_init(LightcapBackdropClass* klass) {
   G_OBJECT_CLASS(klass)->dispose = BackdropDispose;
   GTK_WIDGET_CLASS(klass)->snapshot = BackdropSnapshot;
   gtk_widget_class_set_layout_manager_type(GTK_WIDGET_CLASS(klass), GTK_TYPE_BIN_LAYOUT);
@@ -789,7 +789,7 @@ void ShowBackground(GtkWidget* banner, HomeBackground kind) {
   const auto layer = [banner](const char* name) {
     return static_cast<GtkWidget*>(g_object_get_data(G_OBJECT(banner), name));
   };
-  gtk_widget_set_visible(layer("scene"), kind == HomeBackground::kNightcap);
+  gtk_widget_set_visible(layer("scene"), kind == HomeBackground::kLightcap);
   gtk_widget_set_visible(layer("fill"), kind == HomeBackground::kOff);
   gtk_widget_set_visible(layer("picture"), kind == HomeBackground::kCustom);
   gtk_widget_set_visible(layer("shade"), kind == HomeBackground::kCustom);
@@ -874,7 +874,7 @@ void FillBackground(Launcher* launcher) {
     g_task_run_in_thread(task, LoadPicture);
     g_object_unref(task);
   }
-  auto* backdrop = reinterpret_cast<NightcapBackdrop*>(launcher->backdrop);
+  auto* backdrop = reinterpret_cast<LightcapBackdrop*>(launcher->backdrop);
   const double opacity = WindowOpacityInUse(launcher->host.value(kWindowOpacityKey),
                                             std::getenv(kWindowOpacityVariable)) /
                          100.0;
@@ -890,7 +890,7 @@ void FillBackground(Launcher* launcher) {
 
 void FillStatus(Launcher* launcher) {
   const bool ready = !launcher->host.roblox_version.empty();
-  const std::string text = launcher->game_running ? "Nightcap is running"
+  const std::string text = launcher->game_running ? "Lightcap is running"
                            : ready ? "Ready · Roblox " + launcher->host.roblox_version
                                    : "Roblox downloads when you play";
   gtk_label_set_text(GTK_LABEL(launcher->status_title), text.c_str());
@@ -921,7 +921,7 @@ void FillShelf(Launcher* launcher) {
   RemoveChildren(launcher->shelf);
   launcher->shelf_views.clear();
   const std::vector<PastServer> history =
-      nightcap::session::ReadServerHistory(launcher->host.servers_file);
+      lightcap::session::ReadServerHistory(launcher->host.servers_file);
   LoadPlaces(launcher, history);
   const std::vector<PastServer> recent = RecentServers(history, kShelfSize);
   gtk_widget_set_visible(launcher->shelf_empty, recent.empty());
@@ -1021,7 +1021,7 @@ GtkWidget* BuildBanner(Launcher* launcher) {
   launcher->banner = banner;
   gtk_widget_add_css_class(banner, "home-banner");
   gtk_widget_set_overflow(banner, GTK_OVERFLOW_HIDDEN);
-  launcher->backdrop = GTK_WIDGET(g_object_new(nightcap_backdrop_get_type(), nullptr));
+  launcher->backdrop = GTK_WIDGET(g_object_new(lightcap_backdrop_get_type(), nullptr));
   gtk_widget_set_can_target(launcher->backdrop, FALSE);
   gtk_overlay_set_child(GTK_OVERLAY(banner), launcher->backdrop);
 
@@ -1062,7 +1062,7 @@ GtkWidget* BuildBanner(Launcher* launcher) {
   gtk_widget_set_hexpand(words, TRUE);
   gtk_widget_set_valign(words, GTK_ALIGN_CENTER);
   GtkWidget* name = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
-  gtk_box_append(GTK_BOX(name), Label("Nightcap", "home-wordmark"));
+  gtk_box_append(GTK_BOX(name), Label("Lightcap", "home-wordmark"));
   launcher->version_slot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
   gtk_widget_set_valign(launcher->version_slot, GTK_ALIGN_CENTER);
   gtk_box_append(GTK_BOX(name), launcher->version_slot);
@@ -1175,9 +1175,9 @@ void OnClearResponse(AdwAlertDialog*, const char* response, gpointer user_data) 
   if (g_strcmp0(response, "clear") != 0) return;
   auto* launcher = static_cast<Launcher*>(user_data);
   std::string error;
-  if (!nightcap::session::UpdateServerHistory(
+  if (!lightcap::session::UpdateServerHistory(
           launcher->host.servers_file,
-          [](nightcap::session::ServerList& list) { list.clear(); }, &error)) {
+          [](lightcap::session::ServerList& list) { list.clear(); }, &error)) {
     launcher->host.toast(error.empty() ? "Could not clear the history" : error);
     return;
   }
@@ -1188,7 +1188,7 @@ void OnClearResponse(AdwAlertDialog*, const char* response, gpointer user_data) 
 void OnClearClicked(GtkButton* button, gpointer user_data) {
   AdwDialog* question = adw_alert_dialog_new("Clear server history?", nullptr);
   adw_alert_dialog_set_body(ADW_ALERT_DIALOG(question),
-                            "Nightcap forgets every server in the list, with "
+                            "Lightcap forgets every server in the list, with "
                             "the codes of private servers.");
   adw_alert_dialog_add_responses(ADW_ALERT_DIALOG(question), "cancel", "Cancel",
                                  "clear", "Clear", nullptr);
@@ -1204,7 +1204,7 @@ void FillServers(Launcher* launcher) {
   RemoveChildren(launcher->servers);
   launcher->server_views.clear();
   std::vector<PastServer> history =
-      nightcap::session::ReadServerHistory(launcher->host.servers_file);
+      lightcap::session::ReadServerHistory(launcher->host.servers_file);
   LoadPlaces(launcher, history);
   const std::vector<ServerDay> days = GroupServersByDay(history, std::time(nullptr));
   if (days.empty()) {
@@ -1300,14 +1300,14 @@ void StartPlaceLookups(Launcher* launcher) {
   std::vector<std::int64_t> wanted;
   std::set<std::int64_t> seen;
   for (const PastServer& server :
-       nightcap::session::ReadServerHistory(launcher->host.servers_file)) {
+       lightcap::session::ReadServerHistory(launcher->host.servers_file)) {
     // Home and Servers list no others, so their places need no lookup.
-    if (server.place_id <= 0 || !nightcap::session::CanRejoin(server) ||
+    if (server.place_id <= 0 || !lightcap::session::CanRejoin(server) ||
         !seen.insert(server.place_id).second) {
       continue;
     }
-    if (!nightcap::places::NeedsRefresh(
-            nightcap::places::ReadCachedPlace(launcher->host.place_cache,
+    if (!lightcap::places::NeedsRefresh(
+            lightcap::places::ReadCachedPlace(launcher->host.place_cache,
                                               server.place_id),
             now)) {
       continue;
@@ -1322,8 +1322,8 @@ void StartPlaceLookups(Launcher* launcher) {
     std::atomic<bool>* cancel = &launcher->cancel_fetch;
     unsigned named = 0;
     for (const std::int64_t place : wanted) {
-      const nightcap::places::PlaceMetadata found =
-          nightcap::places::ResolvePlaceMetadata(place, cancel, "256x256");
+      const lightcap::places::PlaceMetadata found =
+          lightcap::places::ResolvePlaceMetadata(place, cancel, "256x256");
       std::string icon;
       if (!cancel->load() && !found.icon_url.empty()) {
         icon = mocktail::runtime::GetHttpsBytes(found.icon_url, kIconBytesMaximum, cancel)
@@ -1331,7 +1331,7 @@ void StartPlaceLookups(Launcher* launcher) {
       }
       if (cancel->load()) break;
       std::string error;
-      if (!nightcap::places::StoreCachedPlace(dir, place, found.name, icon,
+      if (!lightcap::places::StoreCachedPlace(dir, place, found.name, icon,
                                               std::time(nullptr), &error)) {
         std::cerr << "  [launcher] place " << place << ": " << error << '\n';
       }
@@ -1359,7 +1359,7 @@ void OnJoin(GtkWidget* source, gpointer user_data) {
   auto* entry = GTK_EDITABLE(g_object_get_data(G_OBJECT(source), "entry"));
   std::string error;
   const std::optional<std::string> link =
-      nightcap::launcher::JoinLinkFromInput(gtk_editable_get_text(entry), &error);
+      lightcap::launcher::JoinLinkFromInput(gtk_editable_get_text(entry), &error);
   if (!link) {
     launcher->host.toast(error);
     return;
@@ -1508,9 +1508,9 @@ LauncherPages BuildLauncherPages(LauncherHost host) {
     FillStatus(launcher);
     gtk_widget_set_sensitive(launcher->play, !running);
     gtk_widget_set_tooltip_text(launcher->play,
-                                running ? "Nightcap is already running" : nullptr);
+                                running ? "Lightcap is already running" : nullptr);
   };
   return pages;
 }
 
-}  // namespace nightcap::ui
+}  // namespace lightcap::ui

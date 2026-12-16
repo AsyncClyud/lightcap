@@ -321,7 +321,7 @@ TEST(RobloxTextDisplayStateTest, PanelLayersKeepTheirOrderAndRevisions) {
   EXPECT_TRUE(HudPanelLayers::Any());
   EXPECT_TRUE(mocktail_text_overlay_may_present());
 
-  std::array<MocktailTextOverlayFrameInfo, kNightcapTextOverlayMaxLayers> layers{};
+  std::array<MocktailTextOverlayFrameInfo, kLightcapTextOverlayMaxLayers> layers{};
   ASSERT_EQ(HudPanelLayers::Query(layers.data(), layers.size()), 2U);
   const std::uint64_t first = layers[0].revision;
   EXPECT_NE(first & HudPanelLayers::kRevisionBit, 0U);
@@ -340,7 +340,7 @@ TEST(RobloxTextDisplayStateTest, PanelLayersKeepTheirOrderAndRevisions) {
   EXPECT_EQ(copy[0], 3U);
   EXPECT_FALSE(mocktail_text_overlay_copy(layers[0].revision, copy.data(), 4));
 
-  ASSERT_EQ(nightcap_text_overlay_query_layers(layers.data(), layers.size()), 2U);
+  ASSERT_EQ(lightcap_text_overlay_query_layers(layers.data(), layers.size()), 2U);
   EXPECT_EQ(layers[1].x, 30);
 
   for (int i = 2; i < 6; ++i) {
@@ -367,11 +367,11 @@ TEST(RobloxTextDisplayStateTest, PanelsSitBelowTheTextBox) {
   show.area_height = 48;
   RobloxTextDisplaySink sink = overlay.sink();
   sink.update(sink.context, show);
-  std::array<MocktailTextOverlayFrameInfo, kNightcapTextOverlayMaxLayers> layers{};
-  ASSERT_EQ(nightcap_text_overlay_query_layers(layers.data(), layers.size()), 2U);
+  std::array<MocktailTextOverlayFrameInfo, kLightcapTextOverlayMaxLayers> layers{};
+  ASSERT_EQ(lightcap_text_overlay_query_layers(layers.data(), layers.size()), 2U);
   EXPECT_NE(layers[0].revision & HudPanelLayers::kRevisionBit, 0U);
   EXPECT_EQ(layers[1].revision & HudPanelLayers::kRevisionBit, 0U);
-  EXPECT_EQ(nightcap_text_overlay_query_layers(layers.data(), 1), 1U);
+  EXPECT_EQ(lightcap_text_overlay_query_layers(layers.data(), 1), 1U);
   HudPanelLayers::Remove("p/hud-1");
   EXPECT_TRUE(overlay.Shutdown().ok());
 }
@@ -379,8 +379,8 @@ TEST(RobloxTextDisplayStateTest, PanelsSitBelowTheTextBox) {
 TEST(RobloxTextDisplayStateTest, LayersPutTheTextBoxOnTopAndDropItWhenHidden) {
   RobloxTextSurfaceOverlay overlay;
   ASSERT_TRUE(overlay.Initialize({800, 600}).ok());
-  std::array<MocktailTextOverlayFrameInfo, kNightcapTextOverlayMaxLayers> layers{};
-  EXPECT_EQ(nightcap_text_overlay_query_layers(layers.data(), layers.size()), 0U);
+  std::array<MocktailTextOverlayFrameInfo, kLightcapTextOverlayMaxLayers> layers{};
+  EXPECT_EQ(lightcap_text_overlay_query_layers(layers.data(), layers.size()), 0U);
 
   RobloxTextDisplayUpdate show = Show(3, "hi", 2);
   show.area_height = 48;
@@ -389,17 +389,17 @@ TEST(RobloxTextDisplayStateTest, LayersPutTheTextBoxOnTopAndDropItWhenHidden) {
   MocktailTextOverlayFrameInfo text;
   ASSERT_TRUE(overlay.QueryFrame(&text));
   const std::uint32_t count =
-      nightcap_text_overlay_query_layers(layers.data(), layers.size());
+      lightcap_text_overlay_query_layers(layers.data(), layers.size());
   ASSERT_GE(count, 1U);
   EXPECT_EQ(layers[count - 1].revision, text.revision);
   EXPECT_EQ(layers[count - 1].x, text.x);
-  EXPECT_EQ(nightcap_text_overlay_query_layers(layers.data(), 0), 0U);
+  EXPECT_EQ(lightcap_text_overlay_query_layers(layers.data(), 0), 0U);
 
   RobloxTextDisplayUpdate hide;
   hide.event = RobloxTextDisplayEvent::kHide;
   hide.generation = 3;
   sink.update(sink.context, hide);
-  EXPECT_EQ(nightcap_text_overlay_query_layers(layers.data(), layers.size()), 0U);
+  EXPECT_EQ(lightcap_text_overlay_query_layers(layers.data(), layers.size()), 0U);
   EXPECT_TRUE(overlay.Shutdown().ok());
 }
 

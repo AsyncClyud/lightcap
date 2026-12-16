@@ -1,4 +1,4 @@
-# Nightcap project style. Keep changes scoped: format touched lines, not
+# Lightcap project style. Keep changes scoped: format touched lines, not
 # whole legacy files, so upstream merges stay manageable.
 BasedOnStyle: Google
 Language: Cpp

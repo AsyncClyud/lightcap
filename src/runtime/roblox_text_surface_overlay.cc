@@ -819,7 +819,7 @@ extern "C" bool mocktail_text_overlay_query(
   return false;
 }
 
-extern "C" std::uint32_t nightcap_text_overlay_query_layers(
+extern "C" std::uint32_t lightcap_text_overlay_query_layers(
     MocktailTextOverlayFrameInfo* frames, std::uint32_t capacity) {
   if (frames == nullptr || capacity == 0) {
     return 0;

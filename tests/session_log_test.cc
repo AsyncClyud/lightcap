@@ -29,9 +29,9 @@ namespace mocktail {
 namespace runtime {
 namespace {
 
-using nightcap_test::MapEnvironment;
-using nightcap_test::ReadFile;
-using nightcap_test::TemporaryDirectory;
+using lightcap_test::MapEnvironment;
+using lightcap_test::ReadFile;
+using lightcap_test::TemporaryDirectory;
 
 TEST(SessionLogTest, CapturesBothStreamsAndUpdatesLatest) {
   TemporaryDirectory temporary;
@@ -68,16 +68,16 @@ TEST(SessionLogTest, CapturesBothStreamsAndUpdatesLatest) {
   ASSERT_EQ(stat(session_path.c_str(), &metadata), 0);
   EXPECT_EQ(metadata.st_mode & 0777, 0600);
   const std::string contents = ReadFile(session_path);
-  EXPECT_EQ(contents.rfind("[nightcap] version=", 0), 0U);
+  EXPECT_EQ(contents.rfind("[lightcap] version=", 0), 0U);
   EXPECT_NE(contents.find("session-stdout-marker"), std::string::npos);
   EXPECT_NE(contents.find("session-stderr-marker"), std::string::npos);
   EXPECT_NE(contents.find(" commit="), std::string::npos);
   EXPECT_NE(contents.find(" target="), std::string::npos);
-  EXPECT_NE(contents.find("[nightcap] cpu=\""), std::string::npos);
+  EXPECT_NE(contents.find("[lightcap] cpu=\""), std::string::npos);
   EXPECT_NE(contents.find(" ram="), std::string::npos);
   EXPECT_NE(contents.find(" gpu=\""), std::string::npos);
   EXPECT_NE(contents.find(" gpu_driver=\""), std::string::npos);
-  EXPECT_NE(contents.find("[nightcap] log="), std::string::npos);
+  EXPECT_NE(contents.find("[lightcap] log="), std::string::npos);
 }
 
 TEST(SessionLogTest, PreservesSessionsStartedInTheSameSecond) {

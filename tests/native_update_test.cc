@@ -48,8 +48,8 @@
 namespace mocktail::update {
 namespace {
 
-using nightcap_test::ReadFile;
-using nightcap_test::TemporaryDirectory;
+using lightcap_test::ReadFile;
+using lightcap_test::TemporaryDirectory;
 
 void Write(const std::filesystem::path& path, std::string_view contents) {
   std::filesystem::create_directories(path.parent_path());
@@ -108,7 +108,7 @@ bool CreateZip(const std::filesystem::path& path) {
 }
 
 // 2.749 moved voice chat into a new library. A build shipping a library the
-// reference lacks needs Nightcap to load it before probation can pass it.
+// reference lacks needs Lightcap to load it before probation can pass it.
 TEST(NativeLibraryCheckTest, NamesLibrariesTheReferenceDidNotShip) {
   TemporaryDirectory temporary;
   const std::filesystem::path reference = temporary.root() / "reference";
@@ -191,7 +191,7 @@ nlohmann::json WriteVoicePayload(const std::filesystem::path& prepared,
 }
 
 // Nothing restages the newest Roblox, so a 2.749 approved by an older
-// Nightcap has to be repaired in place.
+// Lightcap has to be repaired in place.
 TEST(LocateRuntimeTest, IdentifiesTheRealRuntimeBehindAWrapper) {
   TemporaryDirectory temporary;
   const std::filesystem::path prefix = temporary.root();
@@ -336,12 +336,12 @@ TEST(NativeUpdateConfigTest, ReadsOnlyTypedUpdaterSection) {
         "updates:\n"
         "  automatic: false\n"
         "  source: apk-pure\n"
-        "  nightcap: notify\n");
+        "  lightcap: notify\n");
   const UpdateConfigResult result = LoadUpdateConfig(config);
   ASSERT_TRUE(result) << result.error;
   EXPECT_TRUE(result.file_loaded);
   EXPECT_FALSE(result.config.automatic);
-  EXPECT_EQ(result.config.nightcap, "notify");
+  EXPECT_EQ(result.config.lightcap, "notify");
   EXPECT_EQ(result.config.source, "apk-pure");
   EXPECT_TRUE(result.warnings.empty());
 }
@@ -382,16 +382,16 @@ TEST(NativeUpdateConfigTest, MissingFileUsesSafeDefaults) {
   EXPECT_FALSE(result.file_loaded);
   EXPECT_TRUE(result.config.automatic);
   EXPECT_EQ(result.config.source, "apk-pure");
-  EXPECT_EQ(result.config.nightcap, "auto");
+  EXPECT_EQ(result.config.lightcap, "auto");
 }
 
-TEST(NativeUpdateConfigTest, RejectsUnknownNightcapMode) {
+TEST(NativeUpdateConfigTest, RejectsUnknownLightcapMode) {
   TemporaryDirectory temporary;
   const auto config = temporary.root() / "config.yaml";
-  Write(config, "version: 1\nupdates:\n  nightcap: always\n");
+  Write(config, "version: 1\nupdates:\n  lightcap: always\n");
   const UpdateConfigResult result = LoadUpdateConfig(config);
   EXPECT_FALSE(result);
-  EXPECT_NE(result.error.find("updates.nightcap"), std::string::npos);
+  EXPECT_NE(result.error.find("updates.lightcap"), std::string::npos);
 }
 
 TEST(NativeUpdateConfigTest, RejectsUnsupportedSource) {
@@ -629,14 +629,14 @@ TEST(HttpDownloadPolicyTest, RejectsCredentialsAndHostSuffixTricks) {
 TEST(HttpDownloadPolicyTest, PointsAtTheDnsFaqWhenAHostDoesNotResolve) {
   // .invalid never resolves (RFC 6761), so this needs no network.
   HttpTransferRequest request;
-  request.url = "https://nightcap-dns-test.invalid/a";
-  request.allowed_hosts = {"nightcap-dns-test.invalid"};
+  request.url = "https://lightcap-dns-test.invalid/a";
+  request.allowed_hosts = {"lightcap-dns-test.invalid"};
   request.maximum_bytes = 1024;
   request.maximum_attempts = 1;
   request.retry_delay_ms = 0;
   const HttpBytesResult result = DownloadBytes(request);
   ASSERT_FALSE(result);
-  EXPECT_NE(result.error.find("nightcap-dns-test.invalid"), std::string::npos)
+  EXPECT_NE(result.error.find("lightcap-dns-test.invalid"), std::string::npos)
       << result.error;
   EXPECT_NE(result.error.find("your DNS could not find this server"),
             std::string::npos)
@@ -890,7 +890,7 @@ TEST(ReadinessCanaryTest, TeardownCrashLogStillRequiresRealEvidence) {
       &error));
 
   const std::string fmod_submission =
-      "[nightcap][audio] fmod_java first_submission submitted_buffers=4 "
+      "[lightcap][audio] fmod_java first_submission submitted_buffers=4 "
       "submitted_bytes=16384 consumed_buffers=0 consumed_bytes=0 "
       "discarded_buffers=0 discarded_bytes=0 pending_buffers=4\n";
   error.clear();
@@ -900,7 +900,7 @@ TEST(ReadinessCanaryTest, TeardownCrashLogStillRequiresRealEvidence) {
 
   const std::string fmod_consumed =
       fmod_submission +
-      "[nightcap][audio] fmod_java first_consumption submitted_buffers=4 "
+      "[lightcap][audio] fmod_java first_consumption submitted_buffers=4 "
       "submitted_bytes=16384 consumed_buffers=1 consumed_bytes=4096 "
       "discarded_buffers=0 discarded_bytes=0 pending_buffers=3\n";
   error.clear();
@@ -913,7 +913,7 @@ TEST(ReadinessCanaryTest, TeardownCrashLogStillRequiresRealEvidence) {
   EXPECT_FALSE(ValidateTeardownCrashLog(
       CanaryGraphicsBackend::kDirectVulkan,
       crashed + fmod_consumed +
-          "[nightcap][audio] fmod_java write_failed reason=test\n",
+          "[lightcap][audio] fmod_java write_failed reason=test\n",
       &error));
 }
 
@@ -3673,7 +3673,7 @@ TEST(HostAbiDeriverRealPayloadTest, FailsInsteadOfDroppingTheFmodBridge) {
       << derived.error;
 }
 
-// Every 2.749 payload staged before Nightcap kept the voice chat library.
+// Every 2.749 payload staged before Lightcap kept the voice chat library.
 TEST(NativeLibraryRealPayloadTest, RestagesA2749PayloadWithoutItsVoiceLibrary) {
   const char* data_root = std::getenv("MOCKTAIL_TEST_UPDATE_DATA_ROOT");
   if (data_root == nullptr) {
@@ -3720,7 +3720,7 @@ TEST(NativeLibraryRealPayloadTest, RestagesA2749PayloadWithoutItsVoiceLibrary) {
             "e8b82e8eaa96cc080c57a1e6a445c57f80b924ff0d07bf63ff6ac18e3018a875");
 }
 
-TEST(NativeLibraryRealPayloadTest, Roblox2749AddsNoLibraryNightcapCannotLoad) {
+TEST(NativeLibraryRealPayloadTest, Roblox2749AddsNoLibraryLightcapCannotLoad) {
   const char* data_root = std::getenv("MOCKTAIL_TEST_UPDATE_DATA_ROOT");
   if (data_root == nullptr) {
     GTEST_SKIP() << "real Roblox payloads were not explicitly provided";

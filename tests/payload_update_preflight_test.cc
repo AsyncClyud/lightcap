@@ -34,8 +34,8 @@
 namespace mocktail::runtime {
 namespace {
 
-using nightcap_test::MapEnvironment;
-using nightcap_test::TemporaryDirectory;
+using lightcap_test::MapEnvironment;
+using lightcap_test::TemporaryDirectory;
 
 class ScopedVariable final {
  public:
@@ -115,12 +115,12 @@ TEST(BackgroundPayloadUpdateTest, DownloadsWithoutActivatingAndStopsItsChild) {
   EXPECT_LT(std::chrono::steady_clock::now() - before, std::chrono::seconds(1));
 }
 
-TEST(BackgroundPayloadUpdateTest, ChecksNightcapOnceBeforeRoblox) {
+TEST(BackgroundPayloadUpdateTest, ChecksLightcapOnceBeforeRoblox) {
   TemporaryDirectory temporary;
-  const auto nightcap = temporary.root() / "nightcap";
+  const auto lightcap = temporary.root() / "lightcap";
   const auto roblox = temporary.root() / "argument";
-  ScopedVariable nightcap_capture("MOCKTAIL_TEST_NIGHTCAP_CAPTURE",
-                                  nightcap.string());
+  ScopedVariable lightcap_capture("MOCKTAIL_TEST_LIGHTCAP_CAPTURE",
+                                  lightcap.string());
   ScopedVariable roblox_capture("MOCKTAIL_TEST_UPDATE_ARGUMENT_CAPTURE",
                                 roblox.string());
   const auto environment = NativeEnvironment();
@@ -136,7 +136,7 @@ TEST(BackgroundPayloadUpdateTest, ChecksNightcapOnceBeforeRoblox) {
   std::this_thread::sleep_for(std::chrono::milliseconds(100));
   update.Stop();
   EXPECT_EQ(ReadLines(roblox), std::vector<std::string>{"--download-only"});
-  EXPECT_EQ(ReadLines(nightcap), std::vector<std::string>{"auto"});
+  EXPECT_EQ(ReadLines(lightcap), std::vector<std::string>{"auto"});
 }
 
 TEST(BackgroundPayloadUpdateTest, StopsAChildThatInheritedAnIgnoredSigterm) {
@@ -162,7 +162,7 @@ TEST(BackgroundPayloadUpdateTest, StopsAChildThatInheritedAnIgnoredSigterm) {
   EXPECT_LT(std::chrono::steady_clock::now() - before, std::chrono::seconds(1));
 }
 
-// The updater uses it to end itself if Nightcap crashes.
+// The updater uses it to end itself if Lightcap crashes.
 TEST(BackgroundPayloadUpdateTest, TellsTheUpdaterWhichProcessStartedIt) {
   TemporaryDirectory temporary;
   const auto capture = temporary.root() / "parent";
@@ -243,8 +243,8 @@ struct NeedFixture {
                .dump();
   }
 
-  NightcapUpdateNeed Assess() {
-    return AssessNightcapUpdateNeed(
+  LightcapUpdateNeed Assess() {
+    return AssessLightcapUpdateNeed(
         RuntimePaths::FromEnvironment(environment), "abc123",
         [this](const std::string& version, const std::atomic<bool>*) {
           ++asked;
@@ -254,22 +254,22 @@ struct NeedFixture {
   }
 };
 
-TEST(NightcapUpdateNeedTest, NothingRejectedNeverAsksRoblox) {
+TEST(LightcapUpdateNeedTest, NothingRejectedNeverAsksRoblox) {
   NeedFixture fixture;
   EXPECT_FALSE(fixture.Assess().required);
   EXPECT_EQ(fixture.asked, 0);
 }
 
-TEST(NightcapUpdateNeedTest, RequiredWhenRobloxRefusesTheOldOneAndTheNewFailed) {
+TEST(LightcapUpdateNeedTest, RequiredWhenRobloxRefusesTheOldOneAndTheNewFailed) {
   NeedFixture fixture;
   fixture.Reject(1600, "abc123");
-  const NightcapUpdateNeed need = fixture.Assess();
+  const LightcapUpdateNeed need = fixture.Assess();
   EXPECT_TRUE(need.required);
   EXPECT_EQ(need.installed_roblox, "2.748.1527");
   EXPECT_EQ(need.newest_roblox, "2.750.1600");
 }
 
-TEST(NightcapUpdateNeedTest, NotRequiredWhileTheOldOneStillJoins) {
+TEST(LightcapUpdateNeedTest, NotRequiredWhileTheOldOneStillJoins) {
   NeedFixture fixture;
   fixture.Reject(1600, "abc123");
   for (const char* answer : {"Recommended", "None", ""}) {
@@ -278,7 +278,7 @@ TEST(NightcapUpdateNeedTest, NotRequiredWhileTheOldOneStillJoins) {
   }
 }
 
-TEST(NightcapUpdateNeedTest, ARejectionByAnotherBuildOrOfAnOlderRobloxDoesNotCount) {
+TEST(LightcapUpdateNeedTest, ARejectionByAnotherBuildOrOfAnOlderRobloxDoesNotCount) {
   NeedFixture fixture;
   fixture.Reject(1600, "another-build");
   EXPECT_FALSE(fixture.Assess().required);
@@ -287,15 +287,15 @@ TEST(NightcapUpdateNeedTest, ARejectionByAnotherBuildOrOfAnOlderRobloxDoesNotCou
   EXPECT_EQ(fixture.asked, 0);
 }
 
-TEST(NightcapUpdaterStatusTest, ReadsTheUpdatersAnswer) {
+TEST(LightcapUpdaterStatusTest, ReadsTheUpdatersAnswer) {
   TemporaryDirectory temporary;
   ScopedVariable status(
-      "MOCKTAIL_TEST_NIGHTCAP_STATUS",
+      "MOCKTAIL_TEST_LIGHTCAP_STATUS",
       R"({"can_install":true,"command":"","kind":"appimage","latest":"0.6.0","newer":true,"note":""})");
   const auto environment = NativeEnvironment();
-  const NightcapUpdaterStatus read = ReadNightcapUpdaterStatus(
+  const LightcapUpdaterStatus read = ReadLightcapUpdaterStatus(
       environment, RuntimePaths::FromEnvironment(environment),
-      NightcapCheck::kCached);
+      LightcapCheck::kCached);
   ASSERT_TRUE(read.error.empty()) << read.error;
   EXPECT_TRUE(read.can_install);
   EXPECT_TRUE(read.newer);
@@ -303,12 +303,12 @@ TEST(NightcapUpdaterStatusTest, ReadsTheUpdatersAnswer) {
   EXPECT_EQ(read.latest, "0.6.0");
 }
 
-TEST(NightcapUpdaterStatusTest, InstallReportsTheUpdatersReason) {
+TEST(LightcapUpdaterStatusTest, InstallReportsTheUpdatersReason) {
   ScopedVariable failure("MOCKTAIL_TEST_UPDATE_STDERR",
                          "[native-updater] the release signature does not match");
   ScopedVariable exit_code("MOCKTAIL_TEST_UPDATE_EXIT", "1");
   const auto environment = NativeEnvironment();
-  const PayloadUpdatePreflightResult result = RunNightcapInstall(
+  const PayloadUpdatePreflightResult result = RunLightcapInstall(
       environment, RuntimePaths::FromEnvironment(environment));
   EXPECT_FALSE(result);
   EXPECT_EQ(result.details, "the release signature does not match");
@@ -412,7 +412,7 @@ TEST(BackgroundPayloadUpdateTest, StopInterruptsASlowUpgradeQuestion) {
   EXPECT_FALSE(std::filesystem::exists(capture));
 }
 
-TEST(BackgroundPayloadUpdateTest, ARequiredRobloxUpdateGoesBeforeNightcaps) {
+TEST(BackgroundPayloadUpdateTest, ARequiredRobloxUpdateGoesBeforeLightcaps) {
   TemporaryDirectory temporary;
   WriteActivePayload(temporary.root(), "2.742.1059");
   const auto order = temporary.root() / "order";
@@ -434,7 +434,7 @@ TEST(BackgroundPayloadUpdateTest, ARequiredRobloxUpdateGoesBeforeNightcaps) {
   }
   std::this_thread::sleep_for(std::chrono::milliseconds(200));
   update.Stop();
-  EXPECT_EQ(ReadLines(order), (std::vector<std::string>{"update", "nightcap"}));
+  EXPECT_EQ(ReadLines(order), (std::vector<std::string>{"update", "lightcap"}));
 }
 
 TEST(BackgroundPayloadUpdateTest, CancelsTheScheduledCheckImmediately) {

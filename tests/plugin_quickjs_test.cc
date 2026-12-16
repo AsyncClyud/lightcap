@@ -1,4 +1,4 @@
-// The engine as Nightcap builds it: no quickjs-libc, so no file, network or
+// The engine as Lightcap builds it: no quickjs-libc, so no file, network or
 // process access, and allocation stops at the runtime's memory limit.
 #include <string>
 

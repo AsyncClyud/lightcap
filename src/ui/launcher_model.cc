@@ -7,12 +7,12 @@
 #include <charconv>
 #include <set>
 
-namespace nightcap::ui {
+namespace lightcap::ui {
 
 using namespace mocktail::ui;
 namespace {
 
-using nightcap::session::PastServer;
+using lightcap::session::PastServer;
 
 // Headless hides the game and skips the launcher, so Home could not undo it;
 // the Play bar has its own skip switch.
@@ -86,7 +86,7 @@ std::vector<PastServer> RejoinableNewestFirst(
     const std::vector<PastServer>& servers) {
   std::vector<PastServer> kept;
   std::copy_if(servers.begin(), servers.end(), std::back_inserter(kept),
-               nightcap::session::CanRejoin);
+               lightcap::session::CanRejoin);
   std::stable_sort(kept.begin(), kept.end(),
                    [](const PastServer& a, const PastServer& b) {
                      return a.last_played > b.last_played;
@@ -233,4 +233,4 @@ std::string PlayedAgo(std::int64_t played, std::time_t now) {
   return DayLabel(then, now);
 }
 
-}  // namespace nightcap::ui
+}  // namespace lightcap::ui

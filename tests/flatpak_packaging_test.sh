@@ -6,7 +6,7 @@
 set -Eeuo pipefail
 
 readonly ROOT="${1:?source root is required}"
-readonly MANIFEST="${ROOT}/packaging/flatpak/io.github.CoderDayton.nightcap.json"
+readonly MANIFEST="${ROOT}/packaging/flatpak/io.github.asyncclyud.lightcap.json"
 readonly BUILD_HELPER="${ROOT}/scripts/build_flatpak.sh"
 readonly PAGES_HELPER="${ROOT}/scripts/assemble_flatpak_pages.sh"
 readonly GITHUB_CI="${ROOT}/.github/workflows/flatpak.yml"
@@ -26,7 +26,7 @@ import sys
 with open(sys.argv[1], encoding="utf-8") as source:
     manifest = json.load(source)
 
-assert manifest["app-id"] == "io.github.CoderDayton.nightcap"
+assert manifest["app-id"] == "io.github.asyncclyud.lightcap"
 assert manifest["runtime"] == "org.gnome.Platform"
 assert manifest["runtime-version"] == "50"
 assert manifest["sdk"] == "org.gnome.Sdk"
@@ -169,7 +169,7 @@ grep -Fq './scripts/mirror_flatpak_repo.sh' "${GITHUB_CI}" ||
   Fail 'Flatpak publish does not mirror the served repository first'
 grep -Fq './scripts/check_flatpak_repo.sh' "${GITHUB_CI}" ||
   Fail 'Flatpak publish does not check the repository before deploying'
-grep -Fq 'Nightcap-x86_64.flatpak' "${GITHUB_CI}" ||
+grep -Fq 'Lightcap-x86_64.flatpak' "${GITHUB_CI}" ||
   Fail 'GitHub Actions does not build the installable Flatpak bundle'
 grep -Fq 'actions/upload-artifact@' "${GITHUB_CI}" ||
   Fail 'GitHub Actions does not publish the Flatpak artifact'
@@ -193,7 +193,7 @@ dry_run="$(
 )"
 grep -Fq './scripts/build_flatpak.sh' <<<"${dry_run}" ||
   Fail 'make flatpak does not invoke the guarded Flatpak builder'
-grep -Fq -- '--manifest packaging/flatpak/io.github.CoderDayton.nightcap.json' \
+grep -Fq -- '--manifest packaging/flatpak/io.github.asyncclyud.lightcap.json' \
   <<<"${dry_run}" || Fail 'make flatpak lost the canonical manifest'
 grep -Fq -- '--jobs 2' <<<"${dry_run}" ||
   Fail 'make flatpak does not cap local build parallelism'
@@ -256,30 +256,30 @@ grep -Fq -- '--no-install' <<<"${dry_run}" ||
   Fail 'make flatpak-build installs the Flatpak'
 
 mkdir -p -- "${TEMP_DIR}/repo/objects"
-printf 'bundle\n' >"${TEMP_DIR}/Nightcap-x86_64.flatpak"
-printf 'public-key\n' >"${TEMP_DIR}/nightcap-flatpak.gpg"
+printf 'bundle\n' >"${TEMP_DIR}/Lightcap-x86_64.flatpak"
+printf 'public-key\n' >"${TEMP_DIR}/lightcap-flatpak.gpg"
 "${PAGES_HELPER}" \
   "${TEMP_DIR}/repo" \
-  "${TEMP_DIR}/Nightcap-x86_64.flatpak" \
-  "${TEMP_DIR}/nightcap-flatpak.gpg" \
+  "${TEMP_DIR}/Lightcap-x86_64.flatpak" \
+  "${TEMP_DIR}/lightcap-flatpak.gpg" \
   "${TEMP_DIR}/public"
-grep -Fq 'Url=https://coderdayton.github.io/nightcap/repo/' \
-  "${TEMP_DIR}/public/nightcap.flatpakrepo" ||
+grep -Fq 'Url=https://asyncclyud.github.io/lightcap/repo/' \
+  "${TEMP_DIR}/public/lightcap.flatpakrepo" ||
   Fail 'published Flatpak repository URL is incorrect'
-grep -Fq 'Name=io.github.CoderDayton.nightcap' \
-  "${TEMP_DIR}/public/nightcap.flatpakref" ||
+grep -Fq 'Name=io.github.asyncclyud.lightcap' \
+  "${TEMP_DIR}/public/lightcap.flatpakref" ||
   Fail 'published Flatpak ref has the wrong application ID'
-grep -Fq 'GPGKey=' "${TEMP_DIR}/public/nightcap.flatpakref" ||
+grep -Fq 'GPGKey=' "${TEMP_DIR}/public/lightcap.flatpakref" ||
   Fail 'published Flatpak ref is not pinned to the signing key'
-grep -Fxq 'Branch=stable' "${TEMP_DIR}/public/nightcap.flatpakref" ||
+grep -Fxq 'Branch=stable' "${TEMP_DIR}/public/lightcap.flatpakref" ||
   Fail 'the main Flatpak ref does not install the stable branch'
-grep -Fxq 'Branch=nightly' "${TEMP_DIR}/public/nightcap-nightly.flatpakref" ||
+grep -Fxq 'Branch=nightly' "${TEMP_DIR}/public/lightcap-nightly.flatpakref" ||
   Fail 'the nightly Flatpak ref does not install the nightly branch'
-grep -Fq 'GPGKey=' "${TEMP_DIR}/public/nightcap-nightly.flatpakref" ||
+grep -Fq 'GPGKey=' "${TEMP_DIR}/public/lightcap-nightly.flatpakref" ||
   Fail 'the nightly Flatpak ref is not pinned to the signing key'
 grep -Fq 'flatpak install --user' "${TEMP_DIR}/public/index.html" ||
   Fail 'Pages landing page has no direct installation command'
-[[ -f "${TEMP_DIR}/public/Nightcap-x86_64.flatpak" &&
+[[ -f "${TEMP_DIR}/public/Lightcap-x86_64.flatpak" &&
    -f "${TEMP_DIR}/public/.nojekyll" ]] ||
   Fail 'Pages output is missing the bundle or the .nojekyll marker'
 

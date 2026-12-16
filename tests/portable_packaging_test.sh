@@ -124,7 +124,7 @@ for path in \
     mocktail/bin/mocktail_settings \
     mocktail/bin/mocktail_webview_helper \
     mocktail/bin/mocktail_cookie_helper \
-    mocktail/bin/nightcap_plugins \
+    mocktail/bin/lightcap_plugins \
     mocktail/bin/mocktail_freebsd_socket_helper \
     mocktail/bin/libEGL.so \
     mocktail/bin/libvulkan.so \

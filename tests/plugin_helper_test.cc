@@ -17,7 +17,7 @@
 
 extern char** environ;
 
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -31,8 +31,8 @@ class Helper {
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
     posix_spawn_file_actions_adddup2(&actions, pair[1], 0);
-    char* argv[] = {const_cast<char*>(NIGHTCAP_PLUGINS_HELPER), nullptr};
-    if (posix_spawn(&pid_, NIGHTCAP_PLUGINS_HELPER, &actions, nullptr, argv,
+    char* argv[] = {const_cast<char*>(LIGHTCAP_PLUGINS_HELPER), nullptr};
+    if (posix_spawn(&pid_, LIGHTCAP_PLUGINS_HELPER, &actions, nullptr, argv,
                     environ) != 0) {
       pid_ = -1;
     }
@@ -68,13 +68,13 @@ class Helper {
   void Start(const std::string& plugin, const std::string& source,
              std::uint64_t memory = 32u << 20, std::uint32_t run_ms = 250,
              bool dev = false) {
-    nightcap::plugins::Start start;
+    lightcap::plugins::Start start;
     start.plugin = plugin;
     start.entry = "main.js";
     start.modules = {{"main.js", source}};
     start.memory_limit_bytes = memory;
     start.run_limit_ms = run_ms;
-    start.edition = "nightcap";
+    start.edition = "lightcap";
     start.version = "9.9.9";
     start.dev = dev;
     Send(start);
@@ -173,10 +173,10 @@ TEST(PluginHelperTest, SessionConstantsAreThere) {
   Helper helper;
   ASSERT_TRUE(helper.ok());
   helper.Start("about", R"(
-    import { session } from "nightcap:plugin";
+    import { session } from "lightcap:plugin";
     console.log(session.edition, session.version);
   )");
-  EXPECT_TRUE(helper.Line("about", "nightcap 9.9.9"));
+  EXPECT_TRUE(helper.Line("about", "lightcap 9.9.9"));
 }
 
 TEST(PluginHelperTest, StartedReportsMemory) {
@@ -215,7 +215,7 @@ TEST(PluginHelperTest, RefusedCallRejectsWithPermissionError) {
   Helper helper;
   ASSERT_TRUE(helper.ok());
   helper.Start("asker", R"(
-    import { game, PermissionError } from "nightcap:plugin";
+    import { game, PermissionError } from "lightcap:plugin";
     game.state().catch((e) => console.log(
         String(e instanceof PermissionError), e.name, e.capability, e.method));
     game.state().catch((e) => console.log(e.message));
@@ -245,7 +245,7 @@ TEST(PluginHelperTest, UnknownEventNamesThrowAndListTheKnownOnes) {
   Helper helper;
   ASSERT_TRUE(helper.ok());
   helper.Start("typo", R"(
-    import { game, session } from "nightcap:plugin";
+    import { game, session } from "lightcap:plugin";
     try { session.on("strat", () => {}); } catch (e) { console.log(e.name, e.message); }
     try { game.on("phaze", () => {}); } catch (e) { console.log(e.message); }
   )");
@@ -278,7 +278,7 @@ TEST(PluginHelperTest, SessionEventsReachHandlers) {
   Helper helper;
   ASSERT_TRUE(helper.ok());
   helper.Start("listener", R"(
-    import { game } from "nightcap:plugin";
+    import { game } from "lightcap:plugin";
     game.on("phase", (payload, info) =>
         console.log("phase", payload.phase, info.seq, info.missed));
   )");
@@ -405,8 +405,8 @@ TEST(PluginHelperTest, ImportsStayInsideThePlugin) {
   Helper helper;
   ASSERT_TRUE(helper.ok());
   for (const char* source :
-       {R"(import "../outside.js";)", R"(import "nightcap:native";)",
-        R"(import "nightcap:internal";)", R"(import "fs";)"}) {
+       {R"(import "../outside.js";)", R"(import "lightcap:native";)",
+        R"(import "lightcap:internal";)", R"(import "fs";)"}) {
     helper.Start("escaper", source);
     const auto exited = helper.ExitOf("escaper");
     ASSERT_TRUE(exited) << source;

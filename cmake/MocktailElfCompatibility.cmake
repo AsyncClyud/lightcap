@@ -13,24 +13,24 @@ find_package(nlohmann_json CONFIG REQUIRED)
 
 # The built-in HostAbi profiles are the catalog's. Compiling it in keeps them
 # the trust anchor an edited install cannot extend.
-set(NIGHTCAP_BUILTIN_CATALOG_SOURCE
-  "${CMAKE_CURRENT_BINARY_DIR}/generated/nightcap_builtin_catalog.cc"
+set(LIGHTCAP_BUILTIN_CATALOG_SOURCE
+  "${CMAKE_CURRENT_BINARY_DIR}/generated/lightcap_builtin_catalog.cc"
 )
 add_custom_command(
-  OUTPUT "${NIGHTCAP_BUILTIN_CATALOG_SOURCE}"
+  OUTPUT "${LIGHTCAP_BUILTIN_CATALOG_SOURCE}"
   COMMAND "${CMAKE_COMMAND}"
     "-DINPUT=${MOCKTAIL_ELF_COMPAT_ROOT}/config/roblox_compatibility.json"
-    "-DOUTPUT=${NIGHTCAP_BUILTIN_CATALOG_SOURCE}"
-    -P "${MOCKTAIL_ELF_COMPAT_ROOT}/cmake/NightcapEmbedCatalog.cmake"
+    "-DOUTPUT=${LIGHTCAP_BUILTIN_CATALOG_SOURCE}"
+    -P "${MOCKTAIL_ELF_COMPAT_ROOT}/cmake/LightcapEmbedCatalog.cmake"
   DEPENDS
     "${MOCKTAIL_ELF_COMPAT_ROOT}/config/roblox_compatibility.json"
-    "${MOCKTAIL_ELF_COMPAT_ROOT}/cmake/NightcapEmbedCatalog.cmake"
+    "${MOCKTAIL_ELF_COMPAT_ROOT}/cmake/LightcapEmbedCatalog.cmake"
   COMMENT "Embedding the Roblox compatibility catalog"
   VERBATIM
 )
 
 add_library(mocktail_compat STATIC
-  ${NIGHTCAP_BUILTIN_CATALOG_SOURCE}
+  ${LIGHTCAP_BUILTIN_CATALOG_SOURCE}
   ${MOCKTAIL_ELF_COMPAT_ROOT}/src/compat/bionic_atfork_runtime.cc
   ${MOCKTAIL_ELF_COMPAT_ROOT}/src/compat/bionic_dns_runtime.cc
   ${MOCKTAIL_ELF_COMPAT_ROOT}/src/compat/bionic_host_libc_runtime.cc

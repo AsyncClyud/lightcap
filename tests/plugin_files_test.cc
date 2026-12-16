@@ -11,7 +11,7 @@
 
 #include <gtest/gtest.h>
 
-namespace nightcap::plugins::host {
+namespace lightcap::plugins::host {
 namespace {
 
 namespace fs = std::filesystem;
@@ -19,7 +19,7 @@ namespace fs = std::filesystem;
 class PluginFilesTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    char pattern[] = "/tmp/nightcap-plugin-files-XXXXXX";
+    char pattern[] = "/tmp/lightcap-plugin-files-XXXXXX";
     ASSERT_NE(mkdtemp(pattern), nullptr);
     root_ = pattern;
     outside_ = root_ / "outside";

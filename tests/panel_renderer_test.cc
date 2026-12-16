@@ -1,4 +1,4 @@
-#include "plugins/nightcap/panel_renderer.h"
+#include "plugins/lightcap/panel_renderer.h"
 
 #include <gtest/gtest.h>
 #include <png.h>
@@ -15,7 +15,7 @@
 #include "runtime/hud_font.h"
 #include "runtime/hud_panel_layers.h"
 
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 namespace {
 
 namespace fs = std::filesystem;
@@ -113,7 +113,7 @@ TEST(PanelRendererTest, TextUsesTheFontPickedInSettings) {
   const std::string mono =
       mocktail::runtime::HudFontPath("BuilderMono-Regular.otf", "monospace", 80);
   if (mono.empty()) GTEST_SKIP() << "no monospace font found";
-  char pattern[] = "/tmp/nightcap-panel-font-XXXXXX";
+  char pattern[] = "/tmp/lightcap-panel-font-XXXXXX";
   ASSERT_NE(mkdtemp(pattern), nullptr);
   const fs::path overlay = pattern;
   fs::create_directories(overlay / "content" / "fonts");
@@ -179,7 +179,7 @@ class SlowFirstGlyphs : public panel::GlyphSource {
 class PanelRendererDrawTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    char pattern[] = "/tmp/nightcap-panel-renderer-XXXXXX";
+    char pattern[] = "/tmp/lightcap-panel-renderer-XXXXXX";
     ASSERT_NE(mkdtemp(pattern), nullptr);
     root_ = pattern;
     fs::create_directories(root_ / "maker");

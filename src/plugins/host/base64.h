@@ -1,11 +1,11 @@
-#ifndef NIGHTCAP_PLUGINS_HOST_BASE64_H_
-#define NIGHTCAP_PLUGINS_HOST_BASE64_H_
+#ifndef LIGHTCAP_PLUGINS_HOST_BASE64_H_
+#define LIGHTCAP_PLUGINS_HOST_BASE64_H_
 
 #include <optional>
 #include <string>
 #include <string_view>
 
-namespace nightcap::plugins::host {
+namespace lightcap::plugins::host {
 
 inline std::string EncodeBase64(std::string_view bytes) {
   static constexpr char kAlphabet[] =

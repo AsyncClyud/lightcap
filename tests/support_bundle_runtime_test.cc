@@ -19,9 +19,9 @@
 namespace mocktail::runtime {
 namespace {
 
-using nightcap_test::MapEnvironment;
-using nightcap_test::ReadFile;
-using nightcap_test::TemporaryDirectory;
+using lightcap_test::MapEnvironment;
+using lightcap_test::ReadFile;
+using lightcap_test::TemporaryDirectory;
 
 std::filesystem::path OnlyBundle(const std::filesystem::path& output) {
   std::vector<std::filesystem::path> bundles;

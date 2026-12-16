@@ -1,5 +1,5 @@
-#ifndef NIGHTCAP_PLUGINS_MANIFEST_H_
-#define NIGHTCAP_PLUGINS_MANIFEST_H_
+#ifndef LIGHTCAP_PLUGINS_MANIFEST_H_
+#define LIGHTCAP_PLUGINS_MANIFEST_H_
 
 #include <filesystem>
 #include <map>
@@ -13,11 +13,11 @@
 #include "plugins/capability.h"
 #include "plugins/prefs.h"
 
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 
 inline constexpr std::size_t kMaxManifestBytes = 64 * 1024;
 
-// F1 to F12 with any of Ctrl, Alt and Shift. Never F11: Nightcap's
+// F1 to F12 with any of Ctrl, Alt and Shift. Never F11: Lightcap's
 // fullscreen key, whatever the modifiers.
 struct Hotkey {
   int function_key = 0;

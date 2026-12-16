@@ -584,12 +584,12 @@ bool ValidateAndMap(const ValueMap& yaml, ValueMap* environment,
   }
   if (const auto servers = value("launcher.server_history");
       servers.has_value()) {
-    if (!nightcap::session::ParseServerHistoryLimit(*servers).has_value()) {
+    if (!lightcap::session::ParseServerHistoryLimit(*servers).has_value()) {
       *error = "launcher.server_history must be a whole number from 0 to " +
-               std::to_string(nightcap::session::kServerHistoryMax);
+               std::to_string(lightcap::session::kServerHistoryMax);
       return false;
     }
-    (*environment)["NIGHTCAP_SERVER_HISTORY"] = *servers;
+    (*environment)["LIGHTCAP_SERVER_HISTORY"] = *servers;
   }
   if (const auto quick = value("launcher.quick_settings");
       quick.has_value()) {
@@ -601,17 +601,17 @@ bool ValidateAndMap(const ValueMap& yaml, ValueMap* environment,
                "commas";
       return false;
     }
-    (*environment)["NIGHTCAP_QUICK_SETTINGS"] = *quick;
+    (*environment)["LIGHTCAP_QUICK_SETTINGS"] = *quick;
   }
   // Only the settings window reads these two.
   if (const auto background = value("launcher.home_background");
       background.has_value()) {
-    if (*background != "nightcap" && *background != "off" &&
+    if (*background != "lightcap" && *background != "off" &&
         *background != "custom") {
-      *error = "launcher.home_background must be nightcap, off, or custom";
+      *error = "launcher.home_background must be lightcap, off, or custom";
       return false;
     }
-    (*environment)["NIGHTCAP_HOME_BACKGROUND"] = *background;
+    (*environment)["LIGHTCAP_HOME_BACKGROUND"] = *background;
   }
   if (const auto image = value("launcher.home_background_image");
       image.has_value()) {
@@ -619,7 +619,7 @@ bool ValidateAndMap(const ValueMap& yaml, ValueMap* environment,
       *error = "launcher.home_background_image must be an absolute file path";
       return false;
     }
-    (*environment)["NIGHTCAP_HOME_BACKGROUND_IMAGE"] = *image;
+    (*environment)["LIGHTCAP_HOME_BACKGROUND_IMAGE"] = *image;
   }
   if (const auto opacity = value("launcher.window_opacity"); opacity.has_value()) {
     int percent = 0;
@@ -630,7 +630,7 @@ bool ValidateAndMap(const ValueMap& yaml, ValueMap* environment,
       *error = "launcher.window_opacity must be a whole number from 50 to 100";
       return false;
     }
-    (*environment)["NIGHTCAP_WINDOW_OPACITY"] = *opacity;
+    (*environment)["LIGHTCAP_WINDOW_OPACITY"] = *opacity;
   }
   if (const auto desktop_playability =
           value("compatibility.desktop_playability");
@@ -707,7 +707,7 @@ bool ValidateAndMap(const ValueMap& yaml, ValueMap* environment,
            {"integrations.fleasion.clear_cache_on_launch",
             "MOCKTAIL_FLEASION_CLEAR_CACHE_ON_LAUNCH"},
            {"auth.use_libsecret", "MOCKTAIL_USE_LIBSECRET"},
-           {"launcher.open_game_directly", "NIGHTCAP_OPEN_GAME_DIRECTLY"},
+           {"launcher.open_game_directly", "LIGHTCAP_OPEN_GAME_DIRECTLY"},
            {"integrations.discord_rpc.show_place_name",
             "MOCKTAIL_DISCORD_RPC_SHOW_PLACE_NAME"},
            {"integrations.discord_rpc.show_elapsed_time",
@@ -738,8 +738,8 @@ bool ValidateAndMap(const ValueMap& yaml, ValueMap* environment,
       (*environment)[std::string(variable)] = *configured;
   }
   if (const auto app = value("integrations.discord_rpc.app")) {
-    if (*app != "nightcap" && *app != "roblox") {
-      *error = "integrations.discord_rpc.app must be nightcap or roblox";
+    if (*app != "lightcap" && *app != "roblox") {
+      *error = "integrations.discord_rpc.app must be lightcap or roblox";
       return false;
     }
     (*environment)["MOCKTAIL_DISCORD_APP"] = *app;
@@ -1218,9 +1218,9 @@ bool ExportRuntimeConfigEnvironment(const RuntimeConfig& config,
           "MOCKTAIL_CONTROLLER_DEADZONE",
           std::to_string(config.input_capabilities().controller_deadzone),
           error) &&
-      SetEnvironmentValue("NIGHTCAP_SERVER_HISTORY",
+      SetEnvironmentValue("LIGHTCAP_SERVER_HISTORY",
                           std::to_string(config.server_history()), error) &&
-      SetEnvironmentValue("NIGHTCAP_OPEN_GAME_DIRECTLY",
+      SetEnvironmentValue("LIGHTCAP_OPEN_GAME_DIRECTLY",
                           config.open_game_directly() ? "1" : "0", error) &&
       SetEnvironmentValue("MOCKTAIL_DESKTOP_PLAYABILITY",
                           config.desktop_playability() ? "1" : "0", error) &&

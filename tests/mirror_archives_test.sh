@@ -39,7 +39,7 @@ echo "Source Stamp Signer: certificate SHA-256 digest: $(printf 'd%.0s' {1..64})
 EOF
 chmod 0700 "${TEMP}/bin/gh" "${TEMP}/bin/apksigner"
 
-echo 'int nightcap_fixture(void) { return 1; }' >"${TEMP}/fixture.c"
+echo 'int lightcap_fixture(void) { return 1; }' >"${TEMP}/fixture.c"
 cc -shared -fPIC -Wl,--build-id=sha1 -o "${TEMP}/apk/lib/x86_64/libroblox.so" \
   "${TEMP}/fixture.c"
 BUILD_ID="$(readelf -n "${TEMP}/apk/lib/x86_64/libroblox.so" |

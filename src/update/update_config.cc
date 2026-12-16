@@ -168,12 +168,12 @@ UpdateConfigResult LoadUpdateConfig(const std::filesystem::path& path) {
       }
       result.warnings.emplace_back(
           "updates.launch_after_update is no longer supported and is ignored");
-    } else if (key == "nightcap") {
-      result.config.nightcap = Scalar(value);
-      if (result.config.nightcap != "auto" &&
-          result.config.nightcap != "notify" &&
-          result.config.nightcap != "off") {
-        result.error = "updates.nightcap must be auto, notify or off";
+    } else if (key == "lightcap") {
+      result.config.lightcap = Scalar(value);
+      if (result.config.lightcap != "auto" &&
+          result.config.lightcap != "notify" &&
+          result.config.lightcap != "off") {
+        result.error = "updates.lightcap must be auto, notify or off";
         break;
       }
     } else if (key == "source") {

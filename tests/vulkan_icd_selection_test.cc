@@ -18,7 +18,7 @@ namespace mocktail {
 namespace runtime {
 namespace {
 
-using nightcap_test::TemporaryDirectory;
+using lightcap_test::TemporaryDirectory;
 
 void WriteManifest(const std::filesystem::path& path) {
   std::filesystem::create_directories(path.parent_path());

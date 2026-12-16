@@ -13,7 +13,7 @@ namespace mocktail {
 namespace window {
 namespace {
 
-using nightcap_test::TemporaryDirectory;
+using lightcap_test::TemporaryDirectory;
 
 mode_t FileMode(const std::filesystem::path& path) {
   struct stat status{};

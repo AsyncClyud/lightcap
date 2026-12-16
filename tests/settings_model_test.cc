@@ -205,18 +205,18 @@ TEST_F(SettingsModelTest, EveryConfigKeyHasARow) {
            "integrations.discord_rpc.images.large_text",
            "integrations.discord_rpc.images.small",
            "integrations.discord_rpc.images.small_text", "updates.automatic",
-           "updates.source", "updates.nightcap"}) {
+           "updates.source", "updates.lightcap"}) {
     keys.emplace_back(key, key);
   }
   for (const auto& [key, row] : keys) {
     EXPECT_EQ(Find(row).key, row) << key;
   }
   // Exempt: the Home picker edits it, and a comma list makes a poor row.
-  EXPECT_EQ(nightcap::ui::kQuickSettingsKey, "launcher.quick_settings");
+  EXPECT_EQ(lightcap::ui::kQuickSettingsKey, "launcher.quick_settings");
   for (const SettingsPage& page : SettingsPages()) {
     for (const SettingsGroup& group : page.groups) {
       for (const Setting& setting : group.settings) {
-        EXPECT_NE(setting.key, nightcap::ui::kQuickSettingsKey);
+        EXPECT_NE(setting.key, lightcap::ui::kQuickSettingsKey);
       }
     }
   }
@@ -298,20 +298,20 @@ const SettingsPage& PageNamed(std::string_view name) {
   return SettingsPages().front();
 }
 
-TEST_F(SettingsModelTest, TheLastPageIsAboutWithNightcapsOwnUpdates) {
+TEST_F(SettingsModelTest, TheLastPageIsAboutWithLightcapsOwnUpdates) {
   const SettingsPage& about = SettingsPages().back();
   EXPECT_EQ(about.name, "about");
   EXPECT_EQ(about.section, "Other");
   ASSERT_FALSE(about.groups.empty());
   const auto& settings = about.groups.front().settings;
   ASSERT_EQ(settings.size(), 2u);
-  EXPECT_EQ(&settings[0], &Find("nightcap_release"));
-  EXPECT_EQ(settings[0].kind, SettingKind::kNightcapRelease);
-  EXPECT_EQ(&settings[1], &Find("updates.nightcap"));
+  EXPECT_EQ(&settings[0], &Find("lightcap_release"));
+  EXPECT_EQ(settings[0].kind, SettingKind::kLightcapRelease);
+  EXPECT_EQ(&settings[1], &Find("updates.lightcap"));
   for (const SettingsGroup& group : PageNamed("advanced").groups) {
     for (const Setting& setting : group.settings) {
-      EXPECT_NE(setting.key, "updates.nightcap");
-      EXPECT_NE(setting.key, "nightcap_release");
+      EXPECT_NE(setting.key, "updates.lightcap");
+      EXPECT_NE(setting.key, "lightcap_release");
     }
   }
 }
@@ -392,7 +392,7 @@ TEST_F(SettingsModelTest, EveryValueTheWindowOffersSavesAndLoads) {
           continue;
         }
         // Each row ends on its default, so the next rows start from a file
-        // Nightcap loads.
+        // Lightcap loads.
         std::vector<std::string> values;
         if (setting.kind == SettingKind::kNumber) {
           values = {NumberValue(std::min(4096.0, setting.maximum)),
@@ -476,7 +476,7 @@ TEST_F(SettingsModelTest, DeviceRowsOfferTheirChoicesThenTheDevices) {
   EXPECT_EQ(inputs[2].label, "USB Headset");
 }
 
-TEST_F(SettingsModelTest, ADeviceNightcapCouldNotPickByNameIsLeftOut) {
+TEST_F(SettingsModelTest, ADeviceLightcapCouldNotPickByNameIsLeftOut) {
   const Setting& input = Find("audio.input_device");
   EXPECT_EQ(Values(DeviceChoices(
                 input,
@@ -643,7 +643,7 @@ TEST_F(SettingsModelTest, TouchInputIsASwitchThatReachesTheLoadedConfig) {
     std::string error;
     ASSERT_TRUE(document.Load(&error)) << error;
 
-    // The switch shows what Nightcap uses.
+    // The switch shows what Lightcap uses.
     runtime::RuntimeConfigLoadResult loaded = LoadFile();
     ASSERT_TRUE(loaded) << loaded.error;
     EXPECT_EQ(loaded.config.input_capabilities().touch_enabled,
@@ -785,7 +785,7 @@ TEST_F(SettingsModelTest, FFlagsStartAsAnEmptyObjectWhenThereIsNoFile) {
   EXPECT_FALSE(std::filesystem::exists(FFlagsFile()));
 }
 
-TEST_F(SettingsModelTest, SavedFFlagsAreWhatNightcapLoads) {
+TEST_F(SettingsModelTest, SavedFFlagsAreWhatLightcapLoads) {
   FFlagsDocument document(FFlagsFile());
   std::string error;
   ASSERT_TRUE(document.Load(&error)) << error;
@@ -909,7 +909,7 @@ TEST_F(SettingsModelTest, AnFFlagsSymlinkIsRefusedAsASymlinkWhateverItsSize) {
   EXPECT_NE(error.find("symlink"), std::string::npos) << error;
 }
 
-TEST_F(SettingsModelTest, FFlagsNightcapWouldRejectAreRefused) {
+TEST_F(SettingsModelTest, FFlagsLightcapWouldRejectAreRefused) {
   FFlagsDocument document(FFlagsFile());
   std::string error;
   ASSERT_TRUE(document.Load(&error)) << error;
@@ -1385,7 +1385,7 @@ TEST_F(SettingsModelTest, TheNewRowsReachTheLoadedConfig) {
   std::string error;
   ASSERT_TRUE(document.Load(&error)) << error;
   ASSERT_TRUE(document.Set("window.width", "1600", &error)) << error;
-  ASSERT_TRUE(document.SetText("window.title", "Nightcap", &error)) << error;
+  ASSERT_TRUE(document.SetText("window.title", "Lightcap", &error)) << error;
   ASSERT_TRUE(document.Set("runtime.headless", "true", &error)) << error;
   ASSERT_TRUE(document.Set("network.use_system_proxy", "true", &error))
       << error;
@@ -1399,7 +1399,7 @@ TEST_F(SettingsModelTest, TheNewRowsReachTheLoadedConfig) {
   const runtime::RuntimeConfigLoadResult loaded = LoadFile();
   ASSERT_TRUE(loaded) << loaded.error;
   EXPECT_EQ(loaded.config.window().width, 1600);
-  EXPECT_EQ(loaded.config.window().title, "Nightcap");
+  EXPECT_EQ(loaded.config.window().title, "Lightcap");
   EXPECT_TRUE(loaded.config.headless());
   EXPECT_TRUE(loaded.config.use_system_proxy());
   EXPECT_EQ(loaded.config.fleasion_proxy_mode(), "hosts");
@@ -1439,7 +1439,7 @@ std::optional<std::string> ChangedSample(const Setting& setting) {
     case SettingKind::kEditor:
     case SettingKind::kFolder:
     case SettingKind::kCache:
-    case SettingKind::kNightcapRelease:
+    case SettingKind::kLightcapRelease:
     case SettingKind::kSky:
     case SettingKind::kFont:
     case SettingKind::kCursor:
@@ -1451,7 +1451,7 @@ std::optional<std::string> ChangedSample(const Setting& setting) {
 }
 
 TEST_F(SettingsModelTest, TheLauncherGroupSetsWhoOpensRobloxLinks) {
-  const Setting& links = Find(nightcap::ui::kRobloxLinksKey);
+  const Setting& links = Find(lightcap::ui::kRobloxLinksKey);
   EXPECT_EQ(links.kind, SettingKind::kLinkHandler);
   std::string_view group_title;
   for (const SettingsPage& page : SettingsPages()) {

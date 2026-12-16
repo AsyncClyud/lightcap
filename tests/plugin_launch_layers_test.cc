@@ -9,7 +9,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 namespace {
 
 class PluginLaunchLayersTest : public testing::Test {
@@ -135,7 +135,7 @@ TEST_F(PluginLaunchLayersTest, AnUnreadableStateAppliesNoPluginFlags) {
   EXPECT_TRUE(ResolvePluginFlags(root_ / "none").flags.empty());
 }
 
-TEST_F(PluginLaunchLayersTest, NightcapsFixedFlagsAndTheUserAlwaysWin) {
+TEST_F(PluginLaunchLayersTest, LightcapsFixedFlagsAndTheUserAlwaysWin) {
   PluginFlags plugins;
   plugins.flags["FIntMine"] = {"60", "fps"};
   plugins.flags["FIntTheirs"] = {"5", "fps"};
@@ -147,12 +147,12 @@ TEST_F(PluginLaunchLayersTest, NightcapsFixedFlagsAndTheUserAlwaysWin) {
                                            {"FIntMine", "144"},
                                            {"FFlagUser", "True"},
                                            {"FIntTheirs", "5"}}));
-  EXPECT_EQ(merged.sources, (nlohmann::json{{"DFStringProxy", "nightcap"},
+  EXPECT_EQ(merged.sources, (nlohmann::json{{"DFStringProxy", "lightcap"},
                                             {"FIntMine", "user"},
                                             {"FFlagUser", "user"},
                                             {"FIntTheirs", "plugin:fps"}}));
   EXPECT_TRUE(HasNote(merged.notes, "your FIntMine replaces fps's 60"));
-  EXPECT_TRUE(HasNote(merged.notes, "Nightcap keeps DFStringProxy"));
+  EXPECT_TRUE(HasNote(merged.notes, "Lightcap keeps DFStringProxy"));
   // What resolving found is kept, so a skipped layer still gets printed.
   plugins.notes.push_back("broken: flags.json is skipped");
   EXPECT_TRUE(HasNote(MergePluginFlags(nlohmann::json::object(),
@@ -161,7 +161,7 @@ TEST_F(PluginLaunchLayersTest, NightcapsFixedFlagsAndTheUserAlwaysWin) {
                       "broken: flags.json is skipped"));
 }
 
-TEST(PluginAppliedFlagsTest, OnlyWhatNightcapAddedOrChangedIsFixed) {
+TEST(PluginAppliedFlagsTest, OnlyWhatLightcapAddedOrChangedIsFixed) {
   const nlohmann::json before = {{"FIntMine", "1"}, {"DFStringProxy", "mine"}};
   const nlohmann::json after = {
       {"FIntMine", "1"}, {"DFStringProxy", "127.0.0.1"}, {"FFlagCa", "True"}};
@@ -177,7 +177,7 @@ TEST(PluginAppliedFlagsTest, NamesASourceForEveryFlag) {
       R"({"FIntMine":"user","FIntTheirs":"plugin:fps","FIntGone":"user"})");
   EXPECT_EQ(applied, (nlohmann::json{
                          {"FIntMine", {{"value", "144"}, {"source", "user"}}},
-                         {"FIntPreset", {{"value", "60"}, {"source", "nightcap"}}},
+                         {"FIntPreset", {{"value", "60"}, {"source", "lightcap"}}},
                          {"FIntTheirs", {{"value", "5"}, {"source", "plugin:fps"}}}}));
   EXPECT_EQ(AppliedFlags("not json", "{}"), nlohmann::json::object());
 }

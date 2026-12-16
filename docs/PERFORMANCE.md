@@ -1,11 +1,11 @@
 # Performance and CPU load
 
-What Nightcap does to your CPU and GPU, which knobs change it, and how to
+What Lightcap does to your CPU and GPU, which knobs change it, and how to
 measure rather than guess.
 
 ## GameMode core pinning
 
-Nightcap asks Feral GameMode for a performance session at startup
+Lightcap asks Feral GameMode for a performance session at startup
 (`performance.gamemode`, default `auto`). GameMode raises the CPU governor and
 the process priority, which helps.
 
@@ -19,8 +19,8 @@ near their boost ceiling and run hot while the rest of the chip idles.
 GameMode re-applies the pin roughly every 5 seconds, so widening the mask from
 inside the process does not hold. Releasing the request does release the pin.
 
-Under `auto`, Nightcap therefore checks its CPU affinity immediately after the
-request. If GameMode narrowed it, Nightcap ends the request and prints:
+Under `auto`, Lightcap therefore checks its CPU affinity immediately after the
+request. If GameMode narrowed it, Lightcap ends the request and prints:
 
 ```
   [gamemode] released: it pinned this process to a subset of the CPUs, ...
@@ -53,7 +53,7 @@ because `sleep` is only chosen when the governor reads `performance`. On one
 177% CPU to 42% and the package from 70°C to 53-63°C, at the same frame rate.
 
 GameMode reads `$XDG_CONFIG_HOME`, `/usr/share/gamemode` and `/etc`, in that
-order. It does not read anything under Nightcap's own config directory, so this
+order. It does not read anything under Lightcap's own config directory, so this
 file has to live in one of those three places. The daemon reads it when it
 starts, so restart it after editing: `systemctl --user restart gamemoded`.
 
@@ -81,7 +81,7 @@ sudo usermod -aG gamemode "$USER"
 Fedora and Arch allow any logged-in local user.
 
 Setting `performance.gamemode: on` accepts the pinning instead: `on` is an
-explicit request for GameMode, and Nightcap keeps the session whatever it does
+explicit request for GameMode, and Lightcap keeps the session whatever it does
 to the affinity. `off` never contacts the daemon.
 
 To see which CPUs the process may use:
@@ -170,7 +170,7 @@ for textures without an override, and 2, 4 or 8 apply, with other numbers
 rounded down to a power of two. There is no config setting; an old
 `graphics.small_texture_upscale` is ignored.
 
-At startup Nightcap times the card's BC7 encoder on a few textures, minus the
+At startup Lightcap times the card's BC7 encoder on a few textures, minus the
 round trip of an empty submit, in both its full and fast modes. An RTX 4090
 measures about 9 ns per block, and about 5 ns fast; llvmpipe measures about
 700 ns. Half the timed blocks are opaque and half have alpha, since the fast
@@ -256,7 +256,7 @@ MOCKTAIL_SMALL_TEXTURE_UPSCALE=1 mocktail
 
 ## Overlay textures
 
-On the OpenGL ES backend, Nightcap's host-drawn text and HUD layers are
+On the OpenGL ES backend, Lightcap's host-drawn text and HUD layers are
 uploaded as RGBA8 textures. Their combined storage is capped at 64 MiB,
 matching the single-layer frame limit; layers past the budget are skipped and
 logged once instead of growing GPU memory without bound. Textures for layers
@@ -281,7 +281,7 @@ makes the menus' Lua about 2.5 times cheaper for about 56 MB of compiled code.
 
 In a game the same flag compiles every game script too: Blade Ball grew from 7
 MB to about 300 MB and hit Roblox's native code limit, which shows warnings in
-F9. So Nightcap turns the flag off when a game starts joining and back on when
+F9. So Lightcap turns the flag off when a game starts joining and back on when
 you return to the menus. Roblox reads the flag each time it compiles a script,
 and a game's compiled code is freed when you leave it. Games run with Roblox's
 own per-script choice, the same as without the flag.
@@ -306,7 +306,7 @@ and your value applies everywhere. To keep the interpreter in the menus too:
 ## Frame rate and present mode
 
 `graphics.frame_rate_limit` (default `-1`) leaves Roblox's own in-game
-framerate cap in charge; Nightcap sets no `DFIntTaskSchedulerTargetFps`
+framerate cap in charge; Lightcap sets no `DFIntTaskSchedulerTargetFps`
 override. A fixed value up to 240 forwards that number to the scheduler.
 Roblox stops the scheduler flag at 240, so `unlimited` and higher values write
 `FramerateCap` into Roblox's `GlobalBasicSettings_13.xml` at launch instead
@@ -325,7 +325,7 @@ you cannot see. Lower the in-game cap to your refresh rate first.
 ## Measuring
 
 Shift+F4 in game shows Roblox's own scheduler jobs, with a millisecond cost and
-a percentage for each. It does not show Nightcap's threads — the Vulkan
+a percentage for each. It does not show Lightcap's threads — the Vulkan
 adapter, the ETC2 decode workers, the libc shim — so it is a reading on the
 game, not on the process.
 

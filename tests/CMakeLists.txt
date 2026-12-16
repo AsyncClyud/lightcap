@@ -113,7 +113,7 @@ target_link_libraries(plugins_page_model_test PRIVATE
   GTest::gtest_main
 )
 target_compile_definitions(plugins_page_model_test PRIVATE
-  NIGHTCAP_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/docs/plugins/examples")
+  LIGHTCAP_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/docs/plugins/examples")
 gtest_discover_tests(plugins_page_model_test)
 
 add_executable(sky_pack_test sky_pack_test.cc)
@@ -227,17 +227,17 @@ target_include_directories(android_log_observer_test PRIVATE
 )
 mocktail_apply_compile_options(android_log_observer_test)
 
-foreach(nightcap_test
-    nightcap_release_test
-    nightcap_install_method_test
-    nightcap_self_update_test)
-  add_executable(${nightcap_test} ${nightcap_test}.cc)
-  target_link_libraries(${nightcap_test} PRIVATE
+foreach(lightcap_test
+    lightcap_release_test
+    lightcap_install_method_test
+    lightcap_self_update_test)
+  add_executable(${lightcap_test} ${lightcap_test}.cc)
+  target_link_libraries(${lightcap_test} PRIVATE
     Mocktail::Update
     GTest::gtest_main
   )
-  mocktail_apply_compile_options(${nightcap_test})
-  gtest_discover_tests(${nightcap_test})
+  mocktail_apply_compile_options(${lightcap_test})
+  gtest_discover_tests(${lightcap_test})
 endforeach()
 
 foreach(plugin_test
@@ -250,7 +250,7 @@ foreach(plugin_test
     plugin_wire_test)
   add_executable(${plugin_test} ${plugin_test}.cc)
   target_link_libraries(${plugin_test} PRIVATE
-    Nightcap::PluginCore
+    Lightcap::PluginCore
     GTest::gtest_main
     Threads::Threads
   )
@@ -262,7 +262,7 @@ foreach(plugin_test plugin_fetch_test plugin_files_test)
   add_executable(${plugin_test} ${plugin_test}.cc)
   target_include_directories(${plugin_test} PRIVATE ${PROJECT_SOURCE_DIR}/src)
   target_link_libraries(${plugin_test} PRIVATE
-    Nightcap::PluginHost
+    Lightcap::PluginHost
     GTest::gtest_main
   )
   mocktail_apply_compile_options(${plugin_test})
@@ -270,11 +270,11 @@ foreach(plugin_test plugin_fetch_test plugin_files_test)
 endforeach()
 
 add_executable(plugin_config_test plugin_config_test.cc
-  ${PROJECT_SOURCE_DIR}/src/plugins/nightcap/config_service.cc)
+  ${PROJECT_SOURCE_DIR}/src/plugins/lightcap/config_service.cc)
 target_include_directories(plugin_config_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(plugin_config_test PRIVATE
   Mocktail::SettingsModel
-  Nightcap::PluginHost
+  Lightcap::PluginHost
   GTest::gtest_main
 )
 mocktail_apply_compile_options(plugin_config_test)
@@ -286,16 +286,16 @@ mocktail_apply_compile_options(plugin_quickjs_test)
 gtest_discover_tests(plugin_quickjs_test)
 add_executable(plugin_helper_test plugin_helper_test.cc)
 target_link_libraries(plugin_helper_test PRIVATE
-  Nightcap::PluginCore
+  Lightcap::PluginCore
   GTest::gtest_main
 )
 target_compile_definitions(plugin_helper_test PRIVATE
-  NIGHTCAP_PLUGINS_HELPER="$<TARGET_FILE:nightcap_plugins>")
-add_dependencies(plugin_helper_test nightcap_plugins)
+  LIGHTCAP_PLUGINS_HELPER="$<TARGET_FILE:lightcap_plugins>")
+add_dependencies(plugin_helper_test lightcap_plugins)
 mocktail_apply_compile_options(plugin_helper_test)
 gtest_discover_tests(plugin_helper_test)
 add_executable(game_phase_feed_test game_phase_feed_test.cc
-  ${PROJECT_SOURCE_DIR}/src/plugins/nightcap/game_phase_feed.cc)
+  ${PROJECT_SOURCE_DIR}/src/plugins/lightcap/game_phase_feed.cc)
 target_include_directories(game_phase_feed_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(game_phase_feed_test PRIVATE
   nlohmann_json::nlohmann_json
@@ -315,19 +315,19 @@ add_test(NAME PluginLockdownTest
 add_executable(plugin_host_test plugin_host_test.cc)
 target_include_directories(plugin_host_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(plugin_host_test PRIVATE
-  Nightcap::PluginHost
+  Lightcap::PluginHost
   GTest::gtest_main
 )
 target_compile_definitions(plugin_host_test PRIVATE
-  NIGHTCAP_PLUGINS_HELPER="$<TARGET_FILE:nightcap_plugins>"
-  NIGHTCAP_LOCKDOWN_PROBE="$<TARGET_FILE:plugin_lockdown_probe>"
-  NIGHTCAP_SECRET_FILE="${PROJECT_SOURCE_DIR}/CMakeLists.txt")
-add_dependencies(plugin_host_test nightcap_plugins plugin_lockdown_probe)
+  LIGHTCAP_PLUGINS_HELPER="$<TARGET_FILE:lightcap_plugins>"
+  LIGHTCAP_LOCKDOWN_PROBE="$<TARGET_FILE:plugin_lockdown_probe>"
+  LIGHTCAP_SECRET_FILE="${PROJECT_SOURCE_DIR}/CMakeLists.txt")
+add_dependencies(plugin_host_test lightcap_plugins plugin_lockdown_probe)
 mocktail_apply_compile_options(plugin_host_test)
 gtest_discover_tests(plugin_host_test)
 add_executable(media_watcher_test media_watcher_test.cc)
 target_link_libraries(media_watcher_test PRIVATE
-  nightcap_media_watcher
+  lightcap_media_watcher
   PkgConfig::GIO
   GTest::gtest_main
 )
@@ -336,7 +336,7 @@ gtest_discover_tests(media_watcher_test)
 
 add_executable(panel_renderer_test panel_renderer_test.cc)
 target_link_libraries(panel_renderer_test PRIVATE
-  nightcap_panel_renderer
+  lightcap_panel_renderer
   mocktail_input_runtime
   PkgConfig::LIBPNG
   GTest::gtest_main
@@ -347,14 +347,14 @@ gtest_discover_tests(panel_renderer_test)
 add_executable(plugin_capabilities_test plugin_capabilities_test.cc)
 target_include_directories(plugin_capabilities_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(plugin_capabilities_test PRIVATE
-  Nightcap::PluginHost
+  Lightcap::PluginHost
   GTest::gtest_main
 )
 target_compile_definitions(plugin_capabilities_test PRIVATE
-  NIGHTCAP_PLUGINS_HELPER="$<TARGET_FILE:nightcap_plugins>"
-  NIGHTCAP_ROBLOX_SERVER="${CMAKE_CURRENT_SOURCE_DIR}/plugin_roblox_server.py"
-  NIGHTCAP_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/docs/plugins/examples")
-add_dependencies(plugin_capabilities_test nightcap_plugins)
+  LIGHTCAP_PLUGINS_HELPER="$<TARGET_FILE:lightcap_plugins>"
+  LIGHTCAP_ROBLOX_SERVER="${CMAKE_CURRENT_SOURCE_DIR}/plugin_roblox_server.py"
+  LIGHTCAP_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/docs/plugins/examples")
+add_dependencies(plugin_capabilities_test lightcap_plugins)
 mocktail_apply_compile_options(plugin_capabilities_test)
 gtest_discover_tests(plugin_capabilities_test)
 add_test(NAME PluginEngineImportsTest
@@ -689,7 +689,7 @@ target_link_libraries(supported_launch_policy_test PRIVATE
 # the AppImage's bundled linker.
 add_library(host_icd_dep_fixture SHARED host_icd_dep_fixture.cc)
 set_target_properties(host_icd_dep_fixture PROPERTIES
-  OUTPUT_NAME nightcap_host_icd_dep
+  OUTPUT_NAME lightcap_host_icd_dep
   SOVERSION 1
   LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/host_icd_fixture/deps
 )
@@ -700,8 +700,8 @@ set_target_properties(host_icd_fixture PROPERTIES
   LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/host_icd_fixture/icd
 )
 target_compile_definitions(supported_launch_policy_test PRIVATE
-  "NIGHTCAP_TEST_HOST_ICD=\"$<TARGET_FILE:host_icd_fixture>\""
-  "NIGHTCAP_TEST_HOST_ICD_DEP_DIR=\"$<TARGET_FILE_DIR:host_icd_dep_fixture>\""
+  "LIGHTCAP_TEST_HOST_ICD=\"$<TARGET_FILE:host_icd_fixture>\""
+  "LIGHTCAP_TEST_HOST_ICD_DEP_DIR=\"$<TARGET_FILE_DIR:host_icd_dep_fixture>\""
 )
 add_dependencies(supported_launch_policy_test host_icd_fixture)
 
@@ -1430,7 +1430,7 @@ target_link_libraries(elf_build_id_test PRIVATE
   GTest::gtest_main
 )
 target_compile_definitions(elf_build_id_test PRIVATE
-  "NIGHTCAP_RUNTIME_BINARY=\"$<TARGET_FILE:mocktail>\""
+  "LIGHTCAP_RUNTIME_BINARY=\"$<TARGET_FILE:mocktail>\""
 )
 add_dependencies(elf_build_id_test mocktail)
 
@@ -1919,7 +1919,7 @@ add_test(
   NAME UrlHandlerRegistrationTest.ExplicitPerUserDefault
   COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/url_handler_registration_test.sh
           ${CMAKE_SOURCE_DIR}/scripts/register_url_handler.sh
-          ${CMAKE_SOURCE_DIR}/packaging/io.github.CoderDayton.nightcap.desktop
+          ${CMAKE_SOURCE_DIR}/packaging/io.github.asyncclyud.lightcap.desktop
 )
 
 add_test(

@@ -5,7 +5,7 @@
 
 #include <gtest/gtest.h>
 
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 namespace {
 
 using nlohmann::json;

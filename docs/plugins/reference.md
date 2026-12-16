@@ -32,7 +32,7 @@ is `version` when the plugin has code (an `entry`).
 
 | Key | What it is | Rules |
 | --- | --- | --- |
-| `id` | The plugin's name in code. The folder must have the same name. | 2 to 48 lowercase letters, digits and `-`. Can't start or end with `-`, can't start with `nightcap`, and can't be `data`, `flags` or `prefs`. |
+| `id` | The plugin's name in code. The folder must have the same name. | 2 to 48 lowercase letters, digits and `-`. Can't start or end with `-`, can't start with `lightcap`, and can't be `data`, `flags` or `prefs`. |
 | `name` | The name people see. | Up to 64 characters. |
 | `version` | Your version number. | Like `1.2.0`. Required with an `entry`. |
 | `author`, `description` | Shown to people. | Up to 64 and 300 characters. |
@@ -78,17 +78,17 @@ default, and the log says so.
 
 ## The SDK
 
-Plugins import what they need from `nightcap:plugin`:
+Plugins import what they need from `lightcap:plugin`:
 
 ```js
-import { game, panel, data } from "nightcap:plugin";
+import { game, panel, data } from "lightcap:plugin";
 ```
 
 Every call that needs a permission throws a `PermissionError` without it.
 Bad arguments throw a `TypeError` or a `RequestError` that says what's wrong.
 Most calls return a promise, so use `await`.
 
-`console.log`, `console.warn` and `console.error` write to Nightcap's log as
+`console.log`, `console.warn` and `console.error` write to Lightcap's log as
 `[plugins] <id>: <text>`. `setTimeout` and `setInterval` work as usual.
 
 ### session
@@ -97,13 +97,13 @@ No permission needed.
 
 | Name | What it does |
 | --- | --- |
-| `session.edition` | `"nightcap"` |
-| `session.version` | Nightcap's version. |
-| `session.on("stop", fn)` | Runs `fn` when Nightcap is closing. Save anything you need here. |
+| `session.edition` | `"lightcap"` |
+| `session.version` | Lightcap's version. |
+| `session.on("stop", fn)` | Runs `fn` when Lightcap is closing. Save anything you need here. |
 | `session.on("roblox", fn)` | Runs `fn({ version, versionCode })` with the Roblox build, such as `"2.748.1013"`. |
 | `session.on("ready", fn)` | Runs `fn()` once Roblox has drawn its first frame. Wait for this before showing a panel over the game. |
 
-Plugins start before Nightcap has checked which Roblox build it's running, and
+Plugins start before Lightcap has checked which Roblox build it's running, and
 before Roblox draws anything, so both come as events. Each happens once per
 launch, and a handler added after it happened, even after an `await`, is
 still called with it.
@@ -129,7 +129,7 @@ Needs `account.read`.
 
 ### config
 
-The Nightcap settings that apply while Roblox runs, named by their
+The Lightcap settings that apply while Roblox runs, named by their
 `config.yaml` keys, such as `"overlay.fps"`. Restart-only settings are refused.
 
 | Call | Needs | What it does |
@@ -159,7 +159,7 @@ Spotify first, then any other player that's playing.
 | `media.now()` | `{ player, title, artist, album, playing, positionMs, lengthMs }`, or `null` |
 | `media.on("track", fn)` | Runs `fn(track)` when the song or play state changes. |
 
-Nightcap checks every 2 seconds, and only sends `track` when something besides
+Lightcap checks every 2 seconds, and only sends `track` when something besides
 the position changed. To show a moving clock, add the time since the last
 update to `positionMs` yourself, as the [Now Playing](examples/now-playing/)
 example does.
@@ -188,7 +188,7 @@ Needs `server.read`.
 - `ping` is your ping to the server in milliseconds, the same as the server-info
   HUD shows. It's `null` for the first few seconds in a game.
 - `location` is where the server is, such as `"Frankfurt, Hesse, DE"`, or
-  `null` until it's known. Nightcap asks ipinfo.io once per server, only while
+  `null` until it's known. Lightcap asks ipinfo.io once per server, only while
   a plugin with `server.read` is running or the location popup is on.
 
 For how many people are on the server, use
@@ -208,8 +208,8 @@ one every 5 seconds.
 
 ### presence
 
-Needs `presence.set`. Sets the Discord status that Nightcap shows. Works only
-while Nightcap's own Discord status is off.
+Needs `presence.set`. Sets the Discord status that Lightcap shows. Works only
+while Lightcap's own Discord status is off.
 
 ```js
 await presence.set({ details: "Building a castle", state: "Day 3",
@@ -359,8 +359,8 @@ Besides `events.on`, these arrive through the matching `.on`:
 
 | Event | Listen with | Needs |
 | --- | --- | --- |
-| Nightcap is closing | `session.on("stop", fn)` | |
-| Nightcap knows the Roblox version | `session.on("roblox", fn)` | |
+| Lightcap is closing | `session.on("stop", fn)` | |
+| Lightcap knows the Roblox version | `session.on("roblox", fn)` | |
 | Roblox has drawn its first frame | `session.on("ready", fn)` | |
 | The game phase changed | `game.on("phase", fn)` | `game.read` |
 | The song changed | `media.on("track", fn)` | `media.read` |
@@ -392,7 +392,7 @@ Each plugin gets its own share, so one plugin can't starve another.
 | HUD panels | 2 |
 
 A plugin that goes over memory or run time is stopped. The others keep going.
-If the whole plugin helper crashes, Nightcap restarts it after 2 seconds, and
+If the whole plugin helper crashes, Lightcap restarts it after 2 seconds, and
 waits longer each time, up to a minute.
 
 ## Files on disk

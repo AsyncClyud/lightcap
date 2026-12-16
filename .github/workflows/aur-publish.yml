@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish nightcap and nightcap-bin
+    name: Publish lightcap and lightcap-bin
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: release
@@ -44,18 +44,18 @@ jobs:
           set -Eeuo pipefail
           [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+)*$ ]]
           version="${TAG#v}"
-          archive="nightcap-${version}-1-x86_64.pkg.tar.zst"
-          # nightcap-bin installs this exact release asset.
+          archive="lightcap-${version}-1-x86_64.pkg.tar.zst"
+          # lightcap-bin installs this exact release asset.
           checksum="$(curl -fsSL \
             "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/SHA256SUMS" |
             awk -v f="$archive" '$2 == f || $2 == "*" f {print $1}')"
           [[ "$checksum" =~ ^[0-9a-f]{64}$ ]]
 
           sed -i "s/^pkgver=.*/pkgver=${version}/" \
-            packaging/aur/nightcap/PKGBUILD packaging/aur/nightcap-bin/PKGBUILD
+            packaging/aur/lightcap/PKGBUILD packaging/aur/lightcap-bin/PKGBUILD
           sed -i "s/^sha256sums=('SKIP')$/sha256sums=('${checksum}')/" \
-            packaging/aur/nightcap-bin/PKGBUILD
-          grep -Fqx "sha256sums=('${checksum}')" packaging/aur/nightcap-bin/PKGBUILD
+            packaging/aur/lightcap-bin/PKGBUILD
+          grep -Fqx "sha256sums=('${checksum}')" packaging/aur/lightcap-bin/PKGBUILD
 
           curl -fsSL -o "/tmp/${archive}" \
             "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${archive}"
@@ -64,15 +64,15 @@ jobs:
             sed -n 's/^depend = \(lib[^ ]*\.so=[0-9.]*-64\)$/\1/p')
           (( ${#sonames[@]} > 0 ))
           for soname in "${sonames[@]}"; do
-            sed -i "/^depends=(/a\\  '${soname}'" packaging/aur/nightcap-bin/PKGBUILD
-            grep -Fqx "  '${soname}'" packaging/aur/nightcap-bin/PKGBUILD
+            sed -i "/^depends=(/a\\  '${soname}'" packaging/aur/lightcap-bin/PKGBUILD
+            grep -Fqx "  '${soname}'" packaging/aur/lightcap-bin/PKGBUILD
           done
 
           docker run --rm \
             --volume "$GITHUB_WORKSPACE/packaging/aur:/aur" \
             ghcr.io/archlinux/archlinux:base-devel@sha256:c3953446016873a756fb7814f10087cac1634c127f7302e80c81c512da796d05 bash -Eeuo pipefail -c '
               useradd --create-home builder
-              for package in nightcap nightcap-bin; do
+              for package in lightcap lightcap-bin; do
                 install -d -o builder -g builder "/tmp/${package}"
                 install -o builder -g builder -m 0644 \
                   "/aur/${package}/PKGBUILD" "/tmp/${package}/PKGBUILD"
@@ -82,7 +82,7 @@ jobs:
               done
             '
 
-          for package in nightcap nightcap-bin; do
+          for package in lightcap lightcap-bin; do
             grep -Fqx "pkgver=${version}" "packaging/aur/${package}/PKGBUILD"
             grep -Fqx $'\tpkgver = '"${version}" "packaging/aur/${package}/.SRCINFO"
           done
@@ -110,7 +110,7 @@ jobs:
             > "$ssh_dir/known_hosts"
           export GIT_SSH_COMMAND="ssh -i $ssh_dir/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$ssh_dir/known_hosts -o StrictHostKeyChecking=yes"
 
-          for package in nightcap nightcap-bin; do
+          for package in lightcap lightcap-bin; do
             checkout="$ssh_dir/$package"
             git clone "ssh://aur@aur.archlinux.org/${package}.git" "$checkout"
             cp "packaging/aur/${package}/PKGBUILD" "packaging/aur/${package}/.SRCINFO" \
@@ -121,8 +121,8 @@ jobs:
               continue
             fi
             git -C "$checkout" \
-              -c user.name='Nightcap release' \
-              -c user.email='CoderDayton@users.noreply.github.com' \
+              -c user.name='Lightcap release' \
+              -c user.email='AsyncClyud@users.noreply.github.com' \
               commit --quiet -m "Update to ${VERSION}"
             # The AUR only accepts the master branch.
             git -C "$checkout" push origin HEAD:master

@@ -36,10 +36,10 @@ jobs:
           set -Eeuo pipefail
           case "$CHANNEL" in
             release)
-              echo 'APPIMAGE_NAME=Nightcap-x86_64.AppImage' >>"$GITHUB_ENV"
+              echo 'APPIMAGE_NAME=Lightcap-x86_64.AppImage' >>"$GITHUB_ENV"
               ;;
             nightly)
-              name=Nightcap-nightly-x86_64.AppImage
+              name=Lightcap-nightly-x86_64.AppImage
               echo "APPIMAGE_NAME=$name" >>"$GITHUB_ENV"
               echo "UPINFO=gh-releases-zsync|${GITHUB_REPOSITORY_OWNER}|${GITHUB_REPOSITORY#*/}|continuous|$name.zsync" >>"$GITHUB_ENV"
               ;;
@@ -159,7 +159,7 @@ jobs:
       - name: Upload AppImage
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: Nightcap-AppImage
+          name: Lightcap-AppImage
           path: dist/${{ env.APPIMAGE_NAME }}*
           if-no-files-found: error
           retention-days: 14
@@ -210,7 +210,7 @@ jobs:
               cmake -S . -B build-deb -G Ninja \
                 -DCMAKE_BUILD_TYPE=Release \
                 -DCMAKE_INSTALL_PREFIX=/usr \
-                -DMOCKTAIL_PACKAGE_NAME=nightcap \
+                -DMOCKTAIL_PACKAGE_NAME=lightcap \
                 -DMOCKTAIL_PACKAGE_VERSION="$MOCKTAIL_PACKAGE_VERSION" \
                 -DBUILD_TESTING=OFF
               cmake --build build-deb --parallel 4
@@ -222,7 +222,7 @@ jobs:
       - name: Upload DEB
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: Nightcap-DEB
+          name: Lightcap-DEB
           path: dist/deb/*.deb
           if-no-files-found: error
           retention-days: 14
@@ -276,7 +276,7 @@ jobs:
                 -DCMAKE_BUILD_TYPE=Release \
                 -DCMAKE_INSTALL_PREFIX=/usr \
                 -DCMAKE_INSTALL_LIBDIR=lib \
-                -DMOCKTAIL_PACKAGE_NAME=nightcap \
+                -DMOCKTAIL_PACKAGE_NAME=lightcap \
                 -DMOCKTAIL_PACKAGE_VERSION="$MOCKTAIL_PACKAGE_VERSION" \
                 -DBUILD_TESTING=OFF
               cmake --build build-rpm --parallel 4
@@ -288,7 +288,7 @@ jobs:
       - name: Upload RPM
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: Nightcap-RPM-fc${{ matrix.fedora }}
+          name: Lightcap-RPM-fc${{ matrix.fedora }}
           path: dist/rpm/*.rpm
           if-no-files-found: error
           retention-days: 14
@@ -348,7 +348,7 @@ jobs:
       - name: Upload pacman package
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: Nightcap-Arch
+          name: Lightcap-Arch
           path: dist/arch/*.pkg.tar.zst
           if-no-files-found: error
           retention-days: 14

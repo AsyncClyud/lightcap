@@ -22,8 +22,8 @@ namespace mocktail {
 namespace graphics {
 namespace {
 
-using nightcap_test::ReadFile;
-using nightcap_test::TemporaryDirectory;
+using lightcap_test::ReadFile;
+using lightcap_test::TemporaryDirectory;
 
 nlohmann::json ParseTrace(const std::filesystem::path& path) {
   return nlohmann::json::parse(ReadFile(path));

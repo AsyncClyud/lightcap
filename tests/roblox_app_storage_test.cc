@@ -17,7 +17,7 @@ class RobloxAppStorageTest : public ::testing::Test {
  protected:
   void SetUp() override {
     root_ = std::filesystem::temp_directory_path() /
-            ("nightcap-app-storage-" +
+            ("lightcap-app-storage-" +
              std::to_string(::testing::UnitTest::GetInstance()->random_seed()) +
              "-" + ::testing::UnitTest::GetInstance()
                        ->current_test_info()

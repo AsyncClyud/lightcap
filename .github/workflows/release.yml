@@ -68,7 +68,7 @@ jobs:
       - name: Download packages
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          pattern: 'Nightcap-*'
+          pattern: 'Lightcap-*'
           merge-multiple: true
           path: release
 
@@ -76,16 +76,16 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_SIGNING_KEY: ${{ secrets.NIGHTCAP_RELEASE_SIGNING_KEY }}
+          RELEASE_SIGNING_KEY: ${{ secrets.LIGHTCAP_RELEASE_SIGNING_KEY }}
         run: |
           set -Eeuo pipefail
           tag="${GITHUB_REF_NAME}"
           # An unmatched glob would otherwise reach sha256sum and gh as its own
           # literal text, so every package pattern has to match before upload.
           shopt -s nullglob
-          test -s release/Nightcap-x86_64.AppImage
-          test -s release/Nightcap-x86_64.flatpak
-          assets=(Nightcap-x86_64.AppImage Nightcap-x86_64.flatpak)
+          test -s release/Lightcap-x86_64.AppImage
+          test -s release/Lightcap-x86_64.flatpak
+          assets=(Lightcap-x86_64.AppImage Lightcap-x86_64.flatpak)
           for glob in '*.deb' '*.rpm' '*.pkg.tar.zst'; do
             matched=(release/$glob)
             if [[ ${#matched[@]} -eq 0 ]]; then
@@ -103,40 +103,40 @@ jobs:
             sha256sum "${assets[@]}" > SHA256SUMS
           )
           uploads+=(release/SHA256SUMS)
-          # Nightcap installs a release only when this signature checks out
+          # Lightcap installs a release only when this signature checks out
           # against the key built into it. The tag is signed with the sums so
           # an old release's files cannot be republished under a newer tag.
-          public_key=packaging/release/nightcap-release.pub
+          public_key=packaging/release/lightcap-release.pub
           if [[ -n "${RELEASE_SIGNING_KEY}" ]]; then
             key_file="$(mktemp -p "${RUNNER_TEMP}")"
             signed="$(mktemp -p "${RUNNER_TEMP}")"
             trap 'rm -f -- "${key_file}" "${signed}"' EXIT
             printf '%s\n' "${RELEASE_SIGNING_KEY}" > "${key_file}"
-            { printf 'nightcap %s\n' "$tag"; cat release/SHA256SUMS; } > "${signed}"
+            { printf 'lightcap %s\n' "$tag"; cat release/SHA256SUMS; } > "${signed}"
             openssl pkeyutl -sign -inkey "${key_file}" -rawin \
               -in "${signed}" -out release/SHA256SUMS.sig
             openssl pkeyutl -verify -pubin -inkey "${public_key}" -rawin \
               -in "${signed}" -sigfile release/SHA256SUMS.sig
             uploads+=(release/SHA256SUMS.sig)
           elif [[ -f "${public_key}" ]]; then
-            echo "::error::NIGHTCAP_RELEASE_SIGNING_KEY is not set; Nightcap only installs signed releases"
+            echo "::error::LIGHTCAP_RELEASE_SIGNING_KEY is not set; Lightcap only installs signed releases"
             exit 1
           fi
           ./scripts/release_notes.sh "$tag" > release/notes.md
-          # A new release stays a draft until every file is up: Nightcap caches
+          # A new release stays a draft until every file is up: Lightcap caches
           # the latest release's file list for 6 hours.
           if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft \
-              --title "Nightcap $tag" --notes-file release/notes.md ||
+              --title "Lightcap $tag" --notes-file release/notes.md ||
               gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null
           fi
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" \
-            --title "Nightcap $tag" --notes-file release/notes.md
+            --title "Lightcap $tag" --notes-file release/notes.md
           gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber \
             "${uploads[@]}"
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
 
-  # nightcap-bin downloads the pacman package from the release page, so this
+  # lightcap-bin downloads the pacman package from the release page, so this
   # waits for the upload.
   aur:
     name: Publish AUR packages

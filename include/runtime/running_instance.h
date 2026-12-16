@@ -27,13 +27,13 @@ std::optional<pid_t> FindFlockHolder(std::string_view proc_locks,
 
 struct RunningInstance {
   bool running = false;
-  // 0 when Nightcap runs but this process cannot see it.
+  // 0 when Lightcap runs but this process cannot see it.
   pid_t pid = 0;
 };
 
 RunningInstance FindRunningInstance(const std::filesystem::path& lock_file);
 
-// SIGTERM reaches Nightcap as SDL_EVENT_QUIT, the same as closing its window.
+// SIGTERM reaches Lightcap as SDL_EVENT_QUIT, the same as closing its window.
 bool StopRunningInstance(const std::filesystem::path& lock_file,
                          std::chrono::milliseconds timeout,
                          std::string* error);
@@ -46,7 +46,7 @@ struct LaunchCommand {
   std::filesystem::path working_directory;
 };
 
-// The arguments in /proc/<pid>/cmdline. Nightcap zeroes a join link after
+// The arguments in /proc/<pid>/cmdline. Lightcap zeroes a join link after
 // reading it, since the link holds a one-time login ticket, so the zeroed
 // argument is dropped along with a --launch-uri or --launch-request-json
 // left without it.
@@ -63,10 +63,10 @@ std::optional<LaunchCommand> ReadLaunchCommand(pid_t pid);
 bool StartDetached(const std::filesystem::path& program, std::string* error,
                    const LaunchCommand& command = {});
 
-// Closes the running Nightcap and starts `program` with its arguments,
+// Closes the running Lightcap and starts `program` with its arguments,
 // environment and working directory. Nothing is closed when its launch
 // cannot be read, since it could not be started the same way again. A
-// Nightcap that does not close within `timeout` may still close later.
+// Lightcap that does not close within `timeout` may still close later.
 bool RestartRunningInstance(const std::filesystem::path& lock_file,
                             const std::filesystem::path& program,
                             std::chrono::milliseconds timeout,

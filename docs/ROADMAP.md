@@ -1,6 +1,6 @@
-# Nightcap roadmap
+# Lightcap roadmap
 
-What Nightcap is working toward, in priority order. Items move to
+What Lightcap is working toward, in priority order. Items move to
 [Shipped](#shipped) when they land on `main`. Open an issue to propose a
 change to this list.
 
@@ -16,7 +16,7 @@ Overrides would then draw at the original texture's size.
 - Settings window, from the app menu or `mocktail --settings`: graphics,
 input, performance, audio, and Discord options, and a text editor for
 `fflags.json`. It edits the same `config.yaml`, keeps your comments, and
-does not save a value Nightcap could not start with. Overlay changes apply
+does not save a value Lightcap could not start with. Overlay changes apply
 at once; the rest apply on the next launch.
 - Lower input latency: frames are presented as soon as they are ready.
 - Controllers hot-plug without a restart, and a pad that is unplugged mid-game
@@ -48,7 +48,7 @@ the [changelog](../CHANGELOG.md) for the numbers.
 - The host main thread rests between engine polls instead of spinning, and
 GameMode's core pinning is released, so Roblox's workers spread across
 every core. See [PERFORMANCE.md](PERFORMANCE.md).
-- Own app ID `io.github.CoderDayton.nightcap`, so Nightcap installs next to
+- Own app ID `io.github.asyncclyud.lightcap`, so Lightcap installs next to
 upstream.
 - AppImage and signed Flatpak releases on every `v*` tag, with the Flatpak
 repo on GitHub Pages.

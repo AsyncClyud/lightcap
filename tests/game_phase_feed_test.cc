@@ -1,4 +1,4 @@
-#include "plugins/nightcap/game_phase_feed.h"
+#include "plugins/lightcap/game_phase_feed.h"
 
 #include <gtest/gtest.h>
 
@@ -9,7 +9,7 @@
 #include <thread>
 #include <vector>
 
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 namespace {
 
 using namespace std::chrono_literals;

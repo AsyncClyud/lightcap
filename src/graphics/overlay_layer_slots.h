@@ -1,5 +1,5 @@
-#ifndef NIGHTCAP_GRAPHICS_OVERLAY_LAYER_SLOTS_H_
-#define NIGHTCAP_GRAPHICS_OVERLAY_LAYER_SLOTS_H_
+#ifndef LIGHTCAP_GRAPHICS_OVERLAY_LAYER_SLOTS_H_
+#define LIGHTCAP_GRAPHICS_OVERLAY_LAYER_SLOTS_H_
 
 #include <array>
 #include <cstdint>
@@ -8,18 +8,18 @@
 
 namespace mocktail::graphics {
 
-using OverlaySlots = std::array<std::uint32_t, kNightcapTextOverlayMaxLayers>;
+using OverlaySlots = std::array<std::uint32_t, kLightcapTextOverlayMaxLayers>;
 
 // A layer keeps the slot already holding its revision, so reordering layers
 // never re-uploads; new revisions take the slots nothing this frame holds.
 // `held` is each slot's cached revision (0 when empty).
 inline OverlaySlots AssignOverlaySlots(
-    const std::array<std::uint64_t, kNightcapTextOverlayMaxLayers>& held,
+    const std::array<std::uint64_t, kLightcapTextOverlayMaxLayers>& held,
     const MocktailTextOverlayFrameInfo* frames, std::uint32_t count) {
-  constexpr std::uint32_t kNone = kNightcapTextOverlayMaxLayers;
+  constexpr std::uint32_t kNone = kLightcapTextOverlayMaxLayers;
   OverlaySlots slots;
   slots.fill(kNone);
-  std::array<bool, kNightcapTextOverlayMaxLayers> taken{};
+  std::array<bool, kLightcapTextOverlayMaxLayers> taken{};
   for (std::uint32_t i = 0; i < count; ++i) {
     for (std::uint32_t slot = 0; slot < kNone; ++slot) {
       if (!taken[slot] && held[slot] != 0 && held[slot] == frames[i].revision) {

@@ -1,5 +1,5 @@
-#ifndef NIGHTCAP_TESTS_PLUGIN_TLS_SERVER_H_
-#define NIGHTCAP_TESTS_PLUGIN_TLS_SERVER_H_
+#ifndef LIGHTCAP_TESTS_PLUGIN_TLS_SERVER_H_
+#define LIGHTCAP_TESTS_PLUGIN_TLS_SERVER_H_
 
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -18,7 +18,7 @@
 
 extern char** environ;
 
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 
 // A local TLS server: openssl s_server -www answers any GET with a page.
 // Given a Python script, that runs instead, as: script cert key port.
@@ -34,7 +34,7 @@ class TlsServer {
     const std::string make =
         "openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 "
         "-nodes -days 1 -subj /CN=localhost "
-        "-addext subjectAltName=DNS:localhost,DNS:api.nightcap.test,"
+        "-addext subjectAltName=DNS:localhost,DNS:api.lightcap.test,"
         "DNS:users.roblox.com,DNS:friends.roblox.com,DNS:presence.roblox.com,"
         "DNS:games.roblox.com,DNS:thumbnails.roblox.com,DNS:groups.roblox.com "
         "-keyout '" + key.string() + "' -out '" + cert_.string() +

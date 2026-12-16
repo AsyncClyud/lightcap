@@ -1,18 +1,18 @@
-// Whether the browser's Roblox links open Nightcap. Read from and written to
+// Whether the browser's Roblox links open Lightcap. Read from and written to
 // the desktop's default apps, never config.yaml.
-#ifndef NIGHTCAP_UI_LINK_HANDLER_H_
-#define NIGHTCAP_UI_LINK_HANDLER_H_
+#ifndef LIGHTCAP_UI_LINK_HANDLER_H_
+#define LIGHTCAP_UI_LINK_HANDLER_H_
 
 #include <filesystem>
 #include <string_view>
 
 #include "mocktail/status.h"
 
-namespace nightcap::ui {
+namespace lightcap::ui {
 
 inline constexpr std::string_view kRobloxLinksKey = "roblox_links";
 inline constexpr std::string_view kDesktopEntry =
-    "io.github.CoderDayton.nightcap.desktop";
+    "io.github.asyncclyud.lightcap.desktop";
 
 // False in the Flatpak, whose defaults the desktop never reads.
 bool CanChangeLinkHandler();
@@ -27,6 +27,6 @@ bool ShouldAskAboutLinks(const std::filesystem::path& marker,
                          std::string_view desktop_entry = kDesktopEntry);
 bool RememberLinksAsked(const std::filesystem::path& marker);
 
-}  // namespace nightcap::ui
+}  // namespace lightcap::ui
 
-#endif  // NIGHTCAP_UI_LINK_HANDLER_H_
+#endif  // LIGHTCAP_UI_LINK_HANDLER_H_

@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace nightcap::session {
+namespace lightcap::session {
 namespace {
 
 namespace fs = std::filesystem;
@@ -48,7 +48,7 @@ class ServerHistoryTest : public ::testing::Test {
  protected:
   void SetUp() override {
     std::string pattern =
-        (fs::temp_directory_path() / "nightcap-servers-XXXXXX").string();
+        (fs::temp_directory_path() / "lightcap-servers-XXXXXX").string();
     ASSERT_NE(::mkdtemp(pattern.data()), nullptr);
     root_ = pattern;
     file_ = ServerHistoryFile(root_ / "state");
@@ -423,4 +423,4 @@ TEST_F(ServerHistoryRecorderTest, KeepingNoneSavesNothingAndEmptiesTheList) {
 }
 
 }  // namespace
-}  // namespace nightcap::session
+}  // namespace lightcap::session

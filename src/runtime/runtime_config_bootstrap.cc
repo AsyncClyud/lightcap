@@ -59,8 +59,8 @@ launcher:
   open_game_directly: false
   # Up to 4 setting keys, comma-separated: the quick settings on the launcher's Home.
   # quick_settings: graphics.frame_rate_limit,overlay.fps
-  # String (default: nightcap): Home's banner. nightcap, off, or custom.
-  home_background: nightcap
+  # String (default: lightcap): Home's banner. lightcap, off, or custom.
+  home_background: lightcap
   # home_background_image: /home/you/Pictures/dusk.jpg
   # Integer 50-100 (default: 100): the launcher window's opacity in percent.
   window_opacity: 100
@@ -177,7 +177,7 @@ integrations:
     # or ~/.config/Fleasion/proxy_ca/ca.crt. Never select ca.key.
     # ca_certificate: /home/user/.config/Fleasion/proxy_ca/ca.crt
   discord_rpc:
-    # Boolean (default: true): publish Nightcap activity to Discord Desktop.
+    # Boolean (default: true): publish Lightcap activity to Discord Desktop.
     # This never signs in to Discord and never reads an account token.
     enabled: true
     # Boolean (default: true): show the current Roblox experience name.
@@ -210,9 +210,9 @@ integrations:
     #   large_text: "{place_name}"
     #   small: roblox_small
     #   small_text: Roblox
-    # nightcap (default) or roblox: which Discord app shows your activity.
+    # lightcap (default) or roblox: which Discord app shows your activity.
     # Roblox's app has no asset keys, so only image URLs show with it.
-    # app: nightcap
+    # app: lightcap
     # Advanced: your own Discord application. It replaces app.
     # application_id: 123456789012345678
 
@@ -254,11 +254,11 @@ updates:
   # accepted values resolve the provider chain, which currently starts with
   # APKPure. Supported values: auto, apk-pure.
   source: apk-pure
-  # String (default: auto): Nightcap's own updates. auto checks GitHub at
+  # String (default: auto): Lightcap's own updates. auto checks GitHub at
   # most every 6 hours and an AppImage installs a new release by itself;
   # notify only checks; off never asks GitHub. A Roblox build that needs
-  # a newer Nightcap still shows the update dialog.
-  nightcap: auto
+  # a newer Lightcap still shows the update dialog.
+  lightcap: auto
 )yaml";
 
 std::string ErrorMessage(std::string_view action, int error_number) {

@@ -193,7 +193,7 @@ void ForgetLauncherLink() {
   g_launcher_link.clear();
 }
 
-void RestartNightcap(bool after_ota_patches) {
+void RestartLightcap(bool after_ota_patches) {
   std::optional<LaunchCommand> command = ReadLaunchCommand(getpid());
   if (!command.has_value() || command->environment.empty()) {
     std::cerr << "  [runtime] cannot read this launch, so no restart\n";
@@ -219,7 +219,7 @@ void RestartNightcap(bool after_ota_patches) {
   if (g_signed_out_restart) {
     environment.push_back(signed_out_prefix + "1");
   }
-  nightcap::launcher::AddSkipLauncher(&environment, nullptr);
+  lightcap::launcher::AddSkipLauncher(&environment, nullptr);
   std::cout.flush();
   std::cerr.flush();
   std::string error;

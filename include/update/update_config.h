@@ -11,7 +11,7 @@ struct UpdateConfig {
   bool automatic = true;
   std::string source = "apk-pure";
   // auto, notify or off.
-  std::string nightcap = "auto";
+  std::string lightcap = "auto";
 };
 
 struct UpdateConfigResult {

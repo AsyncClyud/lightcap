@@ -51,10 +51,10 @@
 
             desktopItems = [
               (pkgs.makeDesktopItem {
-                name = "Nightcap";
+                name = "Lightcap";
                 exec = "mocktail";
-                icon = "io.github.CoderDayton.nightcap";
-                desktopName = "Nightcap";
+                icon = "io.github.asyncclyud.lightcap";
+                desktopName = "Lightcap";
                 comment = "Experimental Roblox compatibility runtime for Linux and FreeBSD";
                 categories = [ "Game" ];
               })

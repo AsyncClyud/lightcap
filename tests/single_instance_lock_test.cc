@@ -23,7 +23,7 @@ namespace mocktail {
 namespace runtime {
 namespace {
 
-using nightcap_test::MapEnvironment;
+using lightcap_test::MapEnvironment;
 
 constexpr char kNamespaceProbeDescriptor[] =
     "MOCKTAIL_TEST_NAMESPACE_PROBE_DESCRIPTOR";

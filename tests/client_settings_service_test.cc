@@ -14,9 +14,9 @@ namespace mocktail {
 namespace services {
 namespace {
 
-using nightcap_test::ReadFile;
-using nightcap_test::TemporaryDirectory;
-using nightcap_test::WriteFile;
+using lightcap_test::ReadFile;
+using lightcap_test::TemporaryDirectory;
+using lightcap_test::WriteFile;
 
 class FakeHttpClient final : public HttpClient {
  public:

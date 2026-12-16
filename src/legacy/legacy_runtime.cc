@@ -70,7 +70,7 @@
 #include "runtime/display_size.h"
 #include "runtime/environment.h"
 #include "runtime/discord_rpc.h"
-#include "plugins/nightcap/nightcap_plugins.h"
+#include "plugins/lightcap/lightcap_plugins.h"
 #include "runtime/failure_dialog.h"
 #include "runtime/server_history_recorder.h"
 #include "runtime/server_info_overlay.h"
@@ -4754,15 +4754,15 @@ int mocktail::legacy::Run(const runtime::CommandLineOptions& options,
   if (!runtime_config.headless()) {
     server_info.Start();
   }
-  nightcap::session::ServerHistoryRecorder::Options server_history_options;
+  lightcap::session::ServerHistoryRecorder::Options server_history_options;
   server_history_options.file =
-      nightcap::session::ServerHistoryFile(CurrentRuntimePaths().state_root());
+      lightcap::session::ServerHistoryFile(CurrentRuntimePaths().state_root());
   server_history_options.keep =
       static_cast<std::size_t>(runtime_config.server_history());
-  nightcap::session::ServerHistoryRecorder server_history(
+  lightcap::session::ServerHistoryRecorder server_history(
       std::move(server_history_options));
   server_history.Start();
-  nightcap::plugins::NightcapPlugins plugins(
+  lightcap::plugins::LightcapPlugins plugins(
       process_environment, CurrentRuntimePaths().config_root(),
       CurrentRuntimePaths().config_file(), CurrentRuntimePaths().data_root(),
       dependencies.account_identity().user_id, discord_rpc, server_monitor);
@@ -5267,11 +5267,11 @@ int mocktail::legacy::Run(const runtime::CommandLineOptions& options,
         bionic_vulkan_adapter_handle = h;
       }
     } else if (std::strcmp(name, "libvulkan.so") == 0) {
-      std::cerr << "[FATAL] Nightcap's Vulkan adapter could not load: "
+      std::cerr << "[FATAL] Lightcap's Vulkan adapter could not load: "
                 << ::dlerror()
                 << ". A system library it needs is missing or newer than "
-                   "the one Nightcap was built against; update or rebuild "
-                   "Nightcap, or switch the renderer to OpenGL.\n";
+                   "the one Lightcap was built against; update or rebuild "
+                   "Lightcap, or switch the renderer to OpenGL.\n";
       return EXIT_FAILURE;
     } else {
       std::cerr << "  [warn]  Could not preload " << name

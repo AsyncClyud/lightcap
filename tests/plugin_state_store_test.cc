@@ -10,7 +10,7 @@
 
 #include <gtest/gtest.h>
 
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 namespace {
 
 class PluginStateStoreTest : public testing::Test {
@@ -186,4 +186,4 @@ TEST_F(PluginStateStoreTest, ConcurrentUpdatesAreNotLost) {
 }
 
 }  // namespace
-}  // namespace nightcap::plugins
+}  // namespace lightcap::plugins

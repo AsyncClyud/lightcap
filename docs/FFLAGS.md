@@ -1,6 +1,6 @@
 # FFlags guide
 
-FFlags are hidden Roblox settings. You don't need them to play; Nightcap
+FFlags are hidden Roblox settings. You don't need them to play; Lightcap
 already picks good values. Use them for things the menus don't offer, like
 an FPS counter or no grass.
 
@@ -9,7 +9,7 @@ an FPS counter or no grass.
 - [Leave these alone](#leave-these-alone)
 - [Flags that no longer work](#flags-that-no-longer-work)
 - [Big flag lists](#big-flag-lists)
-- [Flags Nightcap sets](#flags-nightcap-sets)
+- [Flags Lightcap sets](#flags-lightcap-sets)
 - [Something broke](#something-broke)
 
 ## Quick start
@@ -19,11 +19,11 @@ an FPS counter or no grass.
    | Install | File |
    |---|---|
    | AppImage, AUR, DEB, RPM, pacman, source | `~/.config/mocktail/fflags.json` |
-   | Flatpak | `~/.var/app/io.github.CoderDayton.nightcap/config/mocktail/fflags.json` |
+   | Flatpak | `~/.var/app/io.github.asyncclyud.lightcap/config/mocktail/fflags.json` |
 
    Or use **Advanced → FFlag overrides** in the settings window
    (`mocktail --settings`, or
-   `flatpak run io.github.CoderDayton.nightcap --settings`).
+   `flatpak run io.github.asyncclyud.lightcap --settings`).
 
 2. Add flags:
 
@@ -37,7 +37,7 @@ an FPS counter or no grass.
 
    Commas go after every line except the last. Names are case-sensitive.
 
-3. Restart Nightcap.
+3. Restart Lightcap.
 
 **Values:** `FFlag`/`DFFlag` take `true` or `false`. `FInt`/`DFInt` take a
 whole number. `FString`/`DFString` take text in quotes. Decimals aren't
@@ -50,8 +50,8 @@ that isn't shown has a typo or no longer exists.
 
 ## Recommended flags
 
-All of these exist in the Roblox version Nightcap runs (2.749). Each was
-started in Nightcap on 2.748 to check that it loads cleanly. In-game effects
+All of these exist in the Roblox version Lightcap runs (2.749). Each was
+started in Lightcap on 2.748 to check that it loads cleanly. In-game effects
 weren't tested.
 
 ✅ safe for most people · ⚠️ only in the case shown · ❌ don't
@@ -102,7 +102,7 @@ On a weak PC, also add:
 | `DFFlagEnableMeshPreloading`, `DFFlagEnableTexturePreloading`, `DFFlagEnableSoundPreloading` | Loads what a game asks for up front. Less pop-in, longer loading, more RAM. | ⚠️ 16 GB RAM or more |
 | `DFIntAnimationLodThrottleMaxFramesToSkip` | `0` stops far animations skipping frames. Default `8`. Costs CPU. | ⚠️ Strong CPUs |
 | `DFIntMaxFrameBufferSize` | Frames queued ahead. Causes stutter or input lag. | ❌ |
-| `DFIntTaskSchedulerTargetFps` | Frame rate limit. A different value stops Nightcap starting. | ❌ Use **Frame rate limit** in settings |
+| `DFIntTaskSchedulerTargetFps` | Frame rate limit. A different value stops Lightcap starting. | ❌ Use **Frame rate limit** in settings |
 
 ### Menus and sound
 
@@ -144,7 +144,7 @@ advantage, like camera zoom or desync, can count as cheating.
 - **Camera:** `FIntCameraMaxZoomDistance`, `FIntCameraFarZPlane`.
 - **Hiding game UI:** `DFIntCanHideGuiGroupId`.
 - **CPU threads:** `FIntTaskSchedulerThreadMin`, `TaskSchedulerJob…Threads`,
-  `RuntimeConcurrency`. Nightcap already sets these for your CPU.
+  `RuntimeConcurrency`. Lightcap already sets these for your CPU.
 - **Huge memory values** like `DFIntMemCacheMaxCapacityMB` set to
   `2147483647`. They eat RAM. `DFIntAssetPreloading` doesn't preload
   anything; Roblox treats it as a logging setting.
@@ -167,7 +167,7 @@ Common in older guides, gone by 2.748. Delete them:
 `DFFlagTextureQualityOverrideEnabled`, `DFIntTextureQualityOverride`,
 `DFIntAnimatorThrottleMaxFramesToSkip`, `FFlagFastGPULightCulling3`.
 
-Nightcap already blocks crash reports and error logs, so the telemetry flags
+Lightcap already blocks crash reports and error logs, so the telemetry flags
 aren't needed.
 
 ## Big flag lists
@@ -184,7 +184,7 @@ Long "FPS boost" lists get passed around. We checked a large one against
 The useful ones from that list are in the tables above. Add flags one at a
 time so you know which one broke something.
 
-## Flags Nightcap sets
+## Flags Lightcap sets
 
 You don't need to set these.
 
@@ -204,13 +204,13 @@ You don't need to set these.
   Setting it yourself applies your value everywhere. See
   [PERFORMANCE.md](PERFORMANCE.md#native-code-in-the-menus).
 
-**Must match, or Nightcap won't start:**
+**Must match, or Lightcap won't start:**
 
 | Flag | Required value |
 |---|---|
 | `DFIntTaskSchedulerTargetFps` | your frame rate limit, when it's 240 or lower |
 | `FFlagGameBasicSettingsFramerateCap5` | `true` |
-| `FStringAppConfigurationOverrideAppPolicy` | Nightcap's own value |
+| `FStringAppConfigurationOverrideAppPolicy` | Lightcap's own value |
 
 **Always set, your value is ignored:**
 
@@ -222,7 +222,7 @@ You don't need to set these.
 - `DFFlagVoiceChatSkipPermissionCheckForTests` = `false`, so voice chat asks
   for the microphone.
 - `FFlagDebugUseWebRtcAudioDevices`, `FFlagRemoteAudioDeviceSync` = `false`
-  when Nightcap lists your microphones in Roblox's audio menu.
+  when Lightcap lists your microphones in Roblox's audio menu.
 
 **For scripts:** `MOCKTAIL_CLIENT_SETTINGS_OVERRIDES_JSON` takes the same
 JSON for one run and wins over `fflags.json`. With `XDG_CONFIG_HOME` set, the
@@ -233,13 +233,13 @@ file is `$XDG_CONFIG_HOME/mocktail/fflags.json`.
 - **`[FATAL] Cannot load FFlag overrides`:** the file has a typo, like a
   missing comma or a decimal. The line says where.
 - **`[FATAL] Cannot apply runtime client-settings policy`:** a
-  [must match](#flags-nightcap-sets) flag has the wrong value. Remove it.
+  [must match](#flags-lightcap-sets) flag has the wrong value. Remove it.
 - **A game looks or runs wrong:** remove flags one at a time.
 - **Start over:** delete `fflags.json` or set it to `{}`.
 
 Logs: **Settings → About → Copy Log**, or the newest file in
 `~/.local/state/mocktail/logs/sessions/` (Flatpak:
-`~/.var/app/io.github.CoderDayton.nightcap/.local/state/mocktail/logs/sessions/`).
+`~/.var/app/io.github.asyncclyud.lightcap/.local/state/mocktail/logs/sessions/`).
 They show how many flags loaded:
 
 ```text

@@ -25,7 +25,7 @@ struct LinuxulatorHomeHost {
 
 // FreeBSD's Linuxulator creates files under /compat/linux whenever the parent
 // directory exists there, even if the file already exists in the real home.
-// A separate /compat/linux copy of the home therefore splits Nightcap's data
+// A separate /compat/linux copy of the home therefore splits Lightcap's data
 // between two trees. Returns that copy, unless it is a symlink to the real home
 // or the real home is nullfs-mounted over it (or over a parent).
 std::optional<std::string> FindLinuxulatorShadowHome(

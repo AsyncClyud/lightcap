@@ -316,10 +316,10 @@ void SilenceChildOutput() {
 }
 
 #if defined(__x86_64__)
-#define NIGHTCAP_LIBRARY_TRIPLET "x86_64-linux-gnu"
+#define LIGHTCAP_LIBRARY_TRIPLET "x86_64-linux-gnu"
 constexpr std::uint16_t kElfMachine = EM_X86_64;
 #elif defined(__aarch64__)
-#define NIGHTCAP_LIBRARY_TRIPLET "aarch64-linux-gnu"
+#define LIGHTCAP_LIBRARY_TRIPLET "aarch64-linux-gnu"
 constexpr std::uint16_t kElfMachine = EM_AARCH64;
 #else
 #error "unsupported architecture"
@@ -328,8 +328,8 @@ constexpr std::uint16_t kElfMachine = EM_AARCH64;
 constexpr const char* kHostLibraryDirectories[] = {
     "/lib64",
     "/usr/lib64",
-    "/lib/" NIGHTCAP_LIBRARY_TRIPLET,
-    "/usr/lib/" NIGHTCAP_LIBRARY_TRIPLET,
+    "/lib/" LIGHTCAP_LIBRARY_TRIPLET,
+    "/usr/lib/" LIGHTCAP_LIBRARY_TRIPLET,
     "/lib",
     "/usr/lib",
 };

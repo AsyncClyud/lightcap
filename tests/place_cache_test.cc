@@ -7,7 +7,7 @@
 #include <fstream>
 #include <string>
 
-namespace nightcap::places {
+namespace lightcap::places {
 namespace {
 
 const std::string kPng = std::string("\x89PNG\r\n\x1a\n", 8) + "rest-of-image";
@@ -16,7 +16,7 @@ class PlaceCacheTest : public ::testing::Test {
  protected:
   void SetUp() override {
     dir_ = std::filesystem::temp_directory_path() /
-           ("nightcap-place-cache-" + std::to_string(getpid()));
+           ("lightcap-place-cache-" + std::to_string(getpid()));
     std::filesystem::remove_all(dir_);
   }
   void TearDown() override { std::filesystem::remove_all(dir_); }
@@ -89,4 +89,4 @@ TEST_F(PlaceCacheTest, ABrokenEntryCountsAsMissing) {
 }
 
 }  // namespace
-}  // namespace nightcap::places
+}  // namespace lightcap::places

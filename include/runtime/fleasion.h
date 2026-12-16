@@ -33,7 +33,7 @@ bool FleasionProxyReachable(int port, int timeout_ms);
 
 // Whether Sober is deployed in the system or user Flatpak installation.
 // On Linux, Fleasion's Env Proxy mode refuses to start without it. Unknown
-// inside Nightcap's own Flatpak, which cannot see the host's installations.
+// inside Lightcap's own Flatpak, which cannot see the host's installations.
 std::optional<bool> SoberInstalled(
     const Environment& environment, const std::filesystem::path& home,
     const std::filesystem::path& system_flatpak = "/var/lib/flatpak");

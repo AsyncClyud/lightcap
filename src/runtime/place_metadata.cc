@@ -8,7 +8,7 @@
 #include "runtime/https_json.h"
 #include "runtime/roblox_universe.h"
 
-namespace nightcap::places {
+namespace lightcap::places {
 
 using Json = nlohmann::json;
 
@@ -80,4 +80,4 @@ PlaceMetadata ResolvePlaceMetadata(std::int64_t place_id,
   return metadata;
 }
 
-}  // namespace nightcap::places
+}  // namespace lightcap::places

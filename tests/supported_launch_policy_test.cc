@@ -19,7 +19,7 @@ namespace mocktail {
 namespace runtime {
 namespace {
 
-using nightcap_test::WriteFile;
+using lightcap_test::WriteFile;
 
 int RunPolicyProbe(bool interactive, bool explicit_override) {
   for (const char* name :
@@ -424,7 +424,7 @@ TEST(GraphicsLaunchPolicyTest, UserPinnedDriversAreNotFiltered) {
 
 std::filesystem::path MakeTempDir() {
   std::string pattern =
-      (std::filesystem::temp_directory_path() / "nightcap-icd-XXXXXX").string();
+      (std::filesystem::temp_directory_path() / "lightcap-icd-XXXXXX").string();
   const char* made = mkdtemp(pattern.data());
   return made != nullptr ? std::filesystem::path(made)
                          : std::filesystem::path();
@@ -474,21 +474,21 @@ TEST(HostIcdLibraryTest, IcdManifestLibraryResolvesRelativePaths) {
 }
 
 TEST(HostIcdLibraryTest, DriverWithAHiddenDependencyFailsWithoutHostDirs) {
-  const HostIcdLoad load = ResolveHostIcdLibrary(NIGHTCAP_TEST_HOST_ICD, {});
+  const HostIcdLoad load = ResolveHostIcdLibrary(LIGHTCAP_TEST_HOST_ICD, {});
   EXPECT_EQ(load.outcome, HostIcdLoad::Outcome::kFails);
-  EXPECT_NE(load.error.find("libnightcap_host_icd_dep.so.1"),
+  EXPECT_NE(load.error.find("liblightcap_host_icd_dep.so.1"),
             std::string::npos)
       << load.error;
 }
 
 TEST(HostIcdLibraryTest, DriverLoadsAfterPreloadingItsHostDependency) {
   const HostIcdLoad load = ResolveHostIcdLibrary(
-      NIGHTCAP_TEST_HOST_ICD,
-      {"/nonexistent", NIGHTCAP_TEST_HOST_ICD_DEP_DIR});
+      LIGHTCAP_TEST_HOST_ICD,
+      {"/nonexistent", LIGHTCAP_TEST_HOST_ICD_DEP_DIR});
   ASSERT_EQ(load.outcome, HostIcdLoad::Outcome::kLoads) << load.error;
   ASSERT_EQ(load.preloads.size(), 1U);
-  EXPECT_EQ(load.preloads[0], std::string(NIGHTCAP_TEST_HOST_ICD_DEP_DIR) +
-                                  "/libnightcap_host_icd_dep.so.1");
+  EXPECT_EQ(load.preloads[0], std::string(LIGHTCAP_TEST_HOST_ICD_DEP_DIR) +
+                                  "/liblightcap_host_icd_dep.so.1");
 }
 
 TEST(HostIcdLibraryTest, PreloadsLetTheDriverLoadInThisProcess) {
@@ -497,9 +497,9 @@ TEST(HostIcdLibraryTest, PreloadsLetTheDriverLoadInThisProcess) {
   ASSERT_GE(child, 0);
   if (child == 0) {
     const HostIcdLoad load = ResolveHostIcdLibrary(
-        NIGHTCAP_TEST_HOST_ICD, {NIGHTCAP_TEST_HOST_ICD_DEP_DIR});
+        LIGHTCAP_TEST_HOST_ICD, {LIGHTCAP_TEST_HOST_ICD_DEP_DIR});
     if (load.outcome != HostIcdLoad::Outcome::kLoads) std::_Exit(70);
-    if (dlopen(NIGHTCAP_TEST_HOST_ICD, RTLD_NOW | RTLD_LOCAL) != nullptr) {
+    if (dlopen(LIGHTCAP_TEST_HOST_ICD, RTLD_NOW | RTLD_LOCAL) != nullptr) {
       std::_Exit(71);  // The dependency must not be findable without help.
     }
     for (const std::string& preload : load.preloads) {
@@ -507,10 +507,10 @@ TEST(HostIcdLibraryTest, PreloadsLetTheDriverLoadInThisProcess) {
         std::_Exit(72);
       }
     }
-    void* icd = dlopen(NIGHTCAP_TEST_HOST_ICD, RTLD_NOW | RTLD_LOCAL);
+    void* icd = dlopen(LIGHTCAP_TEST_HOST_ICD, RTLD_NOW | RTLD_LOCAL);
     if (icd == nullptr) std::_Exit(73);
     const auto entry = reinterpret_cast<int (*)()>(
-        dlsym(icd, "nightcap_host_icd_fixture"));
+        dlsym(icd, "lightcap_host_icd_fixture"));
     std::_Exit(entry != nullptr && entry() == 7 ? 0 : 74);
   }
   int status = 0;

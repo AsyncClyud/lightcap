@@ -17,9 +17,9 @@
 #include "update/background_update_process.h"
 #include "update/compatibility_catalog.h"
 #include "update/host_abi_deriver.h"
-#include "update/nightcap_self_update.h"
+#include "update/lightcap_self_update.h"
 #include "update/update_config.h"
-#include "nightcap_release_key.h"
+#include "lightcap_release_key.h"
 #include "update/payload_store.h"
 #include "update/update_coordinator.h"
 #include "update/zip_archive.h"
@@ -157,22 +157,22 @@ void Usage(std::ostream& output) {
             "[REF_COMPAT...]\n"
             "  status\n"
             "  rollback\n"
-            "  nightcap status [--force] [--offline]\n"
-            "  nightcap install\n"
-            "  nightcap auto\n";
+            "  lightcap status [--force] [--offline]\n"
+            "  lightcap install\n"
+            "  lightcap auto\n";
 }
 
-// Nightcap's own updates; the Roblox commands above never touch it.
-int NightcapCommand(const mocktail::update::UpdatePaths& paths, int argc,
+// Lightcap's own updates; the Roblox commands above never touch it.
+int LightcapCommand(const mocktail::update::UpdatePaths& paths, int argc,
                     char** argv) {
   if (argc < 3) {
     Usage(std::cerr);
     return 2;
   }
   const std::string_view action = argv[2];
-  const auto environment = mocktail::update::SystemNightcapUpdaterEnvironment(
+  const auto environment = mocktail::update::SystemLightcapUpdaterEnvironment(
       paths.data_root, paths.cache_root, MOCKTAIL_PROJECT_VERSION,
-      kNightcapReleasePublicKey);
+      kLightcapReleasePublicKey);
   std::string error;
   if (action == "status") {
     bool force = false;
@@ -188,7 +188,7 @@ int NightcapCommand(const mocktail::update::UpdatePaths& paths, int argc,
         return 2;
       }
     }
-    const auto status = mocktail::update::CheckNightcapRelease(
+    const auto status = mocktail::update::CheckLightcapRelease(
         environment, force, offline, &error);
     if (!status) {
       std::cerr << "[native-updater] " << error << '\n';
@@ -197,30 +197,30 @@ int NightcapCommand(const mocktail::update::UpdatePaths& paths, int argc,
     std::cout << status->ToJson() << '\n';
     return 0;
   }
-  // One launch-time pass: obeys updates.nightcap and only an AppImage
+  // One launch-time pass: obeys updates.lightcap and only an AppImage
   // installs without asking, since packages need an administrator prompt.
   if (action == "auto" && argc == 3) {
     mocktail::update::CleanUpInterruptedInstall(environment);
     const auto config = mocktail::update::LoadUpdateConfig(paths.config_file);
-    if (!config || config.config.nightcap == "off") return 0;
-    const auto status = mocktail::update::CheckNightcapRelease(
+    if (!config || config.config.lightcap == "off") return 0;
+    const auto status = mocktail::update::CheckLightcapRelease(
         environment, false, false, &error);
     if (!status) {
-      std::cerr << "[native-updater] warning: Nightcap check: " << error
+      std::cerr << "[native-updater] warning: Lightcap check: " << error
                 << '\n';
       return 0;
     }
     if (!status->newer) return 0;
-    if (config.config.nightcap != "auto" || !status->can_install ||
+    if (config.config.lightcap != "auto" || !status->can_install ||
         status->method.kind != mocktail::update::InstallKind::kAppImage) {
-      std::cerr << "[native-updater] Nightcap " << *status->latest
+      std::cerr << "[native-updater] Lightcap " << *status->latest
                 << " is out\n";
       return 0;
     }
     std::string message;
-    if (!mocktail::update::InstallNightcapRelease(environment, -1, &message,
+    if (!mocktail::update::InstallLightcapRelease(environment, -1, &message,
                                                   &error)) {
-      std::cerr << "[native-updater] warning: Nightcap update: " << error
+      std::cerr << "[native-updater] warning: Lightcap update: " << error
                 << '\n';
       return 0;
     }
@@ -229,7 +229,7 @@ int NightcapCommand(const mocktail::update::UpdatePaths& paths, int argc,
   }
   if (action == "install" && argc == 3) {
     std::string message;
-    if (!mocktail::update::InstallNightcapRelease(
+    if (!mocktail::update::InstallLightcapRelease(
             environment, ProgressDescriptor(), &message, &error)) {
       std::cerr << "[native-updater] " << error << '\n';
       return 1;
@@ -252,7 +252,7 @@ int main(int argc, char** argv) {
   const std::string_view command = argv[1];
   mocktail::update::PayloadStore store(
       paths.data_root, paths.compatibility_manifest, paths.runtime_binary);
-  if (command == "nightcap") return NightcapCommand(paths, argc, argv);
+  if (command == "lightcap") return LightcapCommand(paths, argc, argv);
   if (command == "check-latest") {
     if (argc != 2) return 2;
     const mocktail::update::ProviderVersion latest =

@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace nightcap::share_links {
+namespace lightcap::share_links {
 namespace {
 
 using mocktail::runtime::HttpsReply;
@@ -121,4 +121,4 @@ TEST(RobloxShareLinkTest, SaysWhyALinkCannotBeOpened) {
 }
 
 }  // namespace
-}  // namespace nightcap::share_links
+}  // namespace lightcap::share_links

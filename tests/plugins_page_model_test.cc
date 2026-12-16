@@ -16,8 +16,8 @@ namespace mocktail::ui {
 namespace {
 
 namespace fs = std::filesystem;
-constexpr std::size_t kHugeCode = nightcap::plugins::kMaxCodeBytes + 1;
-using nightcap::plugins::Capability;
+constexpr std::size_t kHugeCode = lightcap::plugins::kMaxCodeBytes + 1;
+using lightcap::plugins::Capability;
 using nlohmann::json;
 
 std::string Read(const fs::path& path) {
@@ -160,10 +160,10 @@ TEST_F(PluginsPageModelTest, SwitchesAreSavedToStateJson) {
   std::string error;
   ASSERT_TRUE(document.SetEnabled("alpha", true, &error)) << error;
   ASSERT_TRUE(document.SetHudHidden("alpha", true, &error)) << error;
-  const nightcap::plugins::LoadedState saved =
-      nightcap::plugins::LoadState(plugins_ / "state.json");
-  ASSERT_EQ(saved.status, nightcap::plugins::StateStatus::kOk);
-  const nightcap::plugins::PluginState& alpha = saved.plugins.at("alpha");
+  const lightcap::plugins::LoadedState saved =
+      lightcap::plugins::LoadState(plugins_ / "state.json");
+  ASSERT_EQ(saved.status, lightcap::plugins::StateStatus::kOk);
+  const lightcap::plugins::PluginState& alpha = saved.plugins.at("alpha");
   EXPECT_TRUE(alpha.enabled);
   EXPECT_TRUE(alpha.hud_hidden);
   EXPECT_TRUE(document.Find("alpha")->state.hud_hidden);
@@ -279,7 +279,7 @@ TEST_F(PluginsPageModelTest, RemoveDeletesEverythingThePluginOwns) {
   EXPECT_FALSE(fs::exists(storage_ / "gone"));
   EXPECT_TRUE(fs::exists(plugins_ / "kept" / "plugin.json"));
   EXPECT_TRUE(fs::exists(plugins_ / "prefs" / "kept.json"));
-  const auto saved = nightcap::plugins::LoadState(plugins_ / "state.json");
+  const auto saved = lightcap::plugins::LoadState(plugins_ / "state.json");
   EXPECT_EQ(saved.plugins.count("gone"), 0u);
   EXPECT_EQ(saved.plugins.count("kept"), 1u);
   EXPECT_EQ(document.Find("gone"), nullptr);
@@ -296,7 +296,7 @@ TEST_F(PluginsPageModelTest, CreateWritesTheStarterSwitchedOff) {
   EXPECT_EQ(manifest["name"], "Raid Timer");
   EXPECT_TRUE(fs::exists(plugins_ / "raid-timer" / "main.js"));
   EXPECT_TRUE(fs::exists(plugins_ / "raid-timer" / "main.ts"));
-  EXPECT_TRUE(fs::exists(plugins_ / "raid-timer" / "nightcap-plugin.d.ts"));
+  EXPECT_TRUE(fs::exists(plugins_ / "raid-timer" / "lightcap-plugin.d.ts"));
   const PluginEntry* created = document.Find("raid-timer");
   ASSERT_NE(created, nullptr);
   ASSERT_TRUE(created->manifest.has_value()) << created->error;
@@ -483,7 +483,7 @@ TEST_F(PluginsPageModelTest, AFailedInstallLeavesNoGrantsBehind) {
   ASSERT_TRUE(staged.has_value()) << error;
   PluginsDocument::Discard(*staged);
   EXPECT_FALSE(document.Install(*staged, &error));
-  const auto saved = nightcap::plugins::LoadState(plugins_ / "state.json");
+  const auto saved = lightcap::plugins::LoadState(plugins_ / "state.json");
   EXPECT_EQ(saved.plugins.count("vanished"), 0u);
 }
 
@@ -527,7 +527,7 @@ TEST(ScanPluginCodeTest, LeavesOrdinaryCodeAlone) {
   for (const char* example : {"now-playing", "typescript-starter"}) {
     std::map<std::string, std::string> modules;
     std::string error;
-    ASSERT_TRUE(nightcap::plugins::ReadModules(fs::path(NIGHTCAP_EXAMPLES_DIR) / example,
+    ASSERT_TRUE(lightcap::plugins::ReadModules(fs::path(LIGHTCAP_EXAMPLES_DIR) / example,
                                                &modules, &error))
         << error;
     ASSERT_FALSE(modules.empty()) << example;
@@ -540,7 +540,7 @@ TEST(ScanPluginCodeTest, LeavesOrdinaryCodeAlone) {
            "evaluate(x); retrieval(y); myeval(z);",
            "// we process the event here",
            "data.process.next(); new FunctionThing();",
-           "import { panel } from \"nightcap:plugin\";",
+           "import { panel } from \"lightcap:plugin\";",
            "import { helper } from \"./lib/std.js\";",
            "const label = 'Show the os name';",
        }) {
@@ -551,11 +551,11 @@ TEST(ScanPluginCodeTest, LeavesOrdinaryCodeAlone) {
 TEST(SuggestPluginIdTest, TurnsANameIntoAnId) {
   EXPECT_EQ(SuggestPluginId("Raid Timer"), "raid-timer");
   EXPECT_EQ(SuggestPluginId("  Now   Playing!! "), "now-playing");
-  EXPECT_EQ(SuggestPluginId("Nightcap Tools"), "my-nightcap-tools");
+  EXPECT_EQ(SuggestPluginId("Lightcap Tools"), "my-lightcap-tools");
   EXPECT_EQ(SuggestPluginId("!!!"), "");
   EXPECT_EQ(SuggestPluginId("Data"), "my-data");
-  const std::string long_id = SuggestPluginId("Nightcap " + std::string(60, 'a'));
-  EXPECT_TRUE(nightcap::plugins::IsValidPluginId(long_id)) << long_id;
+  const std::string long_id = SuggestPluginId("Lightcap " + std::string(60, 'a'));
+  EXPECT_TRUE(lightcap::plugins::IsValidPluginId(long_id)) << long_id;
 }
 
 }  // namespace

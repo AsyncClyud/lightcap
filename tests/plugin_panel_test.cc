@@ -4,7 +4,7 @@
 
 #include <string>
 
-namespace nightcap::plugins::panel {
+namespace lightcap::plugins::panel {
 namespace {
 
 using nlohmann::json;

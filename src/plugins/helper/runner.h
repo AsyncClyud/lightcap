@@ -1,5 +1,5 @@
-#ifndef NIGHTCAP_PLUGINS_HELPER_RUNNER_H_
-#define NIGHTCAP_PLUGINS_HELPER_RUNNER_H_
+#ifndef LIGHTCAP_PLUGINS_HELPER_RUNNER_H_
+#define LIGHTCAP_PLUGINS_HELPER_RUNNER_H_
 
 #include <atomic>
 #include <chrono>
@@ -15,7 +15,7 @@
 
 #include "plugins/wire.h"
 
-namespace nightcap::plugins::helper {
+namespace lightcap::plugins::helper {
 
 // Writes frames to the game. Shared by every plugin thread.
 class Outbox {

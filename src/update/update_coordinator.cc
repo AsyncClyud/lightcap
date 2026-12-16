@@ -1172,8 +1172,8 @@ UpdateResult RunUpdate(const UpdatePaths& paths, const UpdateRequest& request,
     std::filesystem::remove_all(workspace, filesystem_error);
   };
 
-  // Read at launch: a newer Roblox that this Nightcap build failed to run
-  // means Nightcap itself needs updating.
+  // Read at launch: a newer Roblox that this Lightcap build failed to run
+  // means Lightcap itself needs updating.
   const auto note_rejected = [&](const Candidate& candidate) {
     const compat::BuildIdResult runtime =
         compat::ReadElfBuildId(paths.runtime_binary.string());
@@ -1296,7 +1296,7 @@ UpdateResult RunUpdate(const UpdatePaths& paths, const UpdateRequest& request,
       const std::vector<std::string> added = NewNativeLibraries(
           reference, candidate.staged.payload_directory, &candidate_error);
       if (added.empty()) return;
-      candidate_error = "it ships native libraries Nightcap does not load:";
+      candidate_error = "it ships native libraries Lightcap does not load:";
       for (const std::string& name : added) candidate_error += " " + name;
       candidate_rejected = true;
     };

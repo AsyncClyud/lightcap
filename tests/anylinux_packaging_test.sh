@@ -103,10 +103,10 @@ fi
    "$6" == /usr/lib/mocktail && "$7" == /usr/share/mocktail &&
    "$8" == /usr/bin/bash &&
    "$9" == /usr/lib/mocktail/mocktail_cookie_helper &&
-   "${10}" == /usr/lib/mocktail/nightcap_plugins &&
+   "${10}" == /usr/lib/mocktail/lightcap_plugins &&
    "${11}" == "${MOCKTAIL_ANYLINUX_VIDEO_LIB_DIR}/libavcodec.so.62" &&
    "${12}" == "${MOCKTAIL_ANYLINUX_VIDEO_LIB_DIR}/libavutil.so.60" ]]
-[[ "${DESKTOP}" == /usr/share/applications/io.github.CoderDayton.nightcap.desktop ]]
+[[ "${DESKTOP}" == /usr/share/applications/io.github.asyncclyud.lightcap.desktop ]]
 [[ "${MAIN_BIN}" == mocktail && "${STRACE_MODE}" == 1 ]]
 [[ "${STRACE_BINARY}" == mocktail && "${STRACE_FLAGS}" == --help ]]
 [[ -z "${NO_STRIP:-}" ]]
@@ -130,7 +130,7 @@ for metadata in roblox_compatibility roblox_signing_certificates; do
   printf '{}\n' >"${APPDIR}/share/mocktail/metadata/${metadata}.json"
 done
 for name in mocktail_updater mocktail_failure_dialog mocktail_settings \
-    mocktail_webview_helper mocktail_cookie_helper nightcap_plugins \
+    mocktail_webview_helper mocktail_cookie_helper lightcap_plugins \
     WebKitNetworkProcess WebKitWebProcess WebKitGPUProcess; do
   cp -- "$(type -P true)" "${APPDIR}/bin/${name}"
 done
@@ -232,7 +232,7 @@ output="$(
      "${XDG_CACHE_HOME}" == "${TEMP_DIR}/user-cache" ]]
   [[ "${MOCKTAIL_WEBVIEW_HELPER}" == "${app_dir}/bin/mocktail_webview_helper" ]]
   [[ "${MOCKTAIL_COOKIE_HELPER}" == "${app_dir}/bin/mocktail_cookie_helper" ]]
-  [[ "${NIGHTCAP_PLUGINS_HELPER}" == "${app_dir}/bin/nightcap_plugins" ]]
+  [[ "${LIGHTCAP_PLUGINS_HELPER}" == "${app_dir}/bin/lightcap_plugins" ]]
   [[ "${MOCKTAIL_UPDATE_SIGNING_TRUST_PATH}" == \
      "${app_dir}/share/mocktail/metadata/roblox_signing_certificates.json" ]]
   [[ "${MOCKTAIL_COMPATIBILITY_MANIFEST}" == "${TEMP_DIR}/candidate-override.json" ]]
@@ -296,7 +296,7 @@ prefix="${DESTDIR}/usr"
 mkdir -p "${prefix}/bin" "${prefix}/lib/mocktail" "${prefix}/share/mocktail/metadata"
 cp -- "${MOCKTAIL_PACKAGING_FIXTURES}/mocktail" "${prefix}/bin/mocktail"
 for helper in mocktail_updater mocktail_failure_dialog mocktail_settings \
-    mocktail_webview_helper mocktail_cookie_helper nightcap_plugins; do
+    mocktail_webview_helper mocktail_cookie_helper lightcap_plugins; do
   cp -- "$(type -P true)" "${prefix}/lib/mocktail/${helper}"
 done
 for adapter in libEGL.so libvulkan.so libmediandk.so; do

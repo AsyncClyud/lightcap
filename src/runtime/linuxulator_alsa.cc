@@ -15,7 +15,7 @@ namespace mocktail::runtime {
 namespace {
 
 constexpr std::string_view kOssAlsaConfig =
-    "# Written by Nightcap on FreeBSD's Linuxulator. Set ALSA_CONFIG_PATH or\n"
+    "# Written by Lightcap on FreeBSD's Linuxulator. Set ALSA_CONFIG_PATH or\n"
     "# create ~/.asoundrc to use your own ALSA configuration instead.\n"
     "pcm.!default {\n"
     "    type oss\n"

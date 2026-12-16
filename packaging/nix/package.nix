@@ -60,7 +60,7 @@ let
     if match == null then throw "could not find VERSION in CMakeLists.txt" else builtins.elemAt match 0;
 in
 stdenv.mkDerivation (finalAttrs: {
-  pname = "nightcap";
+  pname = "lightcap";
   inherit version;
   inherit src;
 
@@ -129,7 +129,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   meta = with lib; {
     description = "Android x86-64 Roblox compatibility runtime for Linux";
-    homepage = "https://github.com/CoderDayton/nightcap";
+    homepage = "https://github.com/AsyncClyud/lightcap";
     license = licenses.asl20;
     platforms = [
       "x86_64-linux"

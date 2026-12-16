@@ -413,11 +413,11 @@ TEST(CommandLineTest, ReportsAShareLinkItCannotResolve) {
   const CommandLineParseResult result = ParseCommandLine(
       arguments.size(), arguments.data(), [](std::string_view, std::string*) {
         return Status::Error(StatusCode::kUnavailable,
-                             "Sign in to Roblox in Nightcap first");
+                             "Sign in to Roblox in Lightcap first");
       });
   EXPECT_FALSE(result);
   EXPECT_TRUE(result.launch_link_rejected);
-  EXPECT_NE(result.error.find("Sign in to Roblox in Nightcap first"),
+  EXPECT_NE(result.error.find("Sign in to Roblox in Lightcap first"),
             std::string::npos);
   EXPECT_TRUE(result.options.raw_launch_argument.empty());
 }

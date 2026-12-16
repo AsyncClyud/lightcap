@@ -1,6 +1,6 @@
-// Shared helpers for Nightcap tests.
-#ifndef NIGHTCAP_TESTS_SUPPORT_TEST_SUPPORT_H_
-#define NIGHTCAP_TESTS_SUPPORT_TEST_SUPPORT_H_
+// Shared helpers for Lightcap tests.
+#ifndef LIGHTCAP_TESTS_SUPPORT_TEST_SUPPORT_H_
+#define LIGHTCAP_TESTS_SUPPORT_TEST_SUPPORT_H_
 
 #include <cstdlib>
 #include <filesystem>
@@ -14,12 +14,12 @@
 
 #include "runtime/environment.h"
 
-namespace nightcap_test {
+namespace lightcap_test {
 
 // Owns a unique directory under /tmp and removes it on destruction.
 class TemporaryDirectory final {
  public:
-  explicit TemporaryDirectory(const char* prefix = "/tmp/nightcap_test_") {
+  explicit TemporaryDirectory(const char* prefix = "/tmp/lightcap_test_") {
     std::string pattern = prefix;
     pattern += "XXXXXX";
     const char* created = mkdtemp(pattern.data());
@@ -110,6 +110,6 @@ class MapEnvironment final : public mocktail::runtime::Environment {
   std::unordered_map<std::string, std::string> values_;
 };
 
-}  // namespace nightcap_test
+}  // namespace lightcap_test
 
-#endif  // NIGHTCAP_TESTS_SUPPORT_TEST_SUPPORT_H_
+#endif  // LIGHTCAP_TESTS_SUPPORT_TEST_SUPPORT_H_

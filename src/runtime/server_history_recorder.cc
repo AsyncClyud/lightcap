@@ -6,7 +6,7 @@
 
 #include "mocktail/platform/android_log_observer.h"
 
-namespace nightcap::session {
+namespace lightcap::session {
 namespace {
 
 using mocktail::runtime::RobloxExperienceLaunchRequest;
@@ -178,4 +178,4 @@ void ServerHistoryRecorder::Run() {
   idle_.notify_all();
 }
 
-}  // namespace nightcap::session
+}  // namespace lightcap::session

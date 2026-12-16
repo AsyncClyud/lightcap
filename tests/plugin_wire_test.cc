@@ -4,7 +4,7 @@
 
 #include <gtest/gtest.h>
 
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 namespace {
 
 std::string Body(const std::string& frame) { return frame.substr(4); }
@@ -125,13 +125,13 @@ TEST(PluginWireTest, RoundTripsTheHelperControlMessages) {
   start.modules = {{"main.js", "import './lib/a.js';"}, {"lib/a.js", ""}};
   start.memory_limit_bytes = 32u << 20;
   start.run_limit_ms = 250;
-  start.edition = "nightcap";
+  start.edition = "lightcap";
   start.version = "0.6.0";
   start.dev = true;
   start.prefs = {{"position", "top_right"}, {"size", 3}};
   const Start start_back = RoundTrip(start);
   EXPECT_EQ(start_back.prefs, start.prefs);
-  EXPECT_EQ(start_back.edition, "nightcap");
+  EXPECT_EQ(start_back.edition, "lightcap");
   EXPECT_EQ(start_back.version, "0.6.0");
   EXPECT_TRUE(start_back.dev);
   EXPECT_EQ(start_back.plugin, "snake");
@@ -227,4 +227,4 @@ TEST(PluginWireTest, ReaderStopsAtAnOversizedLength) {
 }
 
 }  // namespace
-}  // namespace nightcap::plugins
+}  // namespace lightcap::plugins

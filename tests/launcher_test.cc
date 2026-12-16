@@ -7,7 +7,7 @@
 
 #include "runtime/roblox_launch_uri.h"
 
-namespace nightcap::launcher {
+namespace lightcap::launcher {
 namespace {
 
 std::string Join(std::string_view input) {
@@ -117,10 +117,10 @@ TEST(LauncherTest, ShowsOnlyForAPlainStart) {
 
 TEST(LauncherTest, RestartSkipsTheLauncherAndKeepsTheEnvironment) {
   std::vector<std::string> environment = {"HOME=/home/a",
-                                          "NIGHTCAP_SKIP_LAUNCHER=0"};
+                                          "LIGHTCAP_SKIP_LAUNCHER=0"};
   AddSkipLauncher(&environment, nullptr);
   EXPECT_EQ(environment, (std::vector<std::string>{
-                             "HOME=/home/a", "NIGHTCAP_SKIP_LAUNCHER=1"}));
+                             "HOME=/home/a", "LIGHTCAP_SKIP_LAUNCHER=1"}));
 }
 
 TEST(LauncherTest, RestartCopiesTheInheritedEnvironmentFirst) {
@@ -130,15 +130,15 @@ TEST(LauncherTest, RestartCopiesTheInheritedEnvironmentFirst) {
   std::vector<std::string> environment;
   AddSkipLauncher(&environment, inherited);
   EXPECT_EQ(environment, (std::vector<std::string>{
-                             "HOME=/home/b", "NIGHTCAP_SKIP_LAUNCHER=1"}));
+                             "HOME=/home/b", "LIGHTCAP_SKIP_LAUNCHER=1"}));
 }
 
-TEST(LauncherTest, PlayStartsNightcapWithoutTheLauncher) {
+TEST(LauncherTest, PlayStartsLightcapWithoutTheLauncher) {
   char home[] = "HOME=/home/c";
-  char play[] = "NIGHTCAP_PLAY_PROGRAM=/usr/bin/mocktail";
+  char play[] = "LIGHTCAP_PLAY_PROGRAM=/usr/bin/mocktail";
   char restart[] = "MOCKTAIL_RESTART_PROGRAM=/usr/bin/mocktail";
   char lock[] = "MOCKTAIL_INSTANCE_LOCK=/run/user/1/mocktail.lock";
-  char skip[] = "NIGHTCAP_SKIP_LAUNCHER=0";
+  char skip[] = "LIGHTCAP_SKIP_LAUNCHER=0";
   char* inherited[] = {home, play, restart, lock, skip, nullptr};
   const PlayCommand plain =
       BuildPlayCommand("/usr/bin/mocktail", {}, "", inherited);
@@ -146,8 +146,8 @@ TEST(LauncherTest, PlayStartsNightcapWithoutTheLauncher) {
             (std::vector<std::string>{"/usr/bin/mocktail", "--play"}));
   // The window's own variables stay with it; the rest goes to the game.
   EXPECT_EQ(plain.environment,
-            (std::vector<std::string>{"HOME=/home/c", "NIGHTCAP_SKIP_LAUNCHER=0",
-                                      "NIGHTCAP_FROM_LAUNCHER=1"}));
+            (std::vector<std::string>{"HOME=/home/c", "LIGHTCAP_SKIP_LAUNCHER=0",
+                                      "LIGHTCAP_FROM_LAUNCHER=1"}));
   const PlayCommand join = BuildPlayCommand(
       "/usr/bin/mocktail", {}, "roblox://experiences/start?placeId=1818", inherited);
   EXPECT_EQ(join.arguments,
@@ -155,7 +155,7 @@ TEST(LauncherTest, PlayStartsNightcapWithoutTheLauncher) {
                                       "roblox://experiences/start?placeId=1818"}));
 }
 
-TEST(LauncherTest, PlayKeepsTheOptionsNightcapWasStartedWith) {
+TEST(LauncherTest, PlayKeepsTheOptionsLightcapWasStartedWith) {
   char* inherited[] = {nullptr};
   const std::vector<std::string> options = {"--windowed", "--graphics", "opengl"};
   EXPECT_EQ(BuildPlayCommand("/usr/bin/mocktail", options, "", inherited).arguments,
@@ -170,4 +170,4 @@ TEST(LauncherTest, PlayKeepsTheOptionsNightcapWasStartedWith) {
 }
 
 }  // namespace
-}  // namespace nightcap::launcher
+}  // namespace lightcap::launcher

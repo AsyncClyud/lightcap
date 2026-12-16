@@ -37,15 +37,15 @@ enum class SettingKind {
   // textures_folder.
   kFolder,
   kCache,
-  // This Nightcap's version and the newest release, with Check or Update.
-  kNightcapRelease,
+  // This Lightcap's version and the newest release, with Check or Update.
+  kLightcapRelease,
   // Installs a sky pack into the asset overlay, or removes it.
   kSky,
   // Picks the font that replaces Roblox's, or goes back to Roblox's.
   kFont,
   kCursor,
   kSound,
-  // On when the desktop's default apps send Roblox links to Nightcap.
+  // On when the desktop's default apps send Roblox links to Lightcap.
   kLinkHandler,
 };
 
@@ -61,7 +61,7 @@ struct Setting {
   std::string_view subtitle;
   SettingKind kind = SettingKind::kChoice;
   std::vector<SettingChoice> choices;
-  // What Nightcap uses when the file does not set the key.
+  // What Lightcap uses when the file does not set the key.
   std::string_view default_value;
   // Other spellings the loader accepts, each with the choice it means.
   std::vector<std::pair<std::string_view, std::string_view>> aliases;
@@ -120,7 +120,7 @@ struct DeviceChoice {
 
 // What a kDevice row offers: the setting's choices, then each name in
 // `devices`, then `value`, the file's value, when nothing listed stands for
-// it. A name Nightcap could not pick the device by is left out: one that two
+// it. A name Lightcap could not pick the device by is left out: one that two
 // devices share, and one that is also a choice's value.
 std::vector<DeviceChoice> DeviceChoices(const Setting& setting,
                                         const std::vector<std::string>& devices,
@@ -271,7 +271,7 @@ std::optional<TextPosition> JsonSyntaxFault(std::string_view text);
 // it is JSON.
 std::string JsonSyntaxError(std::string_view text);
 
-// Why Nightcap would not use `text` as fflags.json, or empty. The file's
+// Why Lightcap would not use `text` as fflags.json, or empty. The file's
 // loader has the last word on a save; this names the flag at fault.
 std::string FFlagsContentError(std::string_view text);
 
@@ -281,7 +281,7 @@ class FFlagsDocument {
   explicit FFlagsDocument(std::filesystem::path file);
 
   // Reads the file. Having no file is not an error. A file that is not
-  // UTF-8 text, or is larger than Nightcap reads, is an error: the editor
+  // UTF-8 text, or is larger than Lightcap reads, is an error: the editor
   // could not show it whole.
   bool Load(std::string* error);
 
@@ -289,7 +289,7 @@ class FFlagsDocument {
   // when there is no file or it is empty.
   std::string Text() const;
 
-  // Saves `text` as the file. Text that is not JSON, or that Nightcap would
+  // Saves `text` as the file. Text that is not JSON, or that Lightcap would
   // refuse to start with, is not saved, and the error names the flag at
   // fault when there is one. A flag listed twice is refused too, since only
   // one of the two values would be used. When the file changed on disk since
@@ -300,7 +300,7 @@ class FFlagsDocument {
   const std::filesystem::path& file() const { return file_; }
 
  private:
-  // The file's text, or an error. A file larger than Nightcap reads is an
+  // The file's text, or an error. A file larger than Lightcap reads is an
   // error, and is not read whole.
   runtime::RuntimeConfigText Read() const;
 

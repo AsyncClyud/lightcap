@@ -1,6 +1,6 @@
 // The launcher's Home and Servers pages and the Play bar under them.
-#ifndef NIGHTCAP_UI_LAUNCHER_PAGES_H_
-#define NIGHTCAP_UI_LAUNCHER_PAGES_H_
+#ifndef LIGHTCAP_UI_LAUNCHER_PAGES_H_
+#define LIGHTCAP_UI_LAUNCHER_PAGES_H_
 
 #include <gtk/gtk.h>
 
@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-namespace nightcap::ui {
+namespace lightcap::ui {
 
 // Shared by the launcher and settings pages, so content stays put between them.
 inline constexpr int kPageMaxWidth = 900;
@@ -22,7 +22,7 @@ struct LauncherHost {
   // Names and icons fetched for the places in the history.
   std::filesystem::path place_cache;
   std::string roblox_version;
-  std::string nightcap_version;
+  std::string lightcap_version;
   std::function<std::string(std::string_view key)> value;
   std::function<bool(std::string_view key)> active;
   // Saves through the settings row of `key`, so Undo and the notice work.
@@ -33,7 +33,7 @@ struct LauncherHost {
   // An empty link plays without joining.
   std::function<void(const std::string& link)> launch;
   std::function<void(const std::string& text)> toast;
-  // The Nightcap artwork at `size` pixels, or null.
+  // The Lightcap artwork at `size` pixels, or null.
   std::function<GtkWidget*(int size)> logo;
 };
 
@@ -52,6 +52,6 @@ struct LauncherPages {
 
 LauncherPages BuildLauncherPages(LauncherHost host);
 
-}  // namespace nightcap::ui
+}  // namespace lightcap::ui
 
-#endif  // NIGHTCAP_UI_LAUNCHER_PAGES_H_
+#endif  // LIGHTCAP_UI_LAUNCHER_PAGES_H_

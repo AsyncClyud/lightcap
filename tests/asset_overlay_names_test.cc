@@ -14,8 +14,8 @@
 
 namespace {
 
-using nightcap_test::TemporaryDirectory;
-using nightcap_test::WriteFile;
+using lightcap_test::TemporaryDirectory;
+using lightcap_test::WriteFile;
 
 using mocktail::runtime::DisableAssetNameMappings;
 using mocktail::runtime::OverlayRbxAssetNames;

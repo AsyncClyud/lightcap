@@ -59,11 +59,11 @@ cp my-cursor.png "$dir/ArrowCursor.png"
 
 Restart the game. The layout matches Sober's `asset_overlay` folder, so a file
 set made for Sober can be copied in as it is. The Flatpak build keeps the
-folder at `~/.var/app/io.github.CoderDayton.nightcap/data/mocktail/asset_overlay`.
+folder at `~/.var/app/io.github.asyncclyud.lightcap/data/mocktail/asset_overlay`.
 
 Roblox downloads some of these files, such as the shift lock and text cursors,
 and reads no local file for them. A file under `content/` in the overlay folder
-still replaces one: at start, Nightcap changes that file's name inside the
+still replaces one: at start, Lightcap changes that file's name inside the
 loaded Roblox library, in memory only, so Roblox reads the local file. Nothing
 is changed when the overlay folder holds no file. Roblox does not allow
 modified clients, so use this at your own risk.

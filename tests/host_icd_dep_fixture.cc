@@ -1,1 +1,1 @@
-extern "C" int nightcap_host_icd_dep_fixture() { return 7; }
+extern "C" int lightcap_host_icd_dep_fixture() { return 7; }

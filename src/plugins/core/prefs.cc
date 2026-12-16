@@ -2,7 +2,7 @@
 
 #include <set>
 
-namespace nightcap::plugins {
+namespace lightcap::plugins {
 namespace {
 
 constexpr std::size_t kMaxKeyLength = 64;

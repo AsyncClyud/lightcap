@@ -77,9 +77,9 @@ elif tool == 'mv':
         phase = 'restore'
     elif source.name == 'rollback' and destination.parent.name == 'versions':
         phase = 'archive'
-    with open(os.environ['NIGHTCAP_TEST_MOVES'], 'a') as log:
+    with open(os.environ['LIGHTCAP_TEST_MOVES'], 'a') as log:
         log.write(json.dumps([phase, component]) + '\n')
-    failures = json.loads(os.environ['NIGHTCAP_TEST_FAILURES'])
+    failures = json.loads(os.environ['LIGHTCAP_TEST_FAILURES'])
     if phase == 'backup' and ['partial-backup', component] in failures:
         if source.is_dir():
             destination.mkdir()
@@ -91,7 +91,7 @@ elif tool == 'mv':
     if [phase, component] in failures:
         print(f'injected failure: {phase}/{component}', file=sys.stderr)
         sys.exit(74)
-    sys.exit(subprocess.call([os.environ['NIGHTCAP_TEST_REAL_MV'], *args]))
+    sys.exit(subprocess.call([os.environ['LIGHTCAP_TEST_REAL_MV'], *args]))
 else:
     raise AssertionError(tool)
 '''
@@ -99,7 +99,7 @@ else:
 
 class PayloadImportRollbackTest(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix='nightcap-import-test-')
+        self.temporary = tempfile.TemporaryDirectory(prefix='lightcap-import-test-')
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.project = self.root / 'project with spaces'
@@ -159,11 +159,11 @@ class PayloadImportRollbackTest(unittest.TestCase):
     def run_import(self, failures=()):
         self.moves.unlink(missing_ok=True)
         env = {key: value for key, value in os.environ.items()
-               if not key.startswith(('MOCKTAIL_', 'NIGHTCAP_TEST_'))}
+               if not key.startswith(('MOCKTAIL_', 'LIGHTCAP_TEST_'))}
         env.update(PATH=str(self.bin) + os.pathsep + env['PATH'],
-                   NIGHTCAP_TEST_REAL_MV=self.real_mv,
-                   NIGHTCAP_TEST_FAILURES=json.dumps(failures),
-                   NIGHTCAP_TEST_MOVES=str(self.moves))
+                   LIGHTCAP_TEST_REAL_MV=self.real_mv,
+                   LIGHTCAP_TEST_FAILURES=json.dumps(failures),
+                   LIGHTCAP_TEST_MOVES=str(self.moves))
         return subprocess.run(
             ['bash', str(self.project / 'scripts/update_roblox_payload.sh'),
              '--base', str(self.base), '--x86-64', str(self.split)],

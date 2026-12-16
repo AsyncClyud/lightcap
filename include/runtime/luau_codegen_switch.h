@@ -13,7 +13,7 @@
 namespace mocktail {
 namespace runtime {
 
-// Nightcap defaults this on and keeps it on only outside games; a user value
+// Lightcap defaults this on and keeps it on only outside games; a user value
 // set in fflags.json or the overrides environment disables the switching.
 inline constexpr std::string_view kLuauCodegenAllClientSetting =
     "FFlagDebugLuauCodegenAll";
