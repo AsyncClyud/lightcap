@@ -698,12 +698,15 @@ Status SwitchSdlRecordingDevice(std::uint32_t recording_device_id,
   if (!status.ok()) {
     for (auto *capture : state.live_captures)
       capture->CancelReplacement();
+    // Restore every capture even if one fails, so one bad stream cannot leave
+    // the others paused after the rollback.
+    Status restore_status = Status::Ok();
     for (auto *capture : state.live_captures) {
       const Status restored = capture->RestoreAfterSwitch();
-      if (!restored.ok())
-        return restored;
+      if (!restored.ok() && restore_status.ok())
+        restore_status = restored;
     }
-    return status;
+    return restore_status.ok() ? status : restore_status;
   }
   for (auto *capture : state.live_captures)
     capture->CommitSwitch();

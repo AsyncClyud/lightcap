@@ -149,6 +149,42 @@ void AckPingEstimator::Reset() {
   }
 }
 
+void ArmJoinNotice(JoinNotice* notice, std::int64_t now_us) {
+  if (notice == nullptr) {
+    return;
+  }
+  notice->armed = true;
+  notice->joined_at_us = now_us;
+  notice->until_us = 0;
+}
+
+JoinNoticeText UpdateJoinNotice(JoinNotice* notice, bool in_game,
+                                bool location_enabled, bool have_location,
+                                bool have_address, std::int64_t now_us) {
+  if (notice == nullptr) {
+    return JoinNoticeText::kNone;
+  }
+  if (!location_enabled) {
+    notice->armed = false;
+    notice->until_us = 0;
+  }
+  if (notice->armed && in_game) {
+    const bool waited =
+        now_us - notice->joined_at_us >= kJoinNoticeWaitForLocationUs;
+    if (have_location || (waited && have_address)) {
+      notice->armed = false;
+      notice->until_us = now_us + kJoinNoticeUs;
+    }
+  }
+  if (now_us >= notice->until_us) {
+    return JoinNoticeText::kNone;
+  }
+  if (have_location) {
+    return JoinNoticeText::kLocation;
+  }
+  return have_address ? JoinNoticeText::kAddress : JoinNoticeText::kNone;
+}
+
 PingRating RatePing(int ping_ms) {
   if (ping_ms < 80) {
     return PingRating::kGood;

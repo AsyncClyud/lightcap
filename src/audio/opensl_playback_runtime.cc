@@ -167,7 +167,7 @@ struct RuntimeObject {
 };
 
 RuntimeObject* ResolveActiveObject(RuntimeObject* object) {
-  if (object == nullptr || object->magic != kRuntimeObjectMagic) {
+  if (object == nullptr) {
     return nullptr;
   }
   std::lock_guard<std::mutex> lock(g_active_objects_mutex);
@@ -560,40 +560,25 @@ abi::Result ObjectRegisterCallback(abi::Object self,
 
 void ObjectAbortAsyncOperation(abi::Object /*self*/) {}
 
-void ObjectDestroy(abi::Object self) {
-  if (self == nullptr) {
+void DestroyRemovedObject(RuntimeObject* object) {
+  if (object == nullptr) {
     return;
   }
-  RuntimeObject* object = nullptr;
-  {
-    std::lock_guard<std::mutex> lock(g_active_objects_mutex);
-    const auto* handle = reinterpret_cast<const ObjectHandle*>(self);
-    object = handle->object;
-    if (object == nullptr ||
-        g_active_objects.find(object) == g_active_objects.end()) {
-      return;
-    }
-    if (object->magic != kRuntimeObjectMagic) {
-      return;
-    }
-    g_active_objects.erase(object);
-  }
-
-  if (object->parent_engine != nullptr) {
-    std::lock_guard<std::mutex> lock(object->parent_engine->mutex);
-    auto& ch = object->parent_engine->children;
-    ch.erase(std::remove(ch.begin(), ch.end(), object), ch.end());
-    object->parent_engine = nullptr;
-  }
-
-  std::vector<RuntimeObject*> children_to_destroy;
   if (object->kind == RuntimeObjectKind::kEngine) {
-    std::lock_guard<std::mutex> lock(object->mutex);
-    children_to_destroy = std::move(object->children);
-  }
-  for (auto* child : children_to_destroy) {
-    child->parent_engine = nullptr;
-    ObjectDestroy(child->ObjectInterface());
+    std::vector<RuntimeObject*> children_to_destroy;
+    {
+      std::lock_guard<std::mutex> lock(g_active_objects_mutex);
+      children_to_destroy.swap(object->children);
+      for (auto* child : children_to_destroy) {
+        if (child != nullptr) {
+          child->parent_engine = nullptr;
+          g_active_objects.erase(child);
+        }
+      }
+    }
+    for (auto* child : children_to_destroy) {
+      DestroyRemovedObject(child);
+    }
   }
 
   std::unique_ptr<OpenSlSimpleBufferQueueAdapter> queue_adapter;
@@ -625,6 +610,33 @@ void ObjectDestroy(abi::Object self) {
   }
   object->magic = 0;
   delete object;
+}
+
+void ObjectDestroy(abi::Object self) {
+  if (self == nullptr) {
+    return;
+  }
+  RuntimeObject* object = nullptr;
+  {
+    std::lock_guard<std::mutex> lock(g_active_objects_mutex);
+    const auto* handle = reinterpret_cast<const ObjectHandle*>(self);
+    object = handle->object;
+    if (object == nullptr ||
+        g_active_objects.find(object) == g_active_objects.end()) {
+      return;
+    }
+    if (object->magic != kRuntimeObjectMagic) {
+      return;
+    }
+    g_active_objects.erase(object);
+    if (object->parent_engine != nullptr) {
+      auto& children = object->parent_engine->children;
+      children.erase(std::remove(children.begin(), children.end(), object),
+                     children.end());
+      object->parent_engine = nullptr;
+    }
+  }
+  DestroyRemovedObject(object);
 }
 
 abi::Result ObjectSetPriority(abi::Object self, abi::Int32 priority,
@@ -731,10 +743,22 @@ abi::Result EngineCreateAudioPlayer(
   if (object == nullptr) {
     return abi::kResultMemoryFailure;
   }
-  object->parent_engine = engine;
+  bool attached = false;
   {
-    std::lock_guard<std::mutex> lock(engine->mutex);
-    engine->children.push_back(object);
+    std::lock_guard<std::mutex> lock(g_active_objects_mutex);
+    if (g_active_objects.find(engine) != g_active_objects.end()) {
+      object->parent_engine = engine;
+      engine->children.push_back(object);
+      attached = true;
+    }
+  }
+  if (!attached) {
+    {
+      std::lock_guard<std::mutex> lock(g_active_objects_mutex);
+      g_active_objects.erase(object);
+    }
+    delete object;
+    return abi::kResultPreconditionsViolated;
   }
   object->pcm_spec = pcm_spec;
   object->queue_capacity = queue_capacity;
@@ -812,10 +836,22 @@ abi::Result EngineCreateOutputMix(abi::Engine self, abi::Object* mix,
   if (object == nullptr) {
     return abi::kResultMemoryFailure;
   }
-  object->parent_engine = engine;
+  bool attached = false;
   {
-    std::lock_guard<std::mutex> lock(engine->mutex);
-    engine->children.push_back(object);
+    std::lock_guard<std::mutex> lock(g_active_objects_mutex);
+    if (g_active_objects.find(engine) != g_active_objects.end()) {
+      object->parent_engine = engine;
+      engine->children.push_back(object);
+      attached = true;
+    }
+  }
+  if (!attached) {
+    {
+      std::lock_guard<std::mutex> lock(g_active_objects_mutex);
+      g_active_objects.erase(object);
+    }
+    delete object;
+    return abi::kResultPreconditionsViolated;
   }
   *mix = object->ObjectInterface();
   return abi::kResultSuccess;

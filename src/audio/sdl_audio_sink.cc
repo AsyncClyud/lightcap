@@ -228,9 +228,39 @@ class SdlAudioSink final : public AudioSink {
                       });
   }
 
-  Status Mute() {
-    muted_.store(true, std::memory_order_release);
-    return SetGain(0.0F);
+  bool muted() const { return muted_.load(std::memory_order_acquire); }
+
+  Status Mute(float* previous_gain = nullptr) {
+    SDL_AudioStream* stream = BeginCall();
+    if (stream == nullptr) {
+      return FailedPrecondition("audio sink is shut down");
+    }
+    const float gain = SDL_GetAudioStreamGain(stream);
+    Status status = Status::Ok();
+    if (gain < 0.0F) {
+      status = SdlError("SDL_GetAudioStreamGain");
+    } else if (!SDL_SetAudioStreamGain(stream, 0.0F)) {
+      status = SdlError("SDL_SetAudioStreamGain");
+    }
+    if (status.ok()) {
+      muted_.store(true, std::memory_order_release);
+      if (previous_gain != nullptr) {
+        *previous_gain = gain;
+      }
+    }
+    EndCall();
+    return status;
+  }
+
+  Status RestoreGainAfterFailedMute(float previous_gain) {
+    const Status status = WithStream(
+        "SDL_SetAudioStreamGain", [previous_gain](SDL_AudioStream* stream) {
+          return SDL_SetAudioStreamGain(stream, previous_gain);
+        });
+    if (status.ok()) {
+      muted_.store(false, std::memory_order_release);
+    }
+    return status;
   }
 
   Status Flush() override {
@@ -676,15 +706,30 @@ Status SwitchSdlPlaybackDevice(std::uint32_t playback_device_id,
 Status MuteSdlPlayback() {
   SdlAudioSubsystemState& state = AudioSubsystemState();
   std::lock_guard<std::mutex> lock(state.mutex);
-  state.muted = true;
-  Status result = Status::Ok();
+  struct MutedSink {
+    SdlAudioSink* sink = nullptr;
+    float previous_gain = 0.0F;
+  };
+  std::vector<MutedSink> muted_sinks;
+  muted_sinks.reserve(state.live_sinks.size());
   for (SdlAudioSink* sink : state.live_sinks) {
-    Status status = sink->Mute();
-    if (!status.ok() && result.ok()) {
-      result = std::move(status);
+    if (sink->muted()) {
+      continue;
     }
+    float previous_gain = 0.0F;
+    const Status status = sink->Mute(&previous_gain);
+    if (!status.ok()) {
+      for (auto rollback = muted_sinks.rbegin();
+           rollback != muted_sinks.rend(); ++rollback) {
+        (void)rollback->sink->RestoreGainAfterFailedMute(
+            rollback->previous_gain);
+      }
+      return status;
+    }
+    muted_sinks.push_back({sink, previous_gain});
   }
-  return result;
+  state.muted = true;
+  return Status::Ok();
 }
 
 Status ShutdownSdlAudioSubsystem() {
@@ -788,12 +833,17 @@ Status CreateSdlAudioSink(const SdlAudioSinkOptions& options,
     delete implementation;
     return status;
   }
+  Status mute_status = Status::Ok();
   {
     SdlAudioSubsystemState& state = AudioSubsystemState();
     std::lock_guard<std::mutex> lock(state.mutex);
     if (state.muted) {
-      (void)implementation->Mute();
+      mute_status = implementation->Mute();
     }
+  }
+  if (!mute_status.ok()) {
+    delete implementation;
+    return mute_status;
   }
   sink->reset(implementation);
   return Status::Ok();

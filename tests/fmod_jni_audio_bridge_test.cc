@@ -119,6 +119,17 @@ struct WebRtcPlayoutProbe {
   bool invalid_buffer = false;
 };
 
+struct ReentrantCaptureProbe {
+  std::mutex mutex;
+  std::condition_variable cv;
+  jnivm::VM* vm = nullptr;
+  const void* recorder = nullptr;
+  jobject cached_buffer = nullptr;
+  int callbacks = 0;
+  bool stop_ok = false;
+  bool stop_completed = false;
+};
+
 void JNICALL CacheWebRtcBuffer(JNIEnv *env, jobject, jobject buffer,
                                jlong native_audio_record) {
   auto *probe = reinterpret_cast<WebRtcCaptureProbe *>(native_audio_record);
@@ -146,6 +157,39 @@ void JNICALL WebRtcDataIsRecorded(JNIEnv *, jobject, jint size,
     }
   }
   probe->cv.notify_all();
+}
+
+void JNICALL CacheReentrantCaptureBuffer(JNIEnv *, jobject, jobject buffer,
+                                         jlong native_audio_record) {
+  auto *probe =
+      reinterpret_cast<ReentrantCaptureProbe *>(native_audio_record);
+  std::lock_guard<std::mutex> lock(probe->mutex);
+  probe->cached_buffer = buffer;
+}
+
+void JNICALL StopRecordingInsideCaptureCallback(JNIEnv *, jobject, jint size,
+                                                jlong native_audio_record) {
+  auto *probe =
+      reinterpret_cast<ReentrantCaptureProbe *>(native_audio_record);
+  jnivm::VM* vm = nullptr;
+  const void* recorder = nullptr;
+  {
+    std::lock_guard<std::mutex> lock(probe->mutex);
+    ++probe->callbacks;
+    probe->cv.notify_all();
+    if (probe->recorder != nullptr) {
+      vm = probe->vm;
+      recorder = probe->recorder;
+      probe->recorder = nullptr;
+    }
+  }
+  if (vm != nullptr && recorder != nullptr) {
+    const bool ok = vm->DispatchWebRtcAudioRecordStop(recorder);
+    std::lock_guard<std::mutex> lock(probe->mutex);
+    probe->stop_ok = ok;
+    probe->stop_completed = true;
+    probe->cv.notify_all();
+  }
 }
 
 void JNICALL CacheWebRtcPlayoutBuffer(JNIEnv *env, jobject, jobject buffer,
@@ -304,6 +348,61 @@ TEST(WebRtcJniAudioBridgeTest, CapturesTenMillisecondFramesThroughExactJni) {
   EXPECT_TRUE(ShutdownSdlAudioSubsystem().ok());
 }
 
+TEST(WebRtcJniAudioBridgeTest, AllowsCaptureCallbackToStopItsOwnRecording) {
+  ScopedSdlAudioShutdown shutdown;
+  jnivm::VM vm;
+  const Status install_status = InstallWebRtcJniAudioBridge(&vm);
+  ASSERT_TRUE(install_status.ok()) << install_status.message();
+
+  JNIEnv *env = vm.GetJNIEnv();
+  jclass recorder_class =
+      env->FindClass("org/webrtc/voiceengine/WebRtcAudioRecord");
+  ASSERT_NE(recorder_class, nullptr);
+  const JNINativeMethod native_methods[] = {
+      {const_cast<char *>("nativeCacheDirectBufferAddress"),
+       const_cast<char *>("(Ljava/nio/ByteBuffer;J)V"),
+       reinterpret_cast<void *>(&CacheReentrantCaptureBuffer)},
+      {const_cast<char *>("nativeDataIsRecorded"), const_cast<char *>("(IJ)V"),
+       reinterpret_cast<void *>(&StopRecordingInsideCaptureCallback)},
+  };
+  ASSERT_EQ(env->RegisterNatives(recorder_class, native_methods, 2), JNI_OK);
+
+  const jmethodID constructor =
+      env->GetMethodID(recorder_class, "<init>", "(J)V");
+  const jmethodID init =
+      env->GetMethodID(recorder_class, "initRecording", "(II)I");
+  const jmethodID start =
+      env->GetMethodID(recorder_class, "startRecording", "()Z");
+  const jmethodID stop =
+      env->GetMethodID(recorder_class, "stopRecording", "()Z");
+  ReentrantCaptureProbe probe;
+  jobject recorder = env->NewObject(recorder_class, constructor,
+                                    reinterpret_cast<jlong>(&probe));
+  ASSERT_NE(recorder, nullptr);
+  {
+    std::lock_guard<std::mutex> lock(probe.mutex);
+    probe.vm = &vm;
+    probe.recorder = recorder;
+  }
+  ASSERT_EQ(env->CallIntMethod(recorder, init, 48000, 1), 480);
+  ASSERT_EQ(env->CallBooleanMethod(recorder, start), JNI_TRUE);
+  {
+    std::unique_lock<std::mutex> lock(probe.mutex);
+    ASSERT_TRUE(probe.cv.wait_for(lock, std::chrono::seconds(2), [&probe] {
+      return probe.callbacks >= 1 && probe.stop_completed;
+    }));
+    EXPECT_TRUE(probe.stop_ok);
+  }
+  std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  {
+    std::lock_guard<std::mutex> lock(probe.mutex);
+    EXPECT_EQ(probe.callbacks, 1);
+  }
+  EXPECT_EQ(env->CallBooleanMethod(recorder, stop), JNI_TRUE);
+  EXPECT_TRUE(ShutdownWebRtcJniAudioBridge(&vm).ok());
+  EXPECT_TRUE(ShutdownSdlAudioSubsystem().ok());
+}
+
 TEST(WebRtcJniAudioBridgeTest, DisabledMicrophoneRejectsRecordingInit) {
   ScopedEnvironment input("MOCKTAIL_AUDIO_INPUT_DEVICE", "disabled");
   ScopedSdlAudioShutdown shutdown;
@@ -394,6 +493,61 @@ TEST(WebRtcJniAudioBridgeTest, PlaysTenMillisecondFramesThroughExactJni) {
                                   [&probe] { return probe.callbacks >= 3; }));
     EXPECT_FALSE(probe.invalid_buffer);
     EXPECT_EQ(probe.last_size, probe.capacity);
+  }
+  EXPECT_EQ(env->CallBooleanMethod(track, stop), JNI_TRUE);
+
+  EXPECT_TRUE(ShutdownWebRtcJniAudioBridge(&vm).ok());
+  EXPECT_TRUE(ShutdownSdlAudioSubsystem().ok());
+}
+
+TEST(WebRtcJniAudioBridgeTest, ScalesPlayoutDirectBufferWithFactor) {
+  ScopedEnvironment input("MOCKTAIL_AUDIO_INPUT_DEVICE", "disabled");
+  ScopedSdlAudioShutdown shutdown;
+  jnivm::VM vm;
+  const Status install_status = InstallWebRtcJniAudioBridge(&vm);
+  ASSERT_TRUE(install_status.ok()) << install_status.message();
+
+  JNIEnv *env = vm.GetJNIEnv();
+  jclass track_class =
+      env->FindClass("org/webrtc/voiceengine/WebRtcAudioTrack");
+  ASSERT_NE(track_class, nullptr);
+  const JNINativeMethod native_methods[] = {
+      {const_cast<char *>("nativeCacheDirectBufferAddress"),
+       const_cast<char *>("(Ljava/nio/ByteBuffer;J)V"),
+       reinterpret_cast<void *>(&CacheWebRtcPlayoutBuffer)},
+      {const_cast<char *>("nativeGetPlayoutData"), const_cast<char *>("(IJ)V"),
+       reinterpret_cast<void *>(&WebRtcGetPlayoutData)},
+  };
+  ASSERT_EQ(env->RegisterNatives(track_class, native_methods, 2), JNI_OK);
+
+  const jmethodID constructor = env->GetMethodID(track_class, "<init>", "(J)V");
+  const jmethodID init = env->GetMethodID(track_class, "initPlayout", "(IID)I");
+  const jmethodID buffer_size =
+      env->GetMethodID(track_class, "getBufferSizeInFrames", "()I");
+  const jmethodID start = env->GetMethodID(track_class, "startPlayout", "()Z");
+  const jmethodID stop = env->GetMethodID(track_class, "stopPlayout", "()Z");
+  WebRtcPlayoutProbe probe;
+  jobject track =
+      env->NewObject(track_class, constructor, reinterpret_cast<jlong>(&probe));
+  ASSERT_NE(track, nullptr);
+
+  const jint expected_frames = 480 * 2;
+  const jint expected_bytes =
+      expected_frames * 2 * static_cast<jint>(sizeof(std::int16_t));
+  EXPECT_EQ(env->CallIntMethod(track, init, 48000, 2, 2.0), expected_bytes);
+  {
+    std::lock_guard<std::mutex> lock(probe.mutex);
+    EXPECT_NE(probe.buffer, nullptr);
+    EXPECT_EQ(probe.capacity, static_cast<jlong>(expected_bytes));
+  }
+  EXPECT_EQ(env->CallIntMethod(track, buffer_size), expected_frames);
+  ASSERT_EQ(env->CallBooleanMethod(track, start), JNI_TRUE);
+  {
+    std::unique_lock<std::mutex> lock(probe.mutex);
+    ASSERT_TRUE(probe.cv.wait_for(lock, std::chrono::seconds(2),
+                                  [&probe] { return probe.callbacks >= 3; }));
+    EXPECT_FALSE(probe.invalid_buffer);
+    EXPECT_EQ(probe.last_size, expected_bytes);
   }
   EXPECT_EQ(env->CallBooleanMethod(track, stop), JNI_TRUE);
 

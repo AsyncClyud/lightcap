@@ -100,6 +100,25 @@ OverlayLayout LayOutOverlay(OverlayPosition hud_position, int view_width,
 float StepFade(float opacity, bool shown, std::int64_t elapsed_us,
                std::int64_t fade_us);
 
+// The join notice shows the server's location once the lookup lands, or its
+// address if the lookup is still missing after the wait. It stays for
+// kJoinNoticeUs after that.
+constexpr std::int64_t kJoinNoticeUs = 6 * 1000000;
+constexpr std::int64_t kJoinNoticeWaitForLocationUs = 3 * 1000000;
+
+struct JoinNotice {
+  bool armed = false;
+  std::int64_t joined_at_us = 0;
+  std::int64_t until_us = 0;
+};
+
+enum class JoinNoticeText { kNone, kLocation, kAddress };
+
+void ArmJoinNotice(JoinNotice* notice, std::int64_t now_us);
+JoinNoticeText UpdateJoinNotice(JoinNotice* notice, bool in_game,
+                                bool location_enabled, bool have_location,
+                                bool have_address, std::int64_t now_us);
+
 class OverlayConfigReloader final {
  public:
   struct Stamp {

@@ -24,8 +24,6 @@ namespace mocktail::runtime {
 namespace {
 
 constexpr std::int64_t kSecondUs = 1000000;
-constexpr std::int64_t kNoticeUs = 6 * kSecondUs;
-constexpr std::int64_t kNoticeWaitForPlaceUs = 3 * kSecondUs;
 constexpr auto kTick = std::chrono::milliseconds(250);
 constexpr auto kFadeTick = std::chrono::milliseconds(16);
 constexpr std::int64_t kFadeUs = 200000;
@@ -476,9 +474,8 @@ void ServerInfoOverlay::Run() {
   const bool ttf_ready = TTF_Init();
   Fonts fonts;
   std::uint64_t seen_join = monitor_.Snapshot().join;
-  std::int64_t joined_at = 0;
-  std::int64_t notice_until = 0;
-  bool notice_armed = false;
+  JoinNotice join_notice;
+  std::string notice_title;
   OverlayConfig config = config_;
   OverlayConfigReloader reloader =
       baseline_ ? OverlayConfigReloader(config_file_, *baseline_)
@@ -521,24 +518,24 @@ void ServerInfoOverlay::Run() {
     const ServerSnapshot server = monitor_.Snapshot();
     if (server.join != seen_join) {
       seen_join = server.join;
-      joined_at = now;
-      notice_armed = true;
+      ArmJoinNotice(&join_notice, now);
     }
     const std::string& place = server.location;
     const bool in_game = server.in_game;
     const std::optional<int> ping = server.ping_ms;
     const int fps = server.fps;
-    if (notice_armed && in_game && looks_up &&
-        (!place.empty() || now - joined_at >= kNoticeWaitForPlaceUs)) {
-      notice_armed = false;
-      if (!place.empty()) {
-        notice_until = now + kNoticeUs;
-      }
+    const JoinNoticeText notice = UpdateJoinNotice(
+        &join_notice, in_game, looks_up, !place.empty(),
+        !server.address.empty(), now);
+    if (notice == JoinNoticeText::kLocation) {
+      notice_title = place;
+    } else if (notice == JoinNoticeText::kAddress) {
+      notice_title = server.address;
     }
     const window::WindowViewportSnapshot viewport =
         window::GetWindowViewportSnapshot();
     const bool can_show = ttf_ready && viewport.valid();
-    const bool want_popup = can_show && looks_up && now < notice_until;
+    const bool want_popup = can_show && notice != JoinNoticeText::kNone;
     const bool want_hud = can_show && shows_hud && in_game;
     if (!can_show) {
       popup_opacity = 0.0F;
@@ -566,7 +563,7 @@ void ServerInfoOverlay::Run() {
     content.visible = content.show_popup || content.show_hud;
     if (content.visible) {
       if (content.show_popup) {
-        content.place = place;
+        content.place = notice_title;
       }
       if (content.show_hud) {
         content.show_fps = hud_fps;

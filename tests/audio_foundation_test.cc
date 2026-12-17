@@ -113,6 +113,13 @@ class ControlledAudioSink final : public AudioSink {
   Status Flush() override { return Status::Ok(); }
 
   Status Clear() override {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      if (fail_next_clear_) {
+        fail_next_clear_ = false;
+        return Status::Error(StatusCode::kUnavailable, "clear rejected");
+      }
+    }
     ReleaseAll();
     return Status::Ok();
   }
@@ -175,6 +182,11 @@ class ControlledAudioSink final : public AudioSink {
     reject_next_enqueue_ = true;
   }
 
+  void FailNextClear() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    fail_next_clear_ = true;
+  }
+
   std::size_t buffer_count() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return buffers_.size();
@@ -213,6 +225,7 @@ class ControlledAudioSink final : public AudioSink {
   float gain_ = 1.0F;
   bool stopped_ = false;
   bool reject_next_enqueue_ = false;
+  bool fail_next_clear_ = false;
 };
 
 class DelayedBufferRelease {
@@ -631,6 +644,54 @@ TEST(OpenSlQueueTest, ClearSuppressesCallbacksForDiscardedBuffers) {
   std::this_thread::sleep_for(20ms);
   std::lock_guard<std::mutex> lock(probe.mutex);
   EXPECT_EQ(probe.calls, 0);
+}
+
+TEST(OpenSlQueueTest, ClearFailureKeepsPendingAccountingAndCapacity) {
+  auto controlled = std::make_unique<ControlledAudioSink>();
+  ControlledAudioSink* controlled_view = controlled.get();
+  OpenSlSimpleBufferQueueOptions options;
+  options.max_buffers = 1;
+  std::unique_ptr<OpenSlSimpleBufferQueueAdapter> adapter;
+  ASSERT_TRUE(OpenSlSimpleBufferQueueAdapter::Create(std::move(controlled),
+                                                     options, &adapter)
+                  .ok());
+  auto queue = adapter->interface();
+  const std::vector<std::int16_t> samples(32 * 2, 789);
+  const auto bytes =
+      static_cast<opensl_abi::Uint32>(samples.size() * sizeof(samples.front()));
+  ASSERT_EQ((*queue)->Enqueue(queue, samples.data(), bytes),
+            opensl_abi::kResultSuccess);
+
+  controlled_view->FailNextClear();
+  EXPECT_EQ((*queue)->Clear(queue), opensl_abi::kResultResourceError);
+  opensl_abi::AndroidSimpleBufferQueueState queue_state{};
+  ASSERT_EQ((*queue)->GetState(queue, &queue_state),
+            opensl_abi::kResultSuccess);
+  EXPECT_EQ(queue_state.count, 1u);
+  auto stats = adapter->GetStats();
+  EXPECT_EQ(stats.pending_buffers, 1u);
+  EXPECT_EQ(stats.consumed_buffers, 0u);
+  EXPECT_EQ(stats.discarded_buffers, 0u);
+  EXPECT_EQ((*queue)->Enqueue(queue, samples.data(), bytes),
+            opensl_abi::kResultBufferInsufficient);
+
+  controlled_view->ReleaseOne();
+  ASSERT_EQ((*queue)->GetState(queue, &queue_state),
+            opensl_abi::kResultSuccess);
+  EXPECT_EQ(queue_state.count, 0u);
+  stats = adapter->GetStats();
+  EXPECT_EQ(stats.pending_buffers, 0u);
+  EXPECT_EQ(stats.consumed_buffers, 1u);
+  EXPECT_EQ(stats.discarded_buffers, 0u);
+
+  ASSERT_EQ((*queue)->Enqueue(queue, samples.data(), bytes),
+            opensl_abi::kResultSuccess);
+  ASSERT_EQ((*queue)->Clear(queue), opensl_abi::kResultSuccess);
+  stats = adapter->GetStats();
+  EXPECT_EQ(stats.pending_buffers, 0u);
+  EXPECT_EQ(stats.discarded_buffers, 1u);
+  adapter->Shutdown();
+  EXPECT_EQ(adapter->last_error().code(), StatusCode::kUnavailable);
 }
 
 TEST(OpenSlQueueTest, DelayedReleaseAfterClearPreservesReenqueuedBuffer) {

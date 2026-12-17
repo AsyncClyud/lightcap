@@ -2,6 +2,7 @@
 #define MOCKTAIL_AUDIO_ROBLOX_OUTPUT_DEVICE_BRIDGE_H_
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <mutex>
 #include <memory>
@@ -30,8 +31,8 @@ class RobloxOutputDeviceBridge final {
 
   Status Install(const compat::BuildProfile& profile);
   void Shutdown();
-  bool installed() const { return installed_; }
-  bool active() const { return active_; }
+  bool installed() const { return installed_.load(std::memory_order_acquire); }
+  bool active() const { return active_.load(std::memory_order_acquire); }
   // Marks a device switched from outside the in-game menu as its selection.
   static void NoteHostDevice(std::uint32_t device_id, bool input);
 
@@ -75,8 +76,8 @@ class RobloxOutputDeviceBridge final {
   std::uintptr_t* vtable_ = nullptr;
   void* string_constructor_ = nullptr;
   int selected_index_ = 0;
-  bool installed_ = false;
-  bool active_ = false;
+  std::atomic<bool> installed_{false};
+  std::atomic<bool> active_{false};
 };
 
 }  // namespace mocktail::audio

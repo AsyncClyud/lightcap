@@ -3,11 +3,16 @@
 #include <gtest/gtest.h>
 #include <SDL3/SDL.h>
 
+#include <elf.h>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <cstring>
 #include <future>
+#include <limits>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -56,6 +61,41 @@ TEST(RobloxOutputDeviceBridgeTest, ValidatesEveryInterposedVtableSlot) {
   ++vtable[17];
   EXPECT_FALSE(internal::HasExpectedFmodOutputDeviceVtable(
       vtable.data(), kImageBase, profile));
+}
+
+TEST(RobloxOutputDeviceBridgeTest, ValidatesElfProgramHeaderTableFields) {
+  Elf64_Ehdr header{};
+  std::memcpy(header.e_ident, ELFMAG, SELFMAG);
+  header.e_ident[EI_CLASS] = ELFCLASS64;
+  header.e_phoff = sizeof(Elf64_Ehdr);
+  header.e_phentsize = sizeof(Elf64_Phdr);
+  header.e_phnum = 1;
+  const auto valid_bytes = reinterpret_cast<const std::uint8_t*>(&header);
+  EXPECT_TRUE(internal::HasValidElf64ProgramHeaderTable(
+      valid_bytes, sizeof(header)));
+  EXPECT_FALSE(internal::HasValidElf64ProgramHeaderTable(
+      valid_bytes, sizeof(header) - 1));
+
+  auto changed = header;
+  changed.e_phentsize = sizeof(Elf64_Phdr) - 1;
+  EXPECT_FALSE(internal::HasValidElf64ProgramHeaderTable(
+      reinterpret_cast<const std::uint8_t*>(&changed), sizeof(changed)));
+
+  changed = header;
+  changed.e_phnum = 0;
+  EXPECT_FALSE(internal::HasValidElf64ProgramHeaderTable(
+      reinterpret_cast<const std::uint8_t*>(&changed), sizeof(changed)));
+
+  changed = header;
+  changed.e_phoff = std::numeric_limits<std::uint64_t>::max() -
+                    sizeof(Elf64_Phdr) + 2;
+  EXPECT_FALSE(internal::HasValidElf64ProgramHeaderTable(
+      reinterpret_cast<const std::uint8_t*>(&changed), sizeof(changed)));
+
+  changed = header;
+  changed.e_ident[EI_CLASS] = ELFCLASS32;
+  EXPECT_FALSE(internal::HasValidElf64ProgramHeaderTable(
+      reinterpret_cast<const std::uint8_t*>(&changed), sizeof(changed)));
 }
 
 TEST(RobloxOutputDeviceBridgeTest, BuildsStableDistinctHostGuids) {
@@ -168,6 +208,32 @@ TEST(RobloxOutputDeviceBridgeTest, EnforcesSingleProcessOwner) {
   first.Shutdown();
   EXPECT_TRUE(second.Install(profile).ok());
   second.Shutdown();
+}
+
+TEST(RobloxOutputDeviceBridgeTest,
+     StaticHostNotificationsSurviveConcurrentTeardown) {
+  compat::BuildProfile profile;
+  profile.elf_build_id = "d0cb1fa0deb3d9161b4cd77530cbcd2e50de3a21";
+  profile.allow_host_abi_bridges = true;
+  profile.fmod_output_device_bridge = TestProfile();
+
+  std::atomic<bool> stop{false};
+  std::thread notifier([&stop] {
+    while (!stop.load(std::memory_order_relaxed)) {
+      RobloxOutputDeviceBridge::NoteHostDevice(1, false);
+      RobloxOutputDeviceBridge::NoteHostDevice(1, true);
+      std::this_thread::yield();
+    }
+  });
+  for (int iteration = 0; iteration < 40; ++iteration) {
+    auto bridge = std::make_unique<RobloxOutputDeviceBridge>();
+    ASSERT_TRUE(bridge->Install(profile).ok());
+    std::this_thread::sleep_for(std::chrono::microseconds(50));
+    bridge->Shutdown();
+    bridge.reset();
+  }
+  stop.store(true, std::memory_order_relaxed);
+  notifier.join();
 }
 
 class NativeInputCaptureTest : public testing::Test {

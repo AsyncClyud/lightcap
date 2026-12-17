@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cinttypes>
 #include <climits>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -38,6 +39,43 @@ constexpr std::size_t kMaximumMenuDevices = 128;
 constexpr std::size_t kMaximumDeviceNameBytes = 512;
 
 std::atomic<RobloxOutputDeviceBridge*> g_active_bridge{nullptr};
+std::mutex g_bridge_lifecycle_mutex;
+std::condition_variable g_bridge_lifecycle_cv;
+std::size_t g_bridge_active_callers = 0;
+bool g_bridge_shutting_down = false;
+
+class ActiveBridgeLease final {
+ public:
+  ActiveBridgeLease() {
+    std::lock_guard<std::mutex> lock(g_bridge_lifecycle_mutex);
+    if (!g_bridge_shutting_down) {
+      bridge_ = g_active_bridge.load(std::memory_order_acquire);
+      if (bridge_ != nullptr) {
+        ++g_bridge_active_callers;
+      }
+    }
+  }
+
+  ~ActiveBridgeLease() {
+    if (bridge_ == nullptr) {
+      return;
+    }
+    std::lock_guard<std::mutex> lock(g_bridge_lifecycle_mutex);
+    if (--g_bridge_active_callers == 0) {
+      g_bridge_lifecycle_cv.notify_all();
+    }
+  }
+
+  ActiveBridgeLease(const ActiveBridgeLease&) = delete;
+  ActiveBridgeLease& operator=(const ActiveBridgeLease&) = delete;
+
+  RobloxOutputDeviceBridge* operator->() const { return bridge_; }
+  explicit operator bool() const { return bridge_ != nullptr; }
+  RobloxOutputDeviceBridge* get() const { return bridge_; }
+
+ private:
+  RobloxOutputDeviceBridge* bridge_ = nullptr;
+};
 
 Status InvalidArgument(std::string message) {
   return Status::Error(StatusCode::kInvalidArgument, std::move(message));
@@ -52,9 +90,16 @@ bool IsValidElfImage(std::uintptr_t image_base) {
     return false;
   }
   const auto* header = reinterpret_cast<const Elf64_Ehdr*>(image_base);
-  return std::memcmp(header->e_ident, ELFMAG, SELFMAG) == 0 &&
-         header->e_ident[EI_CLASS] == ELFCLASS64 && header->e_phoff != 0 &&
-         header->e_phnum != 0;
+  if (!internal::HasValidElf64ProgramHeaderTable(
+          reinterpret_cast<const std::uint8_t*>(header), sizeof(Elf64_Ehdr))) {
+    return false;
+  }
+  const std::uint64_t table_size =
+      static_cast<std::uint64_t>(header->e_phnum) * sizeof(Elf64_Phdr);
+  const std::uint64_t table_end =
+      static_cast<std::uint64_t>(header->e_phoff) + table_size;
+  return table_end <=
+         std::numeric_limits<std::uintptr_t>::max() - image_base;
 }
 
 bool IsProgramHeaderRange(std::uintptr_t image_base, std::uintptr_t rva,
@@ -171,6 +216,30 @@ bool HasExpectedFmodOutputDeviceVtable(
              image_base + profile.select_method_rva;
 }
 
+bool HasValidElf64ProgramHeaderTable(const std::uint8_t* header_bytes,
+                                     std::size_t size) {
+  if (header_bytes == nullptr || size < sizeof(Elf64_Ehdr)) {
+    return false;
+  }
+  Elf64_Ehdr header{};
+  std::memcpy(&header, header_bytes, sizeof(header));
+  if (std::memcmp(header.e_ident, ELFMAG, SELFMAG) != 0 ||
+      header.e_ident[EI_CLASS] != ELFCLASS64 || header.e_phoff == 0 ||
+      header.e_phnum == 0 ||
+      header.e_phentsize != static_cast<Elf64_Half>(sizeof(Elf64_Phdr))) {
+    return false;
+  }
+  constexpr std::uint64_t kMaxProgramHeaders = 4096;
+  if (header.e_phnum > kMaxProgramHeaders ||
+      header.e_phoff < sizeof(Elf64_Ehdr)) {
+    return false;
+  }
+  const std::uint64_t table_size =
+      static_cast<std::uint64_t>(header.e_phnum) * sizeof(Elf64_Phdr);
+  return header.e_phoff <=
+         std::numeric_limits<std::uint64_t>::max() - table_size;
+}
+
 std::string MakeOutputDeviceGuid(std::uint32_t playback_device_id,
                                  std::string_view name) {
   if (playback_device_id == 0) {
@@ -210,21 +279,28 @@ Status RobloxOutputDeviceBridge::Install(const compat::BuildProfile& profile) {
     return FailedPrecondition("unsupported FMOD output-device vtable layout");
   }
 
-  RobloxOutputDeviceBridge* expected = nullptr;
-  if (!g_active_bridge.compare_exchange_strong(expected, this,
-                                               std::memory_order_acq_rel,
-                                               std::memory_order_acquire)) {
-    return FailedPrecondition(
-        "another Roblox output-device bridge owns the process");
+  {
+    std::lock_guard<std::mutex> lock(g_bridge_lifecycle_mutex);
+    if (g_bridge_shutting_down ||
+        g_active_bridge.load(std::memory_order_acquire) != nullptr) {
+      return FailedPrecondition(
+          "another Roblox output-device bridge owns the process");
+    }
+    g_active_bridge.store(this, std::memory_order_release);
   }
   profile_ = *profile.fmod_output_device_bridge;
   if (!linker::SetAndroidLibraryLoadObserver(&ObserveAndroidLibrary, this)) {
-    g_active_bridge.store(nullptr, std::memory_order_release);
+    {
+      std::lock_guard<std::mutex> lock(g_bridge_lifecycle_mutex);
+      if (g_active_bridge.load(std::memory_order_acquire) == this) {
+        g_active_bridge.store(nullptr, std::memory_order_release);
+      }
+    }
     profile_ = {};
     return FailedPrecondition(
         "Android library load observer already has an owner");
   }
-  installed_ = true;
+  installed_.store(true, std::memory_order_release);
   std::fprintf(stderr,
                "  [audio-menu] host output bridge armed for Build ID %s\n",
                profile.elf_build_id.c_str());
@@ -232,10 +308,20 @@ Status RobloxOutputDeviceBridge::Install(const compat::BuildProfile& profile) {
 }
 
 void RobloxOutputDeviceBridge::Shutdown() {
-  if (!installed_) {
-    return;
+  {
+    std::lock_guard<std::mutex> lock(g_bridge_lifecycle_mutex);
+    if (!installed_.load(std::memory_order_acquire) ||
+        g_bridge_shutting_down) {
+      return;
+    }
+    g_bridge_shutting_down = true;
   }
   linker::ClearAndroidLibraryLoadObserver(this);
+  {
+    std::unique_lock<std::mutex> lock(g_bridge_lifecycle_mutex);
+    g_bridge_lifecycle_cv.wait(
+        lock, [] { return g_bridge_active_callers == 0; });
+  }
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (active_ && !RestoreVtableLocked()) {
@@ -248,7 +334,7 @@ void RobloxOutputDeviceBridge::Shutdown() {
                               std::memory_order_release);
     if (capture_) capture_->Shutdown();
     capture_.reset();
-    active_ = false;
+    active_.store(false, std::memory_order_release);
     devices_.clear();
     input_devices_.clear();
     selected_input_index_ = 0;
@@ -257,11 +343,15 @@ void RobloxOutputDeviceBridge::Shutdown() {
     vtable_ = nullptr;
     selected_index_ = 0;
   }
-  RobloxOutputDeviceBridge* expected = this;
-  (void)g_active_bridge.compare_exchange_strong(
-      expected, nullptr, std::memory_order_acq_rel, std::memory_order_acquire);
   profile_ = {};
-  installed_ = false;
+  {
+    std::lock_guard<std::mutex> lock(g_bridge_lifecycle_mutex);
+    if (g_active_bridge.load(std::memory_order_acquire) == this) {
+      g_active_bridge.store(nullptr, std::memory_order_release);
+    }
+    installed_.store(false, std::memory_order_release);
+    g_bridge_shutting_down = false;
+  }
 }
 
 bool RobloxOutputDeviceBridge::ObserveAndroidLibrary(
@@ -269,9 +359,9 @@ bool RobloxOutputDeviceBridge::ObserveAndroidLibrary(
   if (logical_name != "libroblox") {
     return true;
   }
-  auto* bridge = static_cast<RobloxOutputDeviceBridge*>(context);
-  if (bridge == nullptr) {
-    return false;
+  ActiveBridgeLease bridge;
+  if (!bridge || bridge.get() != context) {
+    return true;
   }
   const Status status = bridge->Activate(image_base);
   if (!status.ok()) {
@@ -388,7 +478,7 @@ Status RobloxOutputDeviceBridge::Activate(std::uintptr_t image_base) {
     vtable_ = nullptr;
     return status;
   }
-  active_ = true;
+  active_.store(true, std::memory_order_release);
 
   std::fprintf(stderr,
                "  [audio-menu] exposed %zu host output routes; selected=%s\n",
@@ -586,17 +676,15 @@ bool RobloxOutputDeviceBridge::RestoreVtableLocked() {
 
 int RobloxOutputDeviceBridge::GetOutputDeviceCount(void* self) {
   static_cast<void>(self);
-  RobloxOutputDeviceBridge* bridge =
-      g_active_bridge.load(std::memory_order_acquire);
-  return bridge != nullptr ? bridge->DeviceCount() : 0;
+  ActiveBridgeLease bridge;
+  return bridge ? bridge->DeviceCount() : 0;
 }
 
 void* RobloxOutputDeviceBridge::GetOutputDeviceInfo(void* result, void* self,
                                                     int index) {
   static_cast<void>(self);
-  RobloxOutputDeviceBridge* bridge =
-      g_active_bridge.load(std::memory_order_acquire);
-  if (bridge == nullptr) {
+  ActiveBridgeLease bridge;
+  if (!bridge) {
     if (result != nullptr) {
       std::memset(result, 0, kGuestDeviceInfoSize);
     }
@@ -607,28 +695,26 @@ void* RobloxOutputDeviceBridge::GetOutputDeviceInfo(void* result, void* self,
 
 int RobloxOutputDeviceBridge::GetCurrentOutputDevice(void* self) {
   static_cast<void>(self);
-  RobloxOutputDeviceBridge* bridge =
-      g_active_bridge.load(std::memory_order_acquire);
-  return bridge != nullptr ? bridge->CurrentDevice() : 0;
+  ActiveBridgeLease bridge;
+  return bridge ? bridge->CurrentDevice() : 0;
 }
 
 void RobloxOutputDeviceBridge::SetCurrentOutputDevice(void* self, int index) {
   static_cast<void>(self);
-  RobloxOutputDeviceBridge* bridge =
-      g_active_bridge.load(std::memory_order_acquire);
-  if (bridge != nullptr) {
+  ActiveBridgeLease bridge;
+  if (bridge) {
     bridge->SelectDevice(index);
   }
 }
 
 int RobloxOutputDeviceBridge::GetInputDeviceCount(void *) {
-  auto *bridge = g_active_bridge.load(std::memory_order_acquire);
+  ActiveBridgeLease bridge;
   return bridge ? bridge->DeviceCount(true) : 0;
 }
 
 void *RobloxOutputDeviceBridge::GetInputDeviceInfo(void *result, void *,
                                                    int index) {
-  auto *bridge = g_active_bridge.load(std::memory_order_acquire);
+  ActiveBridgeLease bridge;
   if (bridge)
     return bridge->DeviceInfo(result, index, true);
   if (result)
@@ -637,12 +723,12 @@ void *RobloxOutputDeviceBridge::GetInputDeviceInfo(void *result, void *,
 }
 
 int RobloxOutputDeviceBridge::GetCurrentInputDevice(void *) {
-  auto *bridge = g_active_bridge.load(std::memory_order_acquire);
+  ActiveBridgeLease bridge;
   return bridge ? bridge->CurrentDevice(true) : 0;
 }
 
 void RobloxOutputDeviceBridge::SetCurrentInputDevice(void *, int index) {
-  auto *bridge = g_active_bridge.load(std::memory_order_acquire);
+  ActiveBridgeLease bridge;
   if (bridge)
     bridge->SelectDevice(index, true);
 }
@@ -680,9 +766,8 @@ int RobloxOutputDeviceBridge::CurrentDevice(bool input) {
 
 void RobloxOutputDeviceBridge::NoteHostDevice(std::uint32_t device_id,
                                               bool input) {
-  RobloxOutputDeviceBridge* bridge =
-      g_active_bridge.load(std::memory_order_acquire);
-  if (bridge == nullptr) {
+  ActiveBridgeLease bridge;
+  if (!bridge) {
     return;
   }
   std::lock_guard<std::mutex> lock(bridge->mutex_);

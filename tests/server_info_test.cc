@@ -325,5 +325,55 @@ TEST(ServerInfoTest, FadesOverTheFadeTime) {
   EXPECT_FLOAT_EQ(StepFade(0.5F, true, -10, 200000), 0.5F);
 }
 
+TEST(ServerInfoTest, ShowsTheJoinNoticeEvenWhenTheLocationLookupIsSlow) {
+  JoinNotice notice;
+  ArmJoinNotice(&notice, 0);
+  EXPECT_EQ(UpdateJoinNotice(&notice, false, true, false, true, kMs),
+            JoinNoticeText::kNone)
+      << "not in a game yet";
+
+  // The lookup is still running after the wait: show the address meanwhile.
+  EXPECT_EQ(UpdateJoinNotice(&notice, true, true, false, true,
+                             kJoinNoticeWaitForLocationUs - 1),
+            JoinNoticeText::kNone);
+  EXPECT_EQ(UpdateJoinNotice(&notice, true, true, false, true,
+                             kJoinNoticeWaitForLocationUs),
+            JoinNoticeText::kAddress);
+
+  // A location that lands later replaces the address during the notice.
+  EXPECT_EQ(UpdateJoinNotice(&notice, true, true, true, true,
+                             kJoinNoticeWaitForLocationUs + kMs),
+            JoinNoticeText::kLocation);
+  EXPECT_EQ(UpdateJoinNotice(&notice, true, true, true, true,
+                             kJoinNoticeWaitForLocationUs + kJoinNoticeUs - 1),
+            JoinNoticeText::kLocation);
+  EXPECT_EQ(UpdateJoinNotice(&notice, true, true, true, true,
+                             kJoinNoticeWaitForLocationUs + kJoinNoticeUs),
+            JoinNoticeText::kNone);
+}
+
+TEST(ServerInfoTest, KeepsWaitingForALocationWithoutAnAddress) {
+  JoinNotice notice;
+  ArmJoinNotice(&notice, 0);
+  EXPECT_EQ(UpdateJoinNotice(&notice, true, true, false, false,
+                             10 * kJoinNoticeWaitForLocationUs),
+            JoinNoticeText::kNone);
+  const std::int64_t late = 10 * kJoinNoticeWaitForLocationUs;
+  EXPECT_EQ(UpdateJoinNotice(&notice, true, true, true, false, late),
+            JoinNoticeText::kLocation);
+  EXPECT_EQ(UpdateJoinNotice(&notice, true, true, true, false,
+                             late + kJoinNoticeUs),
+            JoinNoticeText::kNone);
+}
+
+TEST(ServerInfoTest, HidesTheJoinNoticeWhenLocationIsOff) {
+  JoinNotice notice;
+  ArmJoinNotice(&notice, 0);
+  EXPECT_EQ(UpdateJoinNotice(&notice, true, false, true, true, kMs),
+            JoinNoticeText::kNone);
+  EXPECT_EQ(UpdateJoinNotice(&notice, true, true, true, true, 2 * kMs),
+            JoinNoticeText::kNone);
+}
+
 }
 }

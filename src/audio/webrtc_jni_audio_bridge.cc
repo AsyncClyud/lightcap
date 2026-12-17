@@ -122,34 +122,39 @@ void SetMicrophoneMute(void* opaque_context, bool muted) {
 
 void OnCapturedAudio(void* opaque_session, std::size_t size_bytes) {
   auto* session = static_cast<CaptureSession*>(opaque_session);
-  if (session != nullptr && session->data_callback != nullptr) {
-    if (session->capture == nullptr ||
-        size_bytes > session->capture->buffer_size_bytes()) {
-      return;
-    }
-    const auto* samples = static_cast<const unsigned char*>(
-        session->capture->buffer_data());
-    int peak = 0;
-    for (std::size_t i = 0; i + 1 < size_bytes; i += 2) {
-      const int word = samples[i] | (static_cast<int>(samples[i + 1]) << 8);
-      peak = std::max(peak, std::abs(word >= 32768 ? word - 65536 : word));
-    }
-    if (peak != 0 && session->audible_buffers.fetch_add(1) == 0) {
-      std::cerr << "  [lightcap][audio] WebRTC microphone first nonzero PCM"
-                << " peak=" << peak << "/32768\n";
-    }
-    if (session->microphone_muted != nullptr &&
-        session->microphone_muted->load(std::memory_order_acquire)) {
-      session->muted_buffers.fetch_add(1, std::memory_order_relaxed);
-      std::memset(session->capture->buffer_data(), 0, size_bytes);
-    }
-    session->data_callback(session->data_context, session->identity,
-                           size_bytes);
-    if (session->delivered_buffers.fetch_add(1) == 0) {
-      std::cerr << "  [lightcap][audio] WebRTC microphone first JNI delivery"
-                << " bytes=" << size_bytes << '\n';
-    }
+  if (session == nullptr || session->data_callback == nullptr) {
+    return;
   }
+  if (session->capture == nullptr ||
+      size_bytes > session->capture->buffer_size_bytes()) {
+    return;
+  }
+  const auto* samples = static_cast<const unsigned char*>(
+      session->capture->buffer_data());
+  int peak = 0;
+  for (std::size_t i = 0; i + 1 < size_bytes; i += 2) {
+    const int word = samples[i] | (static_cast<int>(samples[i + 1]) << 8);
+    peak = std::max(peak, std::abs(word >= 32768 ? word - 65536 : word));
+  }
+  if (peak != 0 && session->audible_buffers.fetch_add(1) == 0) {
+    std::cerr << "  [lightcap][audio] WebRTC microphone first nonzero PCM"
+              << " peak=" << peak << "/32768\n";
+  }
+  if (session->microphone_muted != nullptr &&
+      session->microphone_muted->load(std::memory_order_acquire)) {
+    session->muted_buffers.fetch_add(1, std::memory_order_relaxed);
+    std::memset(session->capture->buffer_data(), 0, size_bytes);
+  }
+  const auto data_callback = session->data_callback;
+  void* const data_context = session->data_context;
+  const void* const identity = session->identity;
+  if (session->delivered_buffers.fetch_add(1) == 0) {
+    std::cerr << "  [lightcap][audio] WebRTC microphone first JNI delivery"
+              << " bytes=" << size_bytes << '\n';
+  }
+  // A re-entrant stop can erase and release this session, so do not touch it
+  // after entering guest code.
+  data_callback(data_context, identity, size_bytes);
 }
 
 void CloseCaptureSession(const std::shared_ptr<CaptureSession>& session) {
@@ -394,7 +399,6 @@ int InitPlayout(void* opaque_context, const void* identity,
           bytes_per_frame) {
     return -1;
   }
-  const std::size_t callback_bytes = frames_per_buffer * bytes_per_frame;
   const double scaled_frames =
       std::ceil(static_cast<double>(frames_per_buffer) * buffer_size_factor);
   if (scaled_frames > static_cast<double>(std::numeric_limits<int>::max())) {
@@ -433,7 +437,7 @@ int InitPlayout(void* opaque_context, const void* identity,
   session->data_context = data_context;
   session->frames_per_buffer = frames_per_buffer;
   session->buffer_size_frames = static_cast<int>(buffer_size_frames);
-  session->buffer.resize(callback_bytes);
+  session->buffer.resize(buffer_size_bytes);
 
   SdlAudioSinkOptions options;
   options.source_spec = spec;

@@ -20,6 +20,9 @@ bool HasExpectedFmodOutputDeviceVtable(
 std::string MakeOutputDeviceGuid(std::uint32_t playback_device_id,
                                  std::string_view name);
 
+bool HasValidElf64ProgramHeaderTable(const std::uint8_t* header_bytes,
+                                     std::size_t size);
+
 }  // namespace mocktail::audio::internal
 
 #endif  // MOCKTAIL_AUDIO_ROBLOX_OUTPUT_DEVICE_BRIDGE_INTERNAL_H_

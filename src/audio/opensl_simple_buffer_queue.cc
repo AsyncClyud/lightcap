@@ -143,20 +143,44 @@ struct OpenSlSimpleBufferQueueAdapter::State
     }
     const std::shared_ptr<State> state = raw_state->shared_from_this();
     std::lock_guard<std::mutex> operation_lock(state->sink_operation_mutex);
+    std::uint64_t previous_generation = 0;
+    std::uint64_t previous_pending = 0;
     {
       std::lock_guard<std::mutex> lock(state->mutex);
       if (state->stopping) {
         return opensl_abi::kResultPreconditionsViolated;
       }
+      previous_generation = state->generation;
+      previous_pending = state->pending_count.load(std::memory_order_relaxed);
       ++state->generation;
-      state->discarded_buffers +=
-          state->pending_count.load(std::memory_order_relaxed);
       state->pending_count.store(0, std::memory_order_relaxed);
+      state->clear_in_progress = true;
+      state->clear_previous_generation = previous_generation;
+      state->clear_released_buffers = 0;
     }
     const Status status = state->sink->Clear();
-    if (!status.ok()) {
+    {
       std::lock_guard<std::mutex> lock(state->mutex);
-      state->last_status = status;
+      const std::uint64_t released_during_clear =
+          state->clear_released_buffers;
+      state->clear_in_progress = false;
+      state->clear_released_buffers = 0;
+      if (status.ok()) {
+        state->discarded_buffers += previous_pending;
+      } else {
+        // Clear failed, so keep the surviving buffers addressable. Buffers
+        // that Clear did release synchronously are still accounted as
+        // discarded rather than remaining pending forever.
+        state->generation = previous_generation;
+        state->pending_count.store(
+            previous_pending > released_during_clear
+                ? previous_pending - released_during_clear
+                : 0,
+            std::memory_order_relaxed);
+        state->discarded_buffers +=
+            std::min(previous_pending, released_during_clear);
+        state->last_status = status;
+      }
     }
     return ToOpenSlResult(status);
   }
@@ -211,6 +235,10 @@ struct OpenSlSimpleBufferQueueAdapter::State
       // Clear already counted older generations as discarded. Their tickets
       // remain alive until release without affecting newly enqueued buffers.
       if (ticket->generation != state->generation) {
+        if (state->clear_in_progress &&
+            ticket->generation == state->clear_previous_generation) {
+          ++state->clear_released_buffers;
+        }
         return;
       }
       if (state->pending_count.load(std::memory_order_relaxed) > 0) {
@@ -347,6 +375,9 @@ struct OpenSlSimpleBufferQueueAdapter::State
   void* callback_context = nullptr;
   Status last_status;
   std::uint64_t generation = 1;
+  std::uint64_t clear_previous_generation = 0;
+  std::uint64_t clear_released_buffers = 0;
+  bool clear_in_progress = false;
   std::atomic<std::uint64_t> processed_buffers{0};
   std::uint64_t submitted_buffers = 0;
   std::uint64_t consumed_buffers = 0;
