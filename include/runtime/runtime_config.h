@@ -105,8 +105,8 @@ struct DiscordRpcTextConfig {
 struct DiscordRpcImagesConfig {
   std::string large = "{place_icon}";
   std::string large_text = "{place_name}";
-  std::string small = "roblox_small";
-  std::string small_text = "Roblox";
+  std::string small = "lightcap_logo";
+  std::string small_text = "Lightcap";
 };
 
 // Roblox's own Discord application. It has none of Lightcap's asset keys.

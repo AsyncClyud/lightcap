@@ -53,6 +53,15 @@
     <binary>mocktail</binary>
   </provides>
   <releases>
+    <release version="0.6.2" date="2026-12-18">
+      <description>
+        <ul>
+          <li>A launcher with Home and Servers, a banner with quick settings, and your recent servers to rejoin.</li>
+          <li>LSFG-VK frame generation no longer leaves Roblox with no window.</li>
+          <li>Private server share links open their server, and unreadable links explain why.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.6.1" date="2026-12-08">
       <description>
         <ul>

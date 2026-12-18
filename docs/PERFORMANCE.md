@@ -249,7 +249,8 @@ for the rest of the session. Spare buffers across all batches are capped at
 64 MiB, so one unusually large decode is not held back indefinitely; submits
 with no emulated ETC2 command buffers skip building the rewrite tables
 entirely, and copies or views of non-emulated images skip the emulation lock
-through a lock-free presence filter.
+through a lock-free presence filter. Beginning or resetting a command buffer
+that holds no ETC2 work skips that lock the same way.
 
 Set it for one run:
 

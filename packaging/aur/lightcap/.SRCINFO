@@ -1,6 +1,6 @@
 pkgbase = lightcap
 	pkgdesc = Android x86-64 Roblox compatibility runtime for Linux
-	pkgver = 0.6.1
+	pkgver = 0.6.2
 	pkgrel = 1
 	url = https://github.com/AsyncClyud/lightcap
 	arch = x86_64
@@ -44,7 +44,7 @@ pkgbase = lightcap
 	conflicts = lightcap-git
 	options = !debug
 	options = !lto
-	source = lightcap::git+https://github.com/AsyncClyud/lightcap.git#tag=v0.6.1
+	source = lightcap::git+https://github.com/AsyncClyud/lightcap.git#tag=v0.6.2
 	sha256sums = SKIP
 
 pkgname = lightcap

@@ -717,8 +717,36 @@ WriteAbiManifest() {
   } >"${STAGING}/mocktail/metadata/ABI.txt"
 }
 
+VerifyPatchedElfLayout() {
+  local elf="$1"
+  local start size count ph_end offset_hex section_offset min_offset=0 line
+  start="$(LC_ALL=C readelf -h "${elf}" 2>/dev/null |
+    sed -n 's/^[[:space:]]*Start of program headers:[[:space:]]*\([0-9][0-9]*\).*/\1/p')"
+  size="$(LC_ALL=C readelf -h "${elf}" 2>/dev/null |
+    sed -n 's/^[[:space:]]*Size of program headers:[[:space:]]*\([0-9][0-9]*\).*/\1/p')"
+  count="$(LC_ALL=C readelf -h "${elf}" 2>/dev/null |
+    sed -n 's/^[[:space:]]*Number of program headers:[[:space:]]*\([0-9][0-9]*\).*/\1/p')"
+  [[ -n "${start}" && -n "${size}" && -n "${count}" ]] ||
+    Die "cannot inspect ELF program headers: ${elf}"
+  ph_end=$((start + size * count))
+  while IFS= read -r line; do
+    [[ "${line}" =~ ^[[:space:]]*\[[[:space:]]*[0-9]+\][[:space:]]+([^[:space:]]+)[[:space:]]+([^[:space:]]+)[[:space:]]+[0-9a-fA-F]+[[:space:]]+([0-9a-fA-F]+) ]] ||
+      continue
+    [[ "${BASH_REMATCH[2]}" != NOBITS ]] || continue
+    offset_hex="${BASH_REMATCH[3]}"
+    section_offset=$((16#${offset_hex}))
+    (( section_offset == 0 )) && continue
+    if (( min_offset == 0 || section_offset < min_offset )); then
+      min_offset="${section_offset}"
+    fi
+  done < <(LC_ALL=C readelf -S -W "${elf}" 2>/dev/null)
+  if (( min_offset != 0 && ph_end > min_offset )); then
+    Die "patched ELF program headers overlap section data: ${elf}"
+  fi
+}
+
 PatchRuntimePaths() {
-  local artifact
+  local artifact elf
   if [[ "${MODE}" == thin ]]; then
     patchelf --set-rpath '$ORIGIN' "${STAGING}/mocktail/bin/mocktail"
     patchelf --remove-rpath \
@@ -730,38 +758,27 @@ PatchRuntimePaths() {
       patchelf --set-rpath '$ORIGIN' \
         "${STAGING}/mocktail/bin/${artifact}"
     done
+    for artifact in "${PROJECT_ARTIFACTS[@]}"; do
+      elf="${STAGING}/mocktail/bin/${artifact}"
+      IsElfFile "${elf}" || continue
+      VerifyPatchedElfLayout "${elf}"
+    done
     return 0
   fi
 
-  local elf directory relative_to_lib central_path existing_path new_path
-  while IFS= read -r -d '' elf; do
+  # Bundled host libraries are loaded after portable_launcher.sh exports
+  # LD_LIBRARY_PATH. Rewriting their ELF program headers just to add a
+  # redundant RUNPATH risks shifting them over adjacent sections (older
+  # patchelf releases overwrote .note/.gnu.hash on some host libraries).
+  # Only our own artifacts need their CMake build RUNPATH replaced.
+  for artifact in "${PROJECT_ARTIFACTS[@]}"; do
+    elf="${STAGING}/mocktail/bin/${artifact}"
     IsElfFile "${elf}" || continue
     LC_ALL=C readelf -d "${elf}" 2>/dev/null |
       grep -q 'Dynamic section' || continue
-    case "${elf#${STAGING}/mocktail/}" in
-      runtime/android-tools/*) continue ;;
-    esac
-    directory="$(dirname -- "${elf}")"
-    relative_to_lib="$(realpath --relative-to="${directory}" -- \
-      "${STAGING}/mocktail/lib")"
-    if [[ "${relative_to_lib}" == . ]]; then
-      central_path='$ORIGIN'
-    else
-      central_path="\$ORIGIN/${relative_to_lib}"
-    fi
-    existing_path="$(patchelf --print-rpath "${elf}" 2>/dev/null || true)"
-    new_path="\$ORIGIN:${central_path}"
-    if [[ -n "${existing_path}" ]]; then
-      new_path+=":${existing_path}"
-    fi
-    patchelf --set-rpath "${new_path}" "${elf}"
-  done < <(find "${STAGING}/mocktail" -type f \
-    \( -perm -0100 -o -name '*.so' -o -name '*.so.*' \) -print0)
-  patchelf --set-rpath '$ORIGIN:$ORIGIN/../lib' \
-    "${STAGING}/mocktail/bin/mocktail" \
-    "${STAGING}/mocktail/bin/mocktail_failure_dialog" \
-    "${STAGING}/mocktail/bin/mocktail_settings" \
-    "${STAGING}/mocktail/bin/mocktail_webview_helper"
+    patchelf --set-rpath '$ORIGIN:$ORIGIN/../lib' "${elf}"
+    VerifyPatchedElfLayout "${elf}"
+  done
 }
 
 WriteBundleChecksums() {
@@ -916,6 +933,9 @@ BuildAppImage() {
   local icon_path icon_relative_path
   [[ -n "${APPIMAGE_OUTPUT}" ]] || return 0
   APPDIR="$(mktemp -d "${OUTPUT%/*}/.Mocktail.AppDir.XXXXXX")"
+  # mktemp creates 0700 directories, which appimagetool rejects because a
+  # portable AppDir must be readable by other users on the system.
+  chmod 0755 -- "${APPDIR}"
   mkdir -p "${APPDIR}/usr/share/mocktail-bundle" \
     "${APPDIR}/usr/share/applications" \
     "${APPDIR}/usr/share/icons/hicolor/scalable/apps"
@@ -941,7 +961,10 @@ BuildAppImage() {
     install -D -m 0644 -- "${icon_path}" \
       "${APPDIR}/usr/share/icons/hicolor/${icon_relative_path}"
   done
-  ln -s io.github.asyncclyud.lightcap.svg "${APPDIR}/.DirIcon"
+  install -m 0644 -- \
+    "${PROJECT_ROOT}/packaging/icons/hicolor/256x256/apps/io.github.asyncclyud.lightcap.png" \
+    "${APPDIR}/io.github.asyncclyud.lightcap.png"
+  ln -s io.github.asyncclyud.lightcap.png "${APPDIR}/.DirIcon"
   mkdir -p -- "$(dirname -- "${APPIMAGE_OUTPUT}")"
   ARCH=x86_64 appimagetool "${APPDIR}" "${APPIMAGE_OUTPUT}"
   rm -rf -- "${APPDIR}"

@@ -189,8 +189,8 @@ integrations:
     # images:
     #   large: "{place_icon}"
     #   large_text: "{place_name}"
-    #   small: roblox_small
-    #   small_text: Roblox
+    #   small: lightcap_logo
+    #   small_text: Lightcap
     # lightcap (default) or roblox: which Discord app shows your activity.
     # Roblox's app has no asset keys, so only image URLs show with it.
     # app: lightcap

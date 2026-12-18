@@ -1923,6 +1923,42 @@ struct VulkanEtc2Emulation::State {
   std::unordered_map<VkDeviceMemory, bool> host_readable;
   std::unordered_map<VkDeviceMemory, std::uint64_t> deferred_reads;
   std::unordered_map<VkCommandBuffer, CommandRecord> commands;
+  // Counts of `commands` keys per hash slot, read without `mutex` so
+  // begin/reset of a command buffer with no ETC2 work skips the lock. A
+  // nonzero slot still confirms the exact key under the lock.
+  static constexpr std::size_t kCommandFilterSlots = std::size_t{1} << 12;
+  std::unique_ptr<std::atomic<std::uint16_t>[]> command_filter{
+      new std::atomic<std::uint16_t>[kCommandFilterSlots]()};
+  std::atomic<std::size_t> command_count{0};
+  static std::size_t CommandSlot(VkCommandBuffer command_buffer) {
+    std::uint64_t key = reinterpret_cast<std::uintptr_t>(command_buffer);
+    key ^= key >> 29;
+    return static_cast<std::size_t>((key * 0x9E3779B97F4A7C15ull) >> 52);
+  }
+  // Callers hold `mutex`.
+  void NoteCommandAdded(VkCommandBuffer command_buffer) {
+    command_filter[CommandSlot(command_buffer)].fetch_add(
+        1, std::memory_order_release);
+    command_count.store(commands.size(), std::memory_order_release);
+  }
+  void NoteCommandRemoved(VkCommandBuffer command_buffer) {
+    command_filter[CommandSlot(command_buffer)].fetch_sub(
+        1, std::memory_order_release);
+    command_count.store(commands.size(), std::memory_order_release);
+  }
+  bool HasCommand(VkCommandBuffer command_buffer) const {
+    return command_count.load(std::memory_order_acquire) != 0 &&
+           command_filter[CommandSlot(command_buffer)].load(
+               std::memory_order_acquire) != 0;
+  }
+  // Callers hold `mutex`.
+  CommandRecord& CommandFor(VkCommandBuffer command_buffer) {
+    const auto [it, inserted] = commands.try_emplace(command_buffer);
+    if (inserted) {
+      NoteCommandAdded(command_buffer);
+    }
+    return it->second;
+  }
   struct QueueFamily {
     VkDevice device = VK_NULL_HANDLE;
     std::uint32_t family = 0;
@@ -2711,7 +2747,7 @@ struct VulkanEtc2Emulation::State {
     }
     if (!kept.empty()) {
       std::lock_guard<std::mutex> lock(mutex);
-      CommandRecord& command = commands[command_buffer];
+      CommandRecord& command = CommandFor(command_buffer);
       command.AddUploads(kept);
       has_commands.store(true, std::memory_order_release);
     }
@@ -3106,7 +3142,7 @@ struct VulkanEtc2Emulation::State {
       dev.stats.estimated_ns += encode_ns;
       dev.stats.upscale_ns += upscale_part;
     }
-    CommandRecord& command = commands[command_buffer];
+    CommandRecord& command = CommandFor(command_buffer);
     for (const std::vector<GpuUpload>& group : groups) {
       command.gpu_uploads.insert(command.gpu_uploads.end(), group.begin(),
                                  group.end());
@@ -3398,7 +3434,7 @@ struct VulkanEtc2Emulation::State {
   void Record(VkCommandBuffer command_buffer,
               std::vector<PendingUpload> uploads, const Staging& staging) {
     std::lock_guard<std::mutex> lock(mutex);
-    CommandRecord& record = commands[command_buffer];
+    CommandRecord& record = CommandFor(command_buffer);
     record.AddUploads(uploads);
     record.staging.push_back(staging);
     has_commands.store(true, std::memory_order_release);
@@ -4213,7 +4249,13 @@ void VulkanEtc2Emulation::DestroyDevice(VkDevice device,
           [device](const Staging& staging) {
             return staging.block->device == device;
           });
-      it = owned ? state_->commands.erase(it) : std::next(it);
+      if (!owned) {
+        ++it;
+        continue;
+      }
+      const VkCommandBuffer command_buffer = it->first;
+      it = state_->commands.erase(it);
+      state_->NoteCommandRemoved(command_buffer);
     }
     auto& blocks = state_->staging_blocks;
     for (auto it = blocks.begin(); it != blocks.end();) {
@@ -5154,7 +5196,7 @@ void VulkanEtc2Emulation::State::TranscodeCopy(
   }
   {
     std::lock_guard<std::mutex> lock(mutex);
-    CommandRecord& command = commands[command_buffer];
+    CommandRecord& command = CommandFor(command_buffer);
     command.staging.push_back(staging);
     command.AddBlockCopies(pieces);
     has_commands.store(true, std::memory_order_release);
@@ -5292,7 +5334,7 @@ bool VulkanEtc2Emulation::State::ScaledTranscodeCopy(
   }
   {
     std::lock_guard<std::mutex> lock(mutex);
-    CommandRecord& command = commands[command_buffer];
+    CommandRecord& command = CommandFor(command_buffer);
     command.staging.push_back(texels);
     command.AddBlockCopies(pieces);
     has_commands.store(true, std::memory_order_release);
@@ -5354,7 +5396,7 @@ bool VulkanEtc2Emulation::State::CopyScaledBlocks(
   }
   if (!kept.empty()) {
     std::lock_guard<std::mutex> lock(mutex);
-    CommandRecord& command = commands[command_buffer];
+    CommandRecord& command = CommandFor(command_buffer);
     command.AddBlockCopies(kept);
     has_commands.store(true, std::memory_order_release);
   }
@@ -5557,7 +5599,7 @@ bool VulkanEtc2Emulation::State::RedirectRecords(
     }
     if (!kept.empty()) {
       std::lock_guard<std::mutex> lock(mutex);
-      CommandRecord& command = commands[command_buffer];
+      CommandRecord& command = CommandFor(command_buffer);
       command.AddBlockCopies(kept);
       has_commands.store(true, std::memory_order_release);
     }
@@ -5955,7 +5997,7 @@ void VulkanEtc2Emulation::CmdExecuteCommands(
       const auto secondary = state_->commands.find(secondaries[index]);
       if (secondary != state_->commands.end()) {
         const std::uint64_t span = secondary->second.next_order;
-        CommandRecord& primary = state_->commands[command_buffer];
+        CommandRecord& primary = state_->CommandFor(command_buffer);
         primary.secondaries.push_back(secondaries[index]);
         primary.secondary_orders.push_back(primary.next_order);
         primary.next_order += span;
@@ -6517,7 +6559,8 @@ bool VulkanEtc2Emulation::HasCommands() const {
 }
 
 void VulkanEtc2Emulation::ReleaseCommandBuffer(VkCommandBuffer command_buffer) {
-  if (!state_->has_commands.load(std::memory_order_acquire)) {
+  if (!state_->has_commands.load(std::memory_order_acquire) ||
+      !state_->HasCommand(command_buffer)) {
     return;
   }
   std::uint64_t ticket = 0;
@@ -6554,6 +6597,7 @@ void VulkanEtc2Emulation::ReleaseCommandBuffer(VkCommandBuffer command_buffer) {
     doomed = std::move(record->second.staging);
     decode_commands = std::move(record->second.decode_commands);
     state_->commands.erase(record);
+    state_->NoteCommandRemoved(command_buffer);
     state_->has_commands.store(!state_->commands.empty(),
                                std::memory_order_release);
   }

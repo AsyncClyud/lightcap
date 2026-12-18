@@ -5,6 +5,8 @@ Release notes on GitHub are taken from the matching section here.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-18
+
 ### Added
 
 - A launcher opens before Roblox. Home has a Lightcap banner with four quick settings (Edit picks which)
@@ -20,12 +22,20 @@ Release notes on GitHub are taken from the matching section here.
 - Lightcap remembers the servers you join, with the code of a private server, in `servers.json` in its
   state folder. `launcher.server_history` sets how many it keeps: 20 by default, up to 100, or 0 for none.
 
+### Changed
+
+- Vulkan ETC2 emulation skips its lock and rewrite tables for command buffers and copies that
+  contain no emulated textures.
+- Discord rich presence defaults to Lightcap's icon and label for the small image.
+
 ### Fixed
 
 - Enabling lsfg-vk frame generation no longer leaves Roblox with no window. The frame generator's own
   Vulkan instance and device were adopted as the game's, so Roblox's first frame was never presented.
 - Private server share links open their server, and a Roblox link Lightcap can't open shows why instead of
   doing nothing.
+- AppImage and standalone bundles no longer rewrite their bundled system libraries with `patchelf`,
+  which could corrupt them and crash startup or Settings.
 
 ## [0.6.1] - 2026-12-08
 
@@ -833,7 +843,8 @@ First Lightcap release, forked from komaruworld/mocktail.
 - The FMOD output-device bridge is optional, so the updater no longer fails without it.
 - The AppImage build no longer fails on stale checksums for the slimmed Arch packages.
 
-[Unreleased]: https://github.com/AsyncClyud/lightcap/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/AsyncClyud/lightcap/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.6.2
 [0.6.1]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.6.1
 [0.6.0]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.6.0
 [0.5.7]: https://github.com/AsyncClyud/lightcap/releases/tag/v0.5.7

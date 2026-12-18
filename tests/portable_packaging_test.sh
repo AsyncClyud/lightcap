@@ -430,6 +430,23 @@ done
   -print -quit)" ]]
 grep -Fxq 'mode=standalone' "${standalone_metadata}/ABI.txt"
 grep -Fxq 'mode=standalone' "${standalone_metadata}/DEPENDENCIES.txt"
+# Bundled host libraries are used through the launcher's LD_LIBRARY_PATH.
+# They must be byte-for-byte copies: rewriting their program headers with
+# older patchelf releases can overlap sections and break startup.
+bundled_library_count=0
+while IFS= read -r dependency_line; do
+  bundled_soname="${dependency_line%% <- *}"
+  bundled_source="${dependency_line#* <- }"
+  [[ -f "${bundled_source}" ]] || continue
+  [[ -f "${standalone_runtime}/lib/${bundled_soname}" ]]
+  cmp -s -- "${standalone_runtime}/lib/${bundled_soname}" "${bundled_source}" || {
+    printf 'packaged dependency was rewritten: %s\n' "${bundled_soname}" >&2
+    exit 1
+  }
+  ((bundled_library_count += 1))
+done < <(sed -n 's/^  \([^ ]*\) <- \(\/.*\)$/\1 <- \2/p' \
+  "${standalone_metadata}/DEPENDENCIES.txt")
+(( bundled_library_count > 0 ))
 (cd -- "${standalone_bundle}" && sha256sum --quiet -c \
   mocktail/metadata/SHA256SUMS.txt)
 MOCKTAIL_SKIP_HOST_CHECK=1 "${standalone_bundle}/run.sh" --help >/dev/null
