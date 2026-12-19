@@ -245,8 +245,10 @@ device without that feature decodes inline as before.
 Completed decode batches keep their grow-only gather and decode buffers for
 reuse during a loading burst, then release them once the dispatcher has been
 idle for two seconds, so a large texture load does not stay resident in RAM
-for the rest of the session. Spare buffers across all batches are capped at
-64 MiB, so one unusually large decode is not held back indefinitely; submits
+for the rest of the session. Synchronous decode scratch is released after the
+same idle timeout through command-buffer release and whenever a Vulkan device
+is destroyed. Spare buffers across all batches are capped at 64 MiB, so one
+unusually large decode is not held back indefinitely; submits
 with no emulated ETC2 command buffers skip building the rewrite tables
 entirely, and copies or views of non-emulated images skip the emulation lock
 through a lock-free presence filter. Beginning or resetting a command buffer

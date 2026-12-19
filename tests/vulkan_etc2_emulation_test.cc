@@ -2185,6 +2185,62 @@ TEST(VulkanEtc2EmulationTest, ImageLookupFilterFollowsDestroyedAndReusedHandles)
   emulation->DestroyImage(device, second, nullptr);
 }
 
+// A command that only keeps blocks owns no staging, so device teardown cannot
+// find it through staging; it must still be forgotten with its device.
+TEST(VulkanEtc2EmulationTest, DestroyDeviceForgetsCommandsWithoutStaging) {
+  const VkDevice device = FakeHandle<VkDevice>(0x31);
+  const VkCommandBuffer command_buffer = FakeHandle<VkCommandBuffer>(0x731);
+  auto emulation =
+      UpscalingEmulation("1", device, FakeHandle<VkPhysicalDevice>(0x41));
+  const VkImage source = CreateEtc2Image(*emulation, device, 8, 1);
+  const VkImage destination = CreateEtc2Image(*emulation, device, 8, 1);
+  VkImageCopy region{};
+  region.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+  region.dstSubresource = region.srcSubresource;
+  region.extent = {8, 8, 1};
+  emulation->CmdCopyImage(
+      device, command_buffer, source,
+      VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, destination,
+      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+  ASSERT_TRUE(emulation->HasCommands());
+  emulation->DestroyDevice(device);
+  EXPECT_FALSE(emulation->HasCommands());
+}
+
+// Buffer bindings and mappings belong to the destroyed device, so a new device
+// reusing the handles cannot decode from the old source.
+TEST(VulkanEtc2EmulationTest, DestroyDeviceForgetsBufferAndMappingState) {
+  const VkDevice device = FakeHandle<VkDevice>(0x32);
+  const VkBuffer source = FakeHandle<VkBuffer>(0x232);
+  const VkCommandBuffer command_buffer = FakeHandle<VkCommandBuffer>(0x732);
+  g_source.fill(0);
+  g_staging.fill(0xAA);
+  g_uploaded_regions.clear();
+  auto emulation =
+      UpscalingEmulation("1", device, FakeHandle<VkPhysicalDevice>(0x42));
+  MapSource(*emulation, device, source);
+  emulation->DestroyDevice(device);
+  emulation->RegisterDevice(device, FakeHandle<VkPhysicalDevice>(0x42), true,
+                            CoherentMemory(), FakeGetDeviceProcAddr);
+
+  const VkImage image = CreateEtc2Image(*emulation, device, 4, 1);
+  VkBufferImageCopy region{};
+  region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+  region.imageExtent = {4, 4, 1};
+  const char* const kMissingBinding =
+      "upload source buffer has no tracked memory binding";
+  const std::uint64_t before = Etc2FailureCount(kMissingBinding);
+  emulation->CmdCopyBufferToImage(device, command_buffer, source, image,
+                                  VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+                                  &region);
+  emulation->PrepareSubmit(&command_buffer, 1);
+  EXPECT_EQ(Etc2FailureCount(kMissingBinding), before + 1);
+  // The skipped upload left its staging untouched instead of reading the old
+  // device's mapping.
+  EXPECT_EQ(g_staging[0], 0xAA);
+  emulation->DestroyDevice(device);
+}
+
 TEST(VulkanEtc2EmulationTest, ReusesStagingBuffersAcrossCommandBuffers) {
   const VkDevice device = FakeHandle<VkDevice>(0x17);
   const VkBuffer source = FakeHandle<VkBuffer>(0x207);

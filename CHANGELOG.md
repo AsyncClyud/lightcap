@@ -5,6 +5,12 @@ Release notes on GitHub are taken from the matching section here.
 
 ## [Unreleased]
 
+### Changed
+
+- Vulkan ETC2 emulation releases synchronous decode scratch after an idle spell and on device
+  destruction, and forgets per-device buffer, memory, command-buffer, and retired-image state when a
+  Vulkan device is destroyed, so recreating a device does not retain stale RAM or handle state.
+
 ## [0.6.2] - 2026-12-18
 
 ### Added

@@ -512,14 +512,31 @@ Function DeviceProc(PFN_vkGetDeviceProcAddr get, VkDevice device,
 }
 
 struct BufferBinding {
+  VkDevice device = VK_NULL_HANDLE;
   VkDeviceMemory memory = VK_NULL_HANDLE;
   VkDeviceSize offset = 0;
 };
 
 struct Mapping {
+  VkDevice device = VK_NULL_HANDLE;
   void* data = nullptr;
   VkDeviceSize offset = 0;
   VkDeviceSize size = VK_WHOLE_SIZE;
+};
+
+struct HostReadable {
+  VkDevice device = VK_NULL_HANDLE;
+  bool readable = false;
+};
+
+struct DeferredRead {
+  VkDevice device = VK_NULL_HANDLE;
+  std::uint64_t ticket = 0;
+};
+
+struct RetiredImage {
+  VkDevice device = VK_NULL_HANDLE;
+  std::uint64_t ticket = 0;
 };
 
 struct ImageRecord {
@@ -972,6 +989,7 @@ std::shared_ptr<const std::vector<std::uint8_t>> PatchKeptBlocks(
 }
 
 struct CommandRecord {
+  VkDevice device = VK_NULL_HANDLE;
   std::vector<PendingUpload> uploads;
   std::vector<BlockCopy> block_copies;
   // Recording order of the uploads and block copies above.
@@ -1547,7 +1565,7 @@ struct VulkanEtc2Emulation::State {
   // Destroyed images a queued batch may still look up, by that batch's
   // ticket. A new image that reuses the handle waits for it first, so it
   // never takes the old image's kept blocks or override.
-  std::unordered_map<VkImage, std::uint64_t> retired_images;
+  std::unordered_map<VkImage, RetiredImage> retired_images;
   // Sum over `images`; guarded by `mutex`.
   EmulatedTextureBytes texture_bytes;
   // GPU bytes of upscaled images, and the most a small texture's upscale may
@@ -1920,8 +1938,8 @@ struct VulkanEtc2Emulation::State {
   std::atomic<std::uint64_t> barrier_log_ns{0};
   std::unordered_map<VkBuffer, BufferBinding> buffers;
   std::unordered_map<VkDeviceMemory, Mapping> mappings;
-  std::unordered_map<VkDeviceMemory, bool> host_readable;
-  std::unordered_map<VkDeviceMemory, std::uint64_t> deferred_reads;
+  std::unordered_map<VkDeviceMemory, HostReadable> host_readable;
+  std::unordered_map<VkDeviceMemory, DeferredRead> deferred_reads;
   std::unordered_map<VkCommandBuffer, CommandRecord> commands;
   // Counts of `commands` keys per hash slot, read without `mutex` so
   // begin/reset of a command buffer with no ETC2 work skips the lock. A
@@ -1952,9 +1970,10 @@ struct VulkanEtc2Emulation::State {
                std::memory_order_acquire) != 0;
   }
   // Callers hold `mutex`.
-  CommandRecord& CommandFor(VkCommandBuffer command_buffer) {
+  CommandRecord& CommandFor(VkDevice device, VkCommandBuffer command_buffer) {
     const auto [it, inserted] = commands.try_emplace(command_buffer);
     if (inserted) {
+      it->second.device = device;
       NoteCommandAdded(command_buffer);
     }
     return it->second;
@@ -1973,10 +1992,14 @@ struct VulkanEtc2Emulation::State {
   // address is stable until it is destroyed.
   const VkDeviceSize staging_block_bytes;
   std::vector<std::unique_ptr<StagingBlock>> staging_blocks;
-  // Heap buffers reused across submits; they only grow.
+  // Heap buffers reused across synchronous submits; they only grow.
   std::mutex scratch_mutex;
   RawBuffer scratch_source;
   std::vector<std::uint8_t> scratch_decoded;
+  std::chrono::steady_clock::time_point scratch_last_used{};
+  // Read without `scratch_mutex` so command-buffer release can skip the lock
+  // while no scratch is held.
+  std::atomic<bool> scratch_retained{false};
   TextureOverrides overrides = TextureOverrides::FromEnvironment();
   const std::uint32_t upscale =
       SmallTextureUpscale(std::getenv("MOCKTAIL_SMALL_TEXTURE_UPSCALE"));
@@ -2747,7 +2770,7 @@ struct VulkanEtc2Emulation::State {
     }
     if (!kept.empty()) {
       std::lock_guard<std::mutex> lock(mutex);
-      CommandRecord& command = CommandFor(command_buffer);
+      CommandRecord& command = CommandFor(dev.device, command_buffer);
       command.AddUploads(kept);
       has_commands.store(true, std::memory_order_release);
     }
@@ -3142,7 +3165,7 @@ struct VulkanEtc2Emulation::State {
       dev.stats.estimated_ns += encode_ns;
       dev.stats.upscale_ns += upscale_part;
     }
-    CommandRecord& command = CommandFor(command_buffer);
+    CommandRecord& command = CommandFor(dev.device, command_buffer);
     for (const std::vector<GpuUpload>& group : groups) {
       command.gpu_uploads.insert(command.gpu_uploads.end(), group.begin(),
                                  group.end());
@@ -3434,7 +3457,8 @@ struct VulkanEtc2Emulation::State {
   void Record(VkCommandBuffer command_buffer,
               std::vector<PendingUpload> uploads, const Staging& staging) {
     std::lock_guard<std::mutex> lock(mutex);
-    CommandRecord& record = CommandFor(command_buffer);
+    CommandRecord& record =
+        CommandFor(staging.block->device, command_buffer);
     record.AddUploads(uploads);
     record.staging.push_back(staging);
     has_commands.store(true, std::memory_order_release);
@@ -3899,29 +3923,52 @@ struct VulkanEtc2Emulation::State {
     });
   }
 
-  void WaitForReadsOf(VkDeviceMemory memory) {
+  void WaitForReadsOf(VkDevice device, VkDeviceMemory memory) {
     std::uint64_t ticket = 0;
     {
       std::lock_guard<std::mutex> lock(mutex);
       const auto found = deferred_reads.find(memory);
-      if (found == deferred_reads.end()) {
+      if (found == deferred_reads.end() || found->second.device != device) {
         return;
       }
-      ticket = found->second;
+      ticket = found->second.ticket;
     }
     WaitForTicket(ticket);
     std::lock_guard<std::mutex> lock(mutex);
     const auto found = deferred_reads.find(memory);
-    if (found != deferred_reads.end() && found->second <= ticket) {
+    if (found != deferred_reads.end() &&
+        found->second.device == device &&
+        found->second.ticket <= ticket) {
       deferred_reads.erase(found);
     }
+  }
+
+  void ReleaseScratchLocked() {
+    scratch_source.Release();
+    std::vector<std::uint8_t>().swap(scratch_decoded);
+    scratch_last_used = {};
+    scratch_retained.store(false, std::memory_order_release);
   }
 
   // Releases the synchronous decode scratch after an idle dispatcher.
   void ReleaseScratch() {
     std::lock_guard<std::mutex> lock(scratch_mutex);
-    scratch_source.Release();
-    std::vector<std::uint8_t>().swap(scratch_decoded);
+    ReleaseScratchLocked();
+  }
+
+  // Without a dispatcher thread, command-buffer release is the periodic hook
+  // that returns the synchronous scratch to the allocator after an idle spell.
+  void MaybeReleaseScratch() {
+    if (!scratch_retained.load(std::memory_order_acquire)) {
+      return;
+    }
+    std::lock_guard<std::mutex> lock(scratch_mutex);
+    if (scratch_last_used == std::chrono::steady_clock::time_point{} ||
+        std::chrono::steady_clock::now() - scratch_last_used <
+            kSpareBatchIdleTime) {
+      return;
+    }
+    ReleaseScratchLocked();
   }
 
   // Blocks until nothing is queued or in flight.
@@ -4192,6 +4239,9 @@ void VulkanEtc2Emulation::DestroyDevice(VkDevice device,
   }
   // Nothing may free staging or the semaphore while a decode still writes it.
   state_->DrainDecodes();
+  // Device teardown is a natural point to return the grow-only synchronous
+  // scratch to the allocator, even when no dispatcher thread ever ran.
+  state_->ReleaseScratch();
   {
     std::lock_guard<std::mutex> lock(state_->mutex);
     if (state_->budget_device == device) {
@@ -4244,12 +4294,7 @@ void VulkanEtc2Emulation::DestroyDevice(VkDevice device,
   {
     std::lock_guard<std::mutex> lock(state_->mutex);
     for (auto it = state_->commands.begin(); it != state_->commands.end();) {
-      const bool owned = std::any_of(
-          it->second.staging.begin(), it->second.staging.end(),
-          [device](const Staging& staging) {
-            return staging.block->device == device;
-          });
-      if (!owned) {
+      if (it->second.device != device) {
         ++it;
         continue;
       }
@@ -4257,6 +4302,16 @@ void VulkanEtc2Emulation::DestroyDevice(VkDevice device,
       it = state_->commands.erase(it);
       state_->NoteCommandRemoved(command_buffer);
     }
+    const auto erase_owned = [device](auto* map) {
+      for (auto it = map->begin(); it != map->end();) {
+        it = it->second.device == device ? map->erase(it) : std::next(it);
+      }
+    };
+    erase_owned(&state_->buffers);
+    erase_owned(&state_->mappings);
+    erase_owned(&state_->host_readable);
+    erase_owned(&state_->deferred_reads);
+    erase_owned(&state_->retired_images);
     auto& blocks = state_->staging_blocks;
     for (auto it = blocks.begin(); it != blocks.end();) {
       if ((*it)->device == device) {
@@ -4468,8 +4523,9 @@ VkResult VulkanEtc2Emulation::CreateImage(VkDevice device,
     {
       std::lock_guard<std::mutex> lock(state_->mutex);
       const auto retired = state_->retired_images.find(*image);
-      if (retired != state_->retired_images.end()) {
-        retired_ticket = retired->second;
+      if (retired != state_->retired_images.end() &&
+          retired->second.device == device) {
+        retired_ticket = retired->second.ticket;
         state_->retired_images.erase(retired);
       }
     }
@@ -4574,14 +4630,14 @@ void VulkanEtc2Emulation::DestroyImage(VkDevice device, VkImage image,
       auto& retired = state_->retired_images;
       if (retired.size() >= 64) {
         for (auto entry = retired.begin(); entry != retired.end();) {
-          entry = entry->second <= completed ? retired.erase(entry)
-                                             : std::next(entry);
+          entry = entry->second.ticket <= completed ? retired.erase(entry)
+                                                    : std::next(entry);
         }
       }
       const auto it = state_->images.find(image);
       if (it != state_->images.end()) {
         if (it->second.ticket > completed) {
-          retired[image] = it->second.ticket;
+          retired[image] = {device, it->second.ticket};
         }
         dev->budget.Refund(it->second.prepaid_ns);
         state_->texture_bytes.compressed -= it->second.bytes.compressed;
@@ -4943,7 +4999,7 @@ void VulkanEtc2Emulation::TrackAllocation(VkDevice device,
       (dev->memory.memoryTypes[info->memoryTypeIndex].propertyFlags &
        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0;
   std::lock_guard<std::mutex> lock(state_->mutex);
-  state_->host_readable[memory] = readable;
+  state_->host_readable[memory] = {device, readable};
 }
 
 VkResult VulkanEtc2Emulation::BindBufferMemory(VkDevice device, VkBuffer buffer,
@@ -4957,7 +5013,7 @@ VkResult VulkanEtc2Emulation::BindBufferMemory(VkDevice device, VkBuffer buffer,
       dev->bind_buffer_memory(device, buffer, memory, offset);
   if (result == VK_SUCCESS && dev->emulated) {
     std::lock_guard<std::mutex> lock(state_->mutex);
-    state_->buffers[buffer] = {memory, offset};
+    state_->buffers[buffer] = {device, memory, offset};
   }
   return result;
 }
@@ -4972,8 +5028,8 @@ VkResult VulkanEtc2Emulation::BindBufferMemory2(
   if (result == VK_SUCCESS && dev->emulated && infos != nullptr) {
     std::lock_guard<std::mutex> lock(state_->mutex);
     for (std::uint32_t index = 0; index < count; ++index) {
-      state_->buffers[infos[index].buffer] = {infos[index].memory,
-                                              infos[index].memoryOffset};
+      state_->buffers[infos[index].buffer] = {
+          device, infos[index].memory, infos[index].memoryOffset};
     }
   }
   return result;
@@ -4990,7 +5046,7 @@ VkResult VulkanEtc2Emulation::MapMemory(VkDevice device, VkDeviceMemory memory,
       dev->map_memory(device, memory, offset, size, flags, data);
   if (result == VK_SUCCESS && dev->emulated && data != nullptr) {
     std::lock_guard<std::mutex> lock(state_->mutex);
-    state_->mappings[memory] = {*data, offset, size};
+    state_->mappings[memory] = {device, *data, offset, size};
   }
   return result;
 }
@@ -5006,7 +5062,7 @@ VkResult VulkanEtc2Emulation::MapMemory2(VkDevice device,
   if (result == VK_SUCCESS && dev->emulated && info != nullptr &&
       data != nullptr) {
     std::lock_guard<std::mutex> lock(state_->mutex);
-    state_->mappings[info->memory] = {*data, info->offset, info->size};
+    state_->mappings[info->memory] = {device, *data, info->offset, info->size};
   }
   return result;
 }
@@ -5019,9 +5075,12 @@ void VulkanEtc2Emulation::UnmapMemory(VkDevice device, VkDeviceMemory memory) {
   if (dev->emulated) {
     // A deferred gather reads this mapping on a worker, so it must finish
     // before the pointer stops being valid.
-    state_->WaitForReadsOf(memory);
+    state_->WaitForReadsOf(device, memory);
     std::lock_guard<std::mutex> lock(state_->mutex);
-    state_->mappings.erase(memory);
+    const auto mapping = state_->mappings.find(memory);
+    if (mapping != state_->mappings.end() && mapping->second.device == device) {
+      state_->mappings.erase(mapping);
+    }
   }
   dev->unmap_memory(device, memory);
 }
@@ -5033,9 +5092,12 @@ VkResult VulkanEtc2Emulation::UnmapMemory2(VkDevice device,
     return VK_ERROR_INITIALIZATION_FAILED;
   }
   if (dev->emulated && info != nullptr) {
-    state_->WaitForReadsOf(info->memory);
+    state_->WaitForReadsOf(device, info->memory);
     std::lock_guard<std::mutex> lock(state_->mutex);
-    state_->mappings.erase(info->memory);
+    const auto mapping = state_->mappings.find(info->memory);
+    if (mapping != state_->mappings.end() && mapping->second.device == device) {
+      state_->mappings.erase(mapping);
+    }
   }
   return dev->unmap_memory2(device, info);
 }
@@ -5047,10 +5109,17 @@ void VulkanEtc2Emulation::FreeMemory(VkDevice device, VkDeviceMemory memory,
     return;
   }
   if (dev->emulated) {
-    state_->WaitForReadsOf(memory);
+    state_->WaitForReadsOf(device, memory);
     std::lock_guard<std::mutex> lock(state_->mutex);
-    state_->mappings.erase(memory);
-    state_->host_readable.erase(memory);
+    const auto mapping = state_->mappings.find(memory);
+    if (mapping != state_->mappings.end() && mapping->second.device == device) {
+      state_->mappings.erase(mapping);
+    }
+    const auto readable = state_->host_readable.find(memory);
+    if (readable != state_->host_readable.end() &&
+        readable->second.device == device) {
+      state_->host_readable.erase(readable);
+    }
   }
   dev->free_memory(device, memory, allocator);
 }
@@ -5063,7 +5132,10 @@ void VulkanEtc2Emulation::DestroyBuffer(VkDevice device, VkBuffer buffer,
   }
   if (dev->emulated) {
     std::lock_guard<std::mutex> lock(state_->mutex);
-    state_->buffers.erase(buffer);
+    const auto binding = state_->buffers.find(buffer);
+    if (binding != state_->buffers.end() && binding->second.device == device) {
+      state_->buffers.erase(binding);
+    }
   }
   dev->destroy_buffer(device, buffer, allocator);
 }
@@ -5196,7 +5268,7 @@ void VulkanEtc2Emulation::State::TranscodeCopy(
   }
   {
     std::lock_guard<std::mutex> lock(mutex);
-    CommandRecord& command = CommandFor(command_buffer);
+    CommandRecord& command = CommandFor(dev.device, command_buffer);
     command.staging.push_back(staging);
     command.AddBlockCopies(pieces);
     has_commands.store(true, std::memory_order_release);
@@ -5334,7 +5406,7 @@ bool VulkanEtc2Emulation::State::ScaledTranscodeCopy(
   }
   {
     std::lock_guard<std::mutex> lock(mutex);
-    CommandRecord& command = CommandFor(command_buffer);
+    CommandRecord& command = CommandFor(dev.device, command_buffer);
     command.staging.push_back(texels);
     command.AddBlockCopies(pieces);
     has_commands.store(true, std::memory_order_release);
@@ -5396,7 +5468,7 @@ bool VulkanEtc2Emulation::State::CopyScaledBlocks(
   }
   if (!kept.empty()) {
     std::lock_guard<std::mutex> lock(mutex);
-    CommandRecord& command = CommandFor(command_buffer);
+    CommandRecord& command = CommandFor(dev.device, command_buffer);
     command.AddBlockCopies(kept);
     has_commands.store(true, std::memory_order_release);
   }
@@ -5599,7 +5671,7 @@ bool VulkanEtc2Emulation::State::RedirectRecords(
     }
     if (!kept.empty()) {
       std::lock_guard<std::mutex> lock(mutex);
-      CommandRecord& command = CommandFor(command_buffer);
+      CommandRecord& command = CommandFor(dev.device, command_buffer);
       command.AddBlockCopies(kept);
       has_commands.store(true, std::memory_order_release);
     }
@@ -5997,7 +6069,7 @@ void VulkanEtc2Emulation::CmdExecuteCommands(
       const auto secondary = state_->commands.find(secondaries[index]);
       if (secondary != state_->commands.end()) {
         const std::uint64_t span = secondary->second.next_order;
-        CommandRecord& primary = state_->CommandFor(command_buffer);
+        CommandRecord& primary = state_->CommandFor(device, command_buffer);
         primary.secondaries.push_back(secondaries[index]);
         primary.secondary_orders.push_back(primary.next_order);
         primary.next_order += span;
@@ -6294,7 +6366,8 @@ Etc2SubmitWait VulkanEtc2Emulation::PrepareSubmit(
       }
       for (const PendingUpload& upload : record->second.uploads) {
         const auto binding = state_->buffers.find(upload.source);
-        if (binding == state_->buffers.end()) {
+        if (binding == state_->buffers.end() ||
+            binding->second.device != upload.device) {
           LogFailure("upload source buffer has no tracked memory binding");
           continue;
         }
@@ -6307,8 +6380,15 @@ Etc2SubmitWait VulkanEtc2Emulation::PrepareSubmit(
         const auto mapping = state_->mappings.find(binding->second.memory);
         const auto readable =
             state_->host_readable.find(binding->second.memory);
+        if (mapping != state_->mappings.end() &&
+            mapping->second.device != upload.device) {
+          LogFailure("upload source buffer has no tracked memory binding");
+          continue;
+        }
         if (mapping == state_->mappings.end() &&
-            readable != state_->host_readable.end() && !readable->second) {
+            readable != state_->host_readable.end() &&
+            readable->second.device == upload.device &&
+            !readable->second.readable) {
           LogFailure(upload.keep_only
                          ? "kept no blocks of an upload the host cannot read"
                          : "upload source is in memory the host cannot read");
@@ -6492,6 +6572,8 @@ Etc2SubmitWait VulkanEtc2Emulation::PrepareSubmit(
     state_->WaitForTicket(state_->IssuedTicket());
     state_->DecodeAndEmit(uploads, state_->scratch_source.data(),
                           state_->scratch_decoded.data(), block_copies);
+    state_->scratch_last_used = std::chrono::steady_clock::now();
+    state_->scratch_retained.store(true, std::memory_order_release);
     return result;
   }
 
@@ -6526,7 +6608,8 @@ Etc2SubmitWait VulkanEtc2Emulation::PrepareSubmit(
     }
     if (defer_gather) {
       for (const Work& item : work) {
-        state_->deferred_reads[item.source_memory] = ticket;
+        state_->deferred_reads[item.source_memory] = {
+            item.upload.device, ticket};
       }
     }
     const auto remember = [this, ticket](VkCommandBuffer command_buffer) {
@@ -6559,6 +6642,7 @@ bool VulkanEtc2Emulation::HasCommands() const {
 }
 
 void VulkanEtc2Emulation::ReleaseCommandBuffer(VkCommandBuffer command_buffer) {
+  state_->MaybeReleaseScratch();
   if (!state_->has_commands.load(std::memory_order_acquire) ||
       !state_->HasCommand(command_buffer)) {
     return;
