@@ -33,6 +33,21 @@ inline constexpr std::string_view kWindowOpacityKey = "launcher.window_opacity";
 inline constexpr char kWindowOpacityVariable[] = "LIGHTCAP_WINDOW_OPACITY";
 inline constexpr int kWindowOpacityMinimum = 50;
 
+inline constexpr std::string_view kBackgroundColorKey =
+    "launcher.background_color";
+inline constexpr char kBackgroundColorVariable[] = "LIGHTCAP_BACKGROUND_COLOR";
+inline constexpr std::string_view kLauncherFontKey = "launcher.font";
+inline constexpr char kLauncherFontVariable[] = "LIGHTCAP_LAUNCHER_FONT";
+
+// The launcher window and Home banner color as #rrggbb, or empty for the
+// theme's own. The variable wins for one run; invalid values are ignored.
+std::string LauncherBackgroundColorInUse(std::string_view saved,
+                                         const char* variable);
+
+// The family name for the launcher and its settings window, or empty for the
+// theme's own. The variable wins for one run; invalid names are ignored.
+std::string LauncherFontInUse(std::string_view saved, const char* variable);
+
 // The launcher window's opacity in percent, the variable winning for one run.
 // 100, a solid window, for anything outside kWindowOpacityMinimum to 100.
 int WindowOpacityInUse(std::string_view saved, const char* variable);

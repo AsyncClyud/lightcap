@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "runtime/launcher_appearance.h"
+
 namespace lightcap::ui {
 
 using namespace mocktail::ui;
@@ -120,6 +122,30 @@ TEST(LauncherModelTest, WindowOpacityIsAPercentFromFiftyToAHundred) {
   EXPECT_EQ(WindowOpacityInUse("20", nullptr), 100);
   EXPECT_EQ(WindowOpacityInUse("101", nullptr), 100);
   EXPECT_EQ(WindowOpacityInUse("80%", nullptr), 100);
+}
+
+TEST(LauncherModelTest, LauncherBackgroundColorIsAHexColor) {
+  EXPECT_EQ(std::string(kBackgroundColorVariable), "LIGHTCAP_BACKGROUND_COLOR");
+  EXPECT_EQ(LauncherBackgroundColorInUse("", nullptr), "");
+  EXPECT_EQ(LauncherBackgroundColorInUse("#1F1F23", nullptr), "#1f1f23");
+  EXPECT_EQ(LauncherBackgroundColorInUse("#abc", nullptr), "#aabbcc");
+  // The variable wins for one run; invalid values fall back to the theme.
+  EXPECT_EQ(LauncherBackgroundColorInUse("#1f1f23", "#000000"), "#000000");
+  EXPECT_EQ(LauncherBackgroundColorInUse("#gggggg", nullptr), "");
+  EXPECT_EQ(LauncherBackgroundColorInUse("#1f1f23", "nope"), "");
+  EXPECT_EQ(LauncherBackgroundColorInUse("red", nullptr), "");
+}
+
+TEST(LauncherModelTest, LauncherFontIsAValidFamilyName) {
+  EXPECT_EQ(std::string(kLauncherFontVariable), "LIGHTCAP_LAUNCHER_FONT");
+  EXPECT_EQ(LauncherFontInUse("", nullptr), "");
+  EXPECT_EQ(LauncherFontInUse("DejaVu Sans", nullptr), "DejaVu Sans");
+  EXPECT_EQ(LauncherFontInUse("DejaVu Sans", "Noto Sans"),
+            "Noto Sans");
+  EXPECT_EQ(LauncherFontInUse(std::string(129, 'a'), nullptr), "");
+  EXPECT_EQ(LauncherFontInUse("Bad\nFont", nullptr), "");
+  EXPECT_EQ(mocktail::runtime::CssQuotedFontFamily("DejaVu \"Sans\""),
+            "\"DejaVu \\\"Sans\\\"\"");
 }
 
 TEST(LauncherModelTest, NothingValidFallsBackToTheDefaults) {

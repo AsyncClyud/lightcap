@@ -151,6 +151,12 @@ target_compile_definitions(runtime_config_file_test PRIVATE
   MOCKTAIL_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
 )
 
+add_executable(system_info_test system_info_test.cc)
+target_link_libraries(system_info_test PRIVATE
+  Mocktail::Runtime
+  GTest::gtest_main
+)
+
 add_executable(discord_rpc_test discord_rpc_test.cc)
 target_link_libraries(discord_rpc_test PRIVATE
   Mocktail::Runtime
@@ -1727,6 +1733,7 @@ gtest_discover_tests(cursor_slots_test)
 gtest_discover_tests(sound_slots_test)
 gtest_discover_tests(fflag_presets_test)
 gtest_discover_tests(runtime_config_file_test)
+gtest_discover_tests(system_info_test)
 gtest_discover_tests(payload_update_preflight_test)
 gtest_discover_tests(apk_provider_test)
 gtest_discover_tests(pinned_apk_provider_test)

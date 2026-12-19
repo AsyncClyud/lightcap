@@ -17,6 +17,8 @@
 #include <unordered_set>
 #include <vector>
 
+#include "runtime/launcher_appearance.h"
+
 namespace mocktail {
 namespace runtime {
 namespace {
@@ -176,6 +178,8 @@ bool ValidateAndMap(const ValueMap& yaml, ValueMap* environment,
       "launcher.home_background",
       "launcher.home_background_image",
       "launcher.window_opacity",
+      "launcher.background_color",
+      "launcher.font",
       "appearance.theme",
       "graphics.backend",
       "graphics.frame_rate_limit",
@@ -631,6 +635,22 @@ bool ValidateAndMap(const ValueMap& yaml, ValueMap* environment,
       return false;
     }
     (*environment)["LIGHTCAP_WINDOW_OPACITY"] = *opacity;
+  }
+  if (const auto color = value("launcher.background_color");
+      color.has_value()) {
+    const std::optional<std::string> normalized = NormalizeHexColor(*color);
+    if (!normalized.has_value()) {
+      *error = "launcher.background_color must be a hex color such as #1f1f23";
+      return false;
+    }
+    (*environment)["LIGHTCAP_BACKGROUND_COLOR"] = *normalized;
+  }
+  if (const auto font = value("launcher.font"); font.has_value()) {
+    if (!ValidLauncherFontFamily(*font)) {
+      *error = "launcher.font must be a font family name";
+      return false;
+    }
+    (*environment)["LIGHTCAP_LAUNCHER_FONT"] = *font;
   }
   if (const auto desktop_playability =
           value("compatibility.desktop_playability");

@@ -5,10 +5,12 @@
 // After fontconfig.h, which defines its types.
 #include <fontconfig/fcfreetype.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -35,6 +37,8 @@
 #include "runtime/fleasion.h"
 #include "runtime/roblox_launch_uri.h"
 #include "runtime/session_log.h"
+#include "runtime/launcher_appearance.h"
+#include "runtime/system_info.h"
 #include "runtime/roblox_cache.h"
 #include "runtime/running_instance.h"
 #include "runtime/runtime_paths.h"
@@ -82,6 +86,8 @@ struct Row {
   GtkWidget* widget = nullptr;
   // The custom frames-per-second row. Only a kFrameRate row has one.
   GtkWidget* custom = nullptr;
+  // The row's own value control, for kinds that do not use `widget` for it.
+  GtkWidget* value_widget = nullptr;
   // The button that puts the row back to its default. Shown only while the
   // row is changed.
   GtkWidget* reset = nullptr;
@@ -209,9 +215,10 @@ struct SettingsWindow {
   std::filesystem::path place_cache;
   std::vector<GtkWidget*> tile_rows;
   GtkWidget* launch_bar = nullptr;
-  // Translucent fills for launcher.window_opacity; empty while it is 100.
-  GtkCssProvider* opacity_style = nullptr;
-  int opacity_shown = 100;
+  // Window fills for launcher.window_opacity, launcher.background_color and
+  // launcher.font; null until one of them differs from the theme.
+  GtkCssProvider* appearance_style = nullptr;
+  std::string appearance_css;
   // Home's banner runs under this header bar.
   AdwToolbarView* content_toolbar = nullptr;
   AdwHeaderBar* content_header = nullptr;
@@ -758,6 +765,29 @@ void RefreshRow(Row* row, bool keep_edit) {
     case SettingKind::kDevice:
       RefreshDeviceRow(row, value);
       break;
+    case SettingKind::kColor: {
+      const std::optional<std::string> normalized =
+          mocktail::runtime::NormalizeHexColor(value);
+      const std::string hex = normalized.value_or(std::string("#1f1f23"));
+      GdkRGBA rgba;
+      if (gdk_rgba_parse(&rgba, hex.c_str())) {
+        rgba.alpha = 1;
+        gtk_color_dialog_button_set_rgba(
+            GTK_COLOR_DIALOG_BUTTON(row->value_widget), &rgba);
+      }
+      break;
+    }
+    case SettingKind::kLauncherFont: {
+      const std::string family =
+          mocktail::runtime::ValidLauncherFontFamily(value) ? value : "Sans";
+      PangoFontDescription* description =
+          pango_font_description_from_string(family.c_str());
+      pango_font_description_set_size(description, 11 * PANGO_SCALE);
+      gtk_font_dialog_button_set_font_desc(
+          GTK_FONT_DIALOG_BUTTON(row->value_widget), description);
+      pango_font_description_free(description);
+      break;
+    }
     case SettingKind::kSky:
       // A 65-sky library costs ~1000 stats a scan, too many for every save.
       if (row->devices.empty()) RefreshSkyRow(row);
@@ -924,26 +954,48 @@ gboolean OnFleasionTimer(gpointer user_data) {
   return G_SOURCE_CONTINUE;
 }
 
-// Only the window's own fills turn translucent; text, controls, popovers and
-// dialogs stay solid.
-void ApplyWindowOpacity(SettingsWindow* window) {
+// `#rrggbb` as a CSS color at `percent` percent opacity.
+std::string CssFill(std::string_view hex, int percent) {
+  if (hex.size() != 7 || hex.front() != '#') return {};
+  const auto channel = [hex](std::size_t at) {
+    return static_cast<int>(std::stoul(std::string(hex.substr(at, 2)), nullptr,
+                                       16));
+  };
+  char alpha[8];
+  g_ascii_formatd(alpha, sizeof(alpha), "%.2f", percent / 100.0);
+  char fill[64];
+  std::snprintf(fill, sizeof(fill), "rgba(%d, %d, %d, %s)", channel(1),
+                channel(3), channel(5), alpha);
+  return fill;
+}
+
+// Applies the launcher's background color, font and the window's own fills.
+// Text, controls, popovers and dialogs stay solid.
+void ApplyWindowAppearance(SettingsWindow* window) {
   const int percent = lightcap::ui::WindowOpacityInUse(
       window->document.Value(lightcap::ui::kWindowOpacityKey),
       std::getenv(lightcap::ui::kWindowOpacityVariable));
-  if (window->opacity_style == nullptr) {
-    if (percent == 100) return;
-    window->opacity_style = gtk_css_provider_new();
-    gtk_style_context_add_provider_for_display(
-        gdk_display_get_default(), GTK_STYLE_PROVIDER(window->opacity_style),
-        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
-  } else if (percent == window->opacity_shown) {
-    return;
-  }
-  window->opacity_shown = percent;
+  const std::string color = lightcap::ui::LauncherBackgroundColorInUse(
+      window->document.Value(lightcap::ui::kBackgroundColorKey),
+      std::getenv(lightcap::ui::kBackgroundColorVariable));
+  const std::string font = lightcap::ui::LauncherFontInUse(
+      window->document.Value(lightcap::ui::kLauncherFontKey),
+      std::getenv(lightcap::ui::kLauncherFontVariable));
+
   std::string css;
-  if (percent < 100) {
+  if (!color.empty()) {
+    const std::string fill = CssFill(color, percent);
+    const std::string banner_fill =
+        "background-color: " + fill + "; background-image: none;";
+    css = ":root { --window-bg-color: " + fill + "; --view-bg-color: " + fill +
+          "; --headerbar-bg-color: " + fill +
+          "; --headerbar-backdrop-color: " + fill + "; --sidebar-bg-color: " +
+          fill + "; --sidebar-backdrop-color: " + fill + "; }\n"
+          ".home-banner-fill { " + banner_fill + " }\n"
+          ".launch-bar { background-color: " + fill + "; }\n";
+  } else if (percent < 100) {
     char alpha[8];
-    std::snprintf(alpha, sizeof(alpha), "%.2f", percent / 100.0);
+    g_ascii_formatd(alpha, sizeof(alpha), "%.2f", percent / 100.0);
     const std::string window_fill = std::string("rgba(31, 31, 35, ") + alpha + ")";
     const std::string sidebar_fill = std::string("rgba(36, 36, 41, ") + alpha + ")";
     css = ":root { --window-bg-color: " + window_fill + "; --view-bg-color: " +
@@ -952,8 +1004,23 @@ void ApplyWindowOpacity(SettingsWindow* window) {
           sidebar_fill + "; --sidebar-backdrop-color: " + sidebar_fill +
           "; --card-bg-color: rgba(42, 42, 46, " + alpha + "); }\n";
   }
-  gtk_css_provider_load_from_string(window->opacity_style, css.c_str());
-  std::cerr << "  [launcher] window opacity " << percent << "%\n";
+  if (!font.empty()) {
+    css += "window { font-family: " +
+           mocktail::runtime::CssQuotedFontFamily(font) + "; }\n";
+  }
+
+  if (css.empty() && window->appearance_style == nullptr) return;
+  if (css == window->appearance_css && window->appearance_style != nullptr) {
+    return;
+  }
+  if (window->appearance_style == nullptr) {
+    window->appearance_style = gtk_css_provider_new();
+    gtk_style_context_add_provider_for_display(
+        gdk_display_get_default(), GTK_STYLE_PROVIDER(window->appearance_style),
+        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
+  }
+  window->appearance_css = css;
+  gtk_css_provider_load_from_string(window->appearance_style, css.c_str());
 }
 
 // Shows every row as the file has it. Text typed into a row and not saved
@@ -966,7 +1033,7 @@ void RefreshRows(SettingsWindow* window, const Row* saved_row = nullptr) {
   window->refreshing = false;
   ShowChanged(window);
   RefreshFleasionStatus(window);
-  ApplyWindowOpacity(window);
+  ApplyWindowAppearance(window);
   if (window->launcher_refresh) window->launcher_refresh();
 }
 
@@ -1186,7 +1253,7 @@ void SaveStepped(SettingsWindow* window) {
   gtk_widget_set_visible(window->undo, window->document.CanUndo());
   ShowChanged(window);
   if (row->setting->applies_here) {
-    ApplyWindowOpacity(window);
+    ApplyWindowAppearance(window);
     if (window->launcher_refresh) window->launcher_refresh();
   }
 }
@@ -1401,6 +1468,42 @@ void OnExpanderToggled(GObject* object, GParamSpec*, gpointer user_data) {
         adw_expander_row_get_enable_expansion(ADW_EXPANDER_ROW(object))
             ? "true"
             : "false");
+}
+
+std::string HexFromRgba(const GdkRGBA& rgba) {
+  const auto byte = [](float channel) {
+    return static_cast<int>(
+        std::lround(std::clamp(channel, 0.0f, 1.0f) * 255.0f));
+  };
+  char hex[8];
+  std::snprintf(hex, sizeof(hex), "#%02x%02x%02x", byte(rgba.red),
+                byte(rgba.green), byte(rgba.blue));
+  return hex;
+}
+
+void OnColorChanged(GObject* object, GParamSpec*, gpointer user_data) {
+  Row* row = static_cast<Row*>(user_data);
+  if (row->window->refreshing) return;
+  const GdkRGBA* rgba = gtk_color_dialog_button_get_rgba(
+      GTK_COLOR_DIALOG_BUTTON(object));
+  if (rgba == nullptr) return;
+  Apply(row, HexFromRgba(*rgba));
+}
+
+void OnLauncherFontChanged(GObject* object, GParamSpec*, gpointer user_data) {
+  Row* row = static_cast<Row*>(user_data);
+  if (row->window->refreshing) return;
+  PangoFontDescription* description = gtk_font_dialog_button_get_font_desc(
+      GTK_FONT_DIALOG_BUTTON(object));
+  std::string family;
+  if (description != nullptr) {
+    const char* name = pango_font_description_get_family(description);
+    if (name != nullptr) family = name;
+    pango_font_description_free(description);
+  }
+  Apply(row, mocktail::runtime::ValidLauncherFontFamily(family)
+                 ? family
+                 : std::string());
 }
 
 void OnFilePicked(GObject* source, GAsyncResult* result, gpointer user_data) {
@@ -2714,6 +2817,51 @@ void AddRow(SettingsWindow* window, GtkWidget* container,
         g_signal_connect(row.pick, "clicked", G_CALLBACK(OnPickFile), &row);
       }
       break;
+    case SettingKind::kColor: {
+      row.widget = adw_action_row_new();
+      GtkColorDialog* dialog = gtk_color_dialog_new();
+      gtk_color_dialog_set_title(dialog, "Background color");
+      gtk_color_dialog_set_with_alpha(dialog, FALSE);
+      // Takes ownership of the dialog.
+      row.value_widget = gtk_color_dialog_button_new(dialog);
+      GdkRGBA rgba;
+      if (gdk_rgba_parse(&rgba, "#1f1f23")) {
+        gtk_color_dialog_button_set_rgba(
+            GTK_COLOR_DIALOG_BUTTON(row.value_widget), &rgba);
+      }
+      gtk_widget_set_valign(row.value_widget, GTK_ALIGN_CENTER);
+      gtk_widget_set_tooltip_text(row.value_widget,
+                                  "Choose the launcher background color");
+      g_signal_connect(row.value_widget, "notify::rgba",
+                       G_CALLBACK(OnColorChanged), &row);
+      adw_action_row_add_suffix(ADW_ACTION_ROW(row.widget), row.value_widget);
+      break;
+    }
+    case SettingKind::kLauncherFont: {
+      row.widget = adw_action_row_new();
+      GtkFontDialog* dialog = gtk_font_dialog_new();
+      gtk_font_dialog_set_title(dialog, "Launcher font");
+      gtk_font_dialog_set_font_map(dialog,
+                                   pango_cairo_font_map_get_default());
+      // Takes ownership of the dialog.
+      row.value_widget = gtk_font_dialog_button_new(dialog);
+      GtkFontDialogButton* button = GTK_FONT_DIALOG_BUTTON(row.value_widget);
+      gtk_font_dialog_button_set_level(button, GTK_FONT_LEVEL_FAMILY);
+      gtk_font_dialog_button_set_use_font(button, FALSE);
+      gtk_font_dialog_button_set_use_size(button, FALSE);
+      PangoFontDescription* description =
+          pango_font_description_from_string("Sans");
+      pango_font_description_set_size(description, 11 * PANGO_SCALE);
+      gtk_font_dialog_button_set_font_desc(button, description);
+      pango_font_description_free(description);
+      gtk_widget_set_valign(row.value_widget, GTK_ALIGN_CENTER);
+      gtk_widget_set_tooltip_text(row.value_widget,
+                                  "Choose the font used across the launcher");
+      g_signal_connect(row.value_widget, "notify::font-desc",
+                       G_CALLBACK(OnLauncherFontChanged), &row);
+      adw_action_row_add_suffix(ADW_ACTION_ROW(row.widget), row.value_widget);
+      break;
+    }
     case SettingKind::kEditor:
       row.widget = adw_action_row_new();
       adw_action_row_add_suffix(
@@ -3474,7 +3622,7 @@ void AddLauncherPages(SettingsWindow* window, GtkWidget* stack) {
   gtk_stack_add_named(GTK_STACK(stack), pages.home, "home");
   gtk_stack_add_named(GTK_STACK(stack), pages.servers, "servers");
   window->launch_bar = pages.bar;
-  ApplyWindowOpacity(window);
+  ApplyWindowAppearance(window);
   if (pages.version_slot != nullptr) {
     gtk_box_append(GTK_BOX(pages.version_slot), BuildVersionPill(window));
   }
@@ -3485,6 +3633,124 @@ void AddLauncherPages(SettingsWindow* window, GtkWidget* stack) {
   if (!window->instance_lock.empty()) {
     window->game_timer = g_timeout_add_seconds(1, OnGameTimer, window);
   }
+}
+
+struct SystemInfoView {
+  struct Field {
+    GtkWidget* row = nullptr;
+    std::function<std::string(const mocktail::runtime::SystemInfo&)> value;
+  };
+  std::vector<Field> fields;
+  bool started = false;
+};
+
+void RunSystemInfo(GTask* task, gpointer, gpointer, GCancellable*) {
+  auto* info = new mocktail::runtime::SystemInfo(
+      mocktail::runtime::DetectSystemInfo());
+  g_task_return_pointer(
+      task, info, [](gpointer data) {
+        delete static_cast<mocktail::runtime::SystemInfo*>(data);
+      });
+}
+
+void OnSystemInfoDetected(GObject*, GAsyncResult* result, gpointer user_data) {
+  auto* view = static_cast<SystemInfoView*>(user_data);
+  GError* error = nullptr;
+  auto* info = static_cast<mocktail::runtime::SystemInfo*>(
+      g_task_propagate_pointer(G_TASK(result), &error));
+  for (const SystemInfoView::Field& field : view->fields) {
+    std::string text =
+        info != nullptr ? field.value(*info) : std::string("Unavailable");
+    if (text.empty()) text = "Unavailable";
+    adw_action_row_set_subtitle(ADW_ACTION_ROW(field.row), text.c_str());
+  }
+  delete info;
+  g_clear_error(&error);
+}
+
+void OnSystemPageMapped(GtkWidget* page, gpointer user_data) {
+  auto* view = static_cast<SystemInfoView*>(user_data);
+  if (view->started) return;
+  view->started = true;
+  GTask* task = g_task_new(page, nullptr, OnSystemInfoDetected, view);
+  g_task_run_in_thread(task, RunSystemInfo);
+  g_object_unref(task);
+}
+
+void AddSystemInfoRow(
+    GtkWidget* group, const char* title,
+    std::function<std::string(const mocktail::runtime::SystemInfo&)> value,
+    SystemInfoView* view) {
+  GtkWidget* row = adw_action_row_new();
+  adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
+  adw_action_row_set_subtitle(ADW_ACTION_ROW(row), "Checking…");
+  adw_action_row_set_subtitle_selectable(ADW_ACTION_ROW(row), TRUE);
+  adw_preferences_group_add(ADW_PREFERENCES_GROUP(group), row);
+  view->fields.push_back({row, std::move(value)});
+}
+
+GtkWidget* BuildSystemInfoPage() {
+  auto* view = new SystemInfoView;
+  GtkWidget* groups = gtk_box_new(GTK_ORIENTATION_VERTICAL, 24);
+  gtk_widget_set_margin_top(groups, lightcap::ui::kPageMarginTop);
+  gtk_widget_set_margin_bottom(groups, lightcap::ui::kPageMarginTop);
+  gtk_widget_set_margin_start(groups, lightcap::ui::kPageMargin);
+  gtk_widget_set_margin_end(groups, lightcap::ui::kPageMargin);
+
+  GtkWidget* computer = adw_preferences_group_new();
+  adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(computer),
+                                  "Computer");
+  adw_preferences_group_set_description(
+      ADW_PREFERENCES_GROUP(computer),
+      "Read from this computer. Missing drivers report Unavailable.");
+  AddSystemInfoRow(computer, "Operating system",
+                   [](const auto& info) { return info.os; }, view);
+  AddSystemInfoRow(computer, "Kernel",
+                   [](const auto& info) { return info.kernel; }, view);
+  AddSystemInfoRow(computer, "Architecture",
+                   [](const auto& info) { return info.architecture; }, view);
+  AddSystemInfoRow(computer, "Processor",
+                   [](const auto& info) { return info.cpu; }, view);
+  AddSystemInfoRow(computer, "Threads",
+                   [](const auto& info) {
+                     return info.cpu_threads == 0
+                                ? std::string()
+                                : std::to_string(info.cpu_threads);
+                   },
+                   view);
+  AddSystemInfoRow(computer, "Memory",
+                   [](const auto& info) { return info.memory; }, view);
+  gtk_box_append(GTK_BOX(groups), computer);
+
+  GtkWidget* graphics = adw_preferences_group_new();
+  adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(graphics),
+                                  "Graphics");
+  AddSystemInfoRow(graphics, "Graphics card",
+                   [](const auto& info) { return info.gpu; }, view);
+  AddSystemInfoRow(graphics, "Graphics driver",
+                   [](const auto& info) { return info.gpu_driver; }, view);
+  AddSystemInfoRow(graphics, "Vulkan",
+                   [](const auto& info) { return info.vulkan_version; }, view);
+  AddSystemInfoRow(graphics, "OpenGL",
+                   [](const auto& info) { return info.opengl_version; }, view);
+  AddSystemInfoRow(graphics, "OpenGL renderer",
+                   [](const auto& info) { return info.opengl_renderer; }, view);
+  gtk_box_append(GTK_BOX(groups), graphics);
+
+  GtkWidget* clamp = adw_clamp_new();
+  adw_clamp_set_maximum_size(ADW_CLAMP(clamp), lightcap::ui::kPageMaxWidth);
+  adw_clamp_set_tightening_threshold(ADW_CLAMP(clamp),
+                                     lightcap::ui::kPageMaxWidth);
+  adw_clamp_set_child(ADW_CLAMP(clamp), groups);
+  GtkWidget* page = gtk_scrolled_window_new();
+  gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(page), GTK_POLICY_NEVER,
+                                 GTK_POLICY_AUTOMATIC);
+  gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(page), clamp);
+  g_object_set_data_full(
+      G_OBJECT(page), "system-info", view,
+      [](gpointer data) { delete static_cast<SystemInfoView*>(data); });
+  g_signal_connect(page, "map", G_CALLBACK(OnSystemPageMapped), view);
+  return page;
 }
 
 GtkWidget* BuildPages(SettingsWindow* window) {
@@ -3500,6 +3766,10 @@ GtkWidget* BuildPages(SettingsWindow* window) {
       host.show_error = [window](const std::string& text) { ShowError(window, text); };
       gtk_stack_add_named(GTK_STACK(stack), mocktail::ui::BuildPluginsPage(std::move(host)),
                           "plugins");
+      continue;
+    }
+    if (page.name == "system") {
+      gtk_stack_add_named(GTK_STACK(stack), BuildSystemInfoPage(), "system");
       continue;
     }
     // A clamp of our own instead of AdwPreferencesPage, whose fixed 600 px

@@ -41,6 +41,10 @@ enum class SettingKind {
   kLightcapRelease,
   // Installs a sky pack into the asset overlay, or removes it.
   kSky,
+  // Picks the background color for the launcher window and Home banner.
+  kColor,
+  // Picks the font used across the launcher and its settings.
+  kLauncherFont,
   // Picks the font that replaces Roblox's, or goes back to Roblox's.
   kFont,
   kCursor,

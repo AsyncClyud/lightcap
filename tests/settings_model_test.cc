@@ -53,6 +53,8 @@ std::string TextSample(std::string_view key) {
   if (key == "network.ca_bundle") return "/etc/ssl/custom.pem";
   if (key == "integrations.fleasion.ca_certificate") return "/etc/ssl/ca.crt";
   if (key == "launcher.home_background_image") return "/home/a/dusk.jpg";
+  if (key == "launcher.background_color") return "#2a2a30";
+  if (key == "launcher.font") return "DejaVu Sans";
   if (key == "integrations.discord_rpc.application_id") {
     return "123456789012345678";
   }
@@ -123,8 +125,8 @@ TEST_F(SettingsModelTest, PagesListEverySettingOnce) {
   EXPECT_EQ(titles, (std::vector<std::string_view>{
                         "Graphics", "Input", "Appearance", "Sounds", "Files",
                         "Performance", "Audio",
-                        "Network", "Discord", "Fleasion", "Plugins", "Advanced",
-                        "About"}));
+                        "Network", "Discord", "Fleasion", "Plugins", "System info",
+                        "Advanced", "About"}));
 }
 
 TEST_F(SettingsModelTest, OnlyTextureCompressionAsksBeforeItIsTurnedOff) {
@@ -178,6 +180,7 @@ TEST_F(SettingsModelTest, EveryConfigKeyHasARow) {
            "input.controller_deadzone", "launcher.server_history",
            "launcher.open_game_directly", "launcher.home_background",
            "launcher.home_background_image", "launcher.window_opacity",
+           "launcher.background_color", "launcher.font",
            "overlay.location", "overlay.location_offset", "overlay.fps",
            "overlay.ping", "overlay.position",
            "network.use_system_proxy", "network.proxy_scheme",
@@ -373,7 +376,9 @@ TEST_F(SettingsModelTest, EveryValueTheWindowOffersSavesAndLoads) {
           continue;
         }
         if (setting.kind == SettingKind::kText ||
-            setting.kind == SettingKind::kFile) {
+            setting.kind == SettingKind::kFile ||
+            setting.kind == SettingKind::kColor ||
+            setting.kind == SettingKind::kLauncherFont) {
           const std::string value = TextSample(setting.key);
           ASSERT_TRUE(document.SetText(setting.key, value, &error))
               << setting.key << " = " << value << ": " << error;
@@ -1221,9 +1226,11 @@ TEST_F(SettingsModelTest, MarksTheSettingsThisWindowAppliesItself) {
       }
     }
   }
-  EXPECT_EQ(here, (std::set<std::string_view>{"launcher.home_background",
-                                              "launcher.home_background_image",
-                                              "launcher.window_opacity"}));
+  EXPECT_EQ(here, (std::set<std::string_view>{
+                      "launcher.home_background",
+                      "launcher.home_background_image",
+                      "launcher.window_opacity", "launcher.background_color",
+                      "launcher.font"}));
 }
 
 TEST_F(SettingsModelTest, MarksTheSettingsThatApplyWithoutARestart) {
@@ -1435,6 +1442,8 @@ std::optional<std::string> ChangedSample(const Setting& setting) {
     }
     case SettingKind::kText:
     case SettingKind::kFile:
+    case SettingKind::kColor:
+    case SettingKind::kLauncherFont:
       return TextSample(setting.key);
     case SettingKind::kEditor:
     case SettingKind::kFolder:

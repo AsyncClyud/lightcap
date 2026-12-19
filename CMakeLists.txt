@@ -362,6 +362,8 @@ add_library(mocktail_runtime STATIC
   src/runtime/list_env_parser.cc
   src/runtime/live_config.cc
   src/runtime/session_log.cc
+  src/runtime/system_info.cc
+  src/runtime/launcher_appearance.cc
   src/runtime/single_instance_lock.cc
   src/runtime/startup_restart.cc
   src/runtime/launch_program.cc

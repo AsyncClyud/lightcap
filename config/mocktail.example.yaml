@@ -45,6 +45,10 @@ launcher:
   # home_background_image: /home/you/Pictures/dusk.jpg
   # Integer 50-100 (default: 100): the launcher window's opacity in percent.
   window_opacity: 100
+  # Optional hex color (#rgb or #rrggbb): launcher window and Home banner.
+  # background_color: "#1f1f23"
+  # Optional font family for the launcher and its settings window.
+  # font: "DejaVu Sans"
 
 auth:
   use_libsecret: false

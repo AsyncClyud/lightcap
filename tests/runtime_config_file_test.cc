@@ -462,6 +462,28 @@ TEST(RuntimeConfigFileTest, LoadsTheHomeBackground) {
             std::string::npos);
 }
 
+TEST(RuntimeConfigFileTest, LoadsTheLauncherBackgroundColorAndFont) {
+  TemporaryDirectory directory;
+  const RuntimeConfigLoadResult loaded = LoadRuntimeConfig(
+      MapEnvironment(),
+      directory.Write("version: 1\nlauncher:\n  background_color: \"#1F1F23\"\n"
+                      "  font: \"DejaVu Sans\"\n"));
+  EXPECT_TRUE(Clean(loaded)) << Why(loaded);
+
+  TemporaryDirectory bad_color;
+  EXPECT_NE(Why(LoadRuntimeConfig(MapEnvironment(),
+                                  bad_color.Write("version: 1\nlauncher:\n"
+                                                  "  background_color: red\n")))
+                .find("launcher.background_color must be a hex color"),
+            std::string::npos);
+  TemporaryDirectory blank_font;
+  EXPECT_NE(Why(LoadRuntimeConfig(MapEnvironment(),
+                                  blank_font.Write("version: 1\nlauncher:\n"
+                                                   "  font: \"\"\n")))
+                .find("launcher.font must be a font family name"),
+            std::string::npos);
+}
+
 TEST(RuntimeConfigFileTest, SystemCursorDefaultsOffAndLoadsFromYaml) {
   TemporaryDirectory defaulted_directory;
   const RuntimeConfigLoadResult defaulted = LoadRuntimeConfig(

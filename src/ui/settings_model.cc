@@ -44,7 +44,9 @@ std::vector<SettingsPage> MarkLive(std::vector<SettingsPage> pages) {
         }
         setting.applies_here = key == "launcher.home_background" ||
                                key == "launcher.home_background_image" ||
-                               key == "launcher.window_opacity";
+                               key == "launcher.window_opacity" ||
+                               key == "launcher.background_color" ||
+                               key == "launcher.font";
       }
     }
   }
@@ -841,6 +843,20 @@ const std::vector<SettingsPage>& SettingsPages() {
                  50,
                  100,
                  5},
+                {"launcher.background_color",
+                 "Background color",
+                 "The launcher window and Home banner. Unset uses the theme.",
+                 SettingKind::kColor,
+                 {},
+                 "",
+                 {}},
+                {"launcher.font",
+                 "Launcher font",
+                 "The font used across the launcher and its settings.",
+                 SettingKind::kLauncherFont,
+                 {},
+                 "",
+                 {}},
             },
             {},
             {},
@@ -1168,6 +1184,8 @@ const std::vector<SettingsPage>& SettingsPages() {
        }},
       // Built by plugins_page.cc from plugins/, not from config.yaml.
       {"plugins", "Plugins", "view-app-grid-symbolic", "Integrations", {}},
+      // Built by mocktail_settings.cc from the host's hardware and APIs.
+      {"system", "System info", "computer-symbolic", "Other", {}},
       {"advanced",
        "Advanced",
        "applications-engineering-symbolic",
@@ -1674,6 +1692,8 @@ bool SettingsDocument::IsChanged(const Setting& setting) const {
     case SettingKind::kText:
     case SettingKind::kPassword:
     case SettingKind::kFile:
+    case SettingKind::kColor:
+    case SettingKind::kLauncherFont:
       return value != fallback;
     case SettingKind::kEditor:
     case SettingKind::kFolder:

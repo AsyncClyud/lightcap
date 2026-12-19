@@ -5,7 +5,10 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <optional>
 #include <set>
+
+#include "runtime/launcher_appearance.h"
 
 namespace lightcap::ui {
 
@@ -129,6 +132,20 @@ std::string_view QuickSettingContext(std::string_view key) {
 
 std::string_view QuickSettingsInUse(std::string_view saved, const char* variable) {
   return variable != nullptr ? std::string_view(variable) : saved;
+}
+
+std::string LauncherBackgroundColorInUse(std::string_view saved,
+                                         const char* variable) {
+  const std::string_view value =
+      variable != nullptr ? std::string_view(variable) : saved;
+  return mocktail::runtime::NormalizeHexColor(value).value_or(std::string());
+}
+
+std::string LauncherFontInUse(std::string_view saved, const char* variable) {
+  const std::string_view value =
+      variable != nullptr ? std::string_view(variable) : saved;
+  return mocktail::runtime::ValidLauncherFontFamily(value) ? std::string(value)
+                                                           : std::string();
 }
 
 int WindowOpacityInUse(std::string_view saved, const char* variable) {
