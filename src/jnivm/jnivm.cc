@@ -607,9 +607,7 @@ bool IsJavaStringGetBytesMethod(jobject obj, jmethodID method_id) {
       ObjectClassName(obj) != "java/lang/String") {
     return false;
   }
-  std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
-  return g_known_strings.find(reinterpret_cast<jstring>(obj)) !=
-         g_known_strings.end();
+  return IsStringHandle(obj);
 }
 
 std::string TrimString(const std::string& value) {
@@ -6871,12 +6869,11 @@ void VM::InitJNIFunctionTables() {
 
   native_interface_.GetStaticObjectField =
       [](JNIEnv* /*env*/, jclass /*clazz*/, jfieldID fieldID) -> jobject {
+    auto* name = FieldIdName(fieldID);
     if (TraceEnabled()) {
-      auto* name = reinterpret_cast<const char*>(fieldID);
       std::cout << "  [JNI] GetStaticObjectField: "
                 << (name ? name : "unknown") << '\n';
     }
-    auto* name = reinterpret_cast<const char*>(fieldID);
     if (name && std::strcmp(name, "ANDROID_ID") == 0) {
       return MakeString("mocktail-android-id");
     }
@@ -6954,8 +6951,8 @@ void VM::InitJNIFunctionTables() {
 
   native_interface_.GetObjectField =
       [](JNIEnv* env, jobject obj, jfieldID fieldID) -> jobject {
-    auto* name = reinterpret_cast<const char*>(fieldID);
-    jobject value = ObjectFieldValue(obj, name);
+    auto* name = FieldIdName(fieldID);
+    jobject value = ObjectFieldIdValue(obj, fieldID);
     if (TraceEnabled()) {
       std::cout << "  [JNI] GetObjectField: "
                 << (name ? name : "unknown") << " -> " << value << '\n';
@@ -6964,7 +6961,7 @@ void VM::InitJNIFunctionTables() {
   };
   native_interface_.GetBooleanField =
       [](JNIEnv* /*env*/, jobject obj, jfieldID fieldID) -> jboolean {
-    return BooleanFieldValue(obj, reinterpret_cast<const char*>(fieldID));
+    return BooleanFieldIdValue(obj, fieldID);
   };
   native_interface_.GetByteField =
       [](JNIEnv* /*env*/, jobject /*obj*/, jfieldID /*fieldID*/) -> jbyte {
@@ -6980,15 +6977,15 @@ void VM::InitJNIFunctionTables() {
   };
   native_interface_.GetIntField =
       [](JNIEnv* /*env*/, jobject obj, jfieldID fieldID) -> jint {
-    return IntFieldValue(obj, reinterpret_cast<const char*>(fieldID));
+    return IntFieldIdValue(obj, fieldID);
   };
   native_interface_.GetLongField =
       [](JNIEnv* /*env*/, jobject obj, jfieldID fieldID) -> jlong {
-    return LongFieldValue(obj, reinterpret_cast<const char*>(fieldID));
+    return LongFieldIdValue(obj, fieldID);
   };
   native_interface_.GetFloatField =
       [](JNIEnv* /*env*/, jobject obj, jfieldID fieldID) -> jfloat {
-    return FloatFieldValue(obj, reinterpret_cast<const char*>(fieldID));
+    return FloatFieldIdValue(obj, fieldID);
   };
   native_interface_.GetDoubleField =
       [](JNIEnv* /*env*/, jobject /*obj*/, jfieldID /*fieldID*/) -> jdouble {
@@ -6998,12 +6995,12 @@ void VM::InitJNIFunctionTables() {
   native_interface_.SetObjectField =
       [](JNIEnv* /*env*/, jobject obj, jfieldID fieldID,
          jobject val) {
-    SetObjectFieldRaw(obj, reinterpret_cast<const char*>(fieldID), val);
+    SetObjectFieldId(obj, fieldID, val);
   };
   native_interface_.SetBooleanField =
       [](JNIEnv* /*env*/, jobject obj, jfieldID fieldID,
          jboolean val) {
-    SetBooleanFieldRaw(obj, reinterpret_cast<const char*>(fieldID), val);
+    SetBooleanFieldId(obj, fieldID, val);
   };
   native_interface_.SetByteField =
       [](JNIEnv* /*env*/, jobject /*obj*/, jfieldID /*fieldID*/, jbyte /*val*/) {};
@@ -7013,15 +7010,15 @@ void VM::InitJNIFunctionTables() {
       [](JNIEnv* /*env*/, jobject /*obj*/, jfieldID /*fieldID*/, jshort /*val*/) {};
   native_interface_.SetIntField =
       [](JNIEnv* /*env*/, jobject obj, jfieldID fieldID, jint val) {
-    SetIntFieldRaw(obj, reinterpret_cast<const char*>(fieldID), val);
+    SetIntFieldId(obj, fieldID, val);
   };
   native_interface_.SetLongField =
       [](JNIEnv* /*env*/, jobject obj, jfieldID fieldID, jlong val) {
-    SetLongFieldRaw(obj, reinterpret_cast<const char*>(fieldID), val);
+    SetLongFieldId(obj, fieldID, val);
   };
   native_interface_.SetFloatField =
       [](JNIEnv* /*env*/, jobject obj, jfieldID fieldID, jfloat val) {
-    SetFloatFieldRaw(obj, reinterpret_cast<const char*>(fieldID), val);
+    SetFloatFieldId(obj, fieldID, val);
   };
   native_interface_.SetDoubleField =
       [](JNIEnv* /*env*/, jobject /*obj*/, jfieldID /*fieldID*/, jdouble /*val*/) {};

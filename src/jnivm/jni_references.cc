@@ -4,6 +4,10 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 namespace jnivm {
 // Encoded handles are also read by the guest ABI boundary.
@@ -17,29 +21,43 @@ enum class SegmentType : uint8_t {
   kEmpty = 0,
   kObject = 1,
   kClass = 2,
+  kString = 3,
+  kArray = 4,
 };
 
-// Class handles are interned by binary name. Real JNI resolves the same class
-// to the same runtime class object, and class handles are never released, so
-// every FindClass/GetObjectClass used to consume a fresh permanent segment
-// slot and exhaust the table during long sessions.
-// Each frame counts how many local references it holds per handle, so
-// DeleteLocalRef costs one hash lookup per open frame.
-using LocalFrame = std::unordered_map<jobject, uint32_t>;
+struct LocalRefEntry {
+  jobject object;
+  uint32_t count;
+};
+// Most local frames hold only a handful of references, where a linear scan is
+// cheaper than hashing. Large frames switch to an index map so creating or
+// deleting tens of thousands of references stays linear.
+struct LocalFrame {
+  static constexpr std::size_t kLinearLimit = 16;
+  std::vector<LocalRefEntry> entries;
+  std::unordered_map<jobject, std::size_t> index;
+  bool indexed = false;
+
+  void clear() {
+    entries.clear();
+    index.clear();
+    indexed = false;
+  }
+};
 thread_local std::vector<LocalFrame> g_local_frames;
+thread_local std::vector<LocalFrame> g_local_frame_pool;
 std::recursive_mutex g_jni_state_mutex;
-std::unordered_map<jobject, std::unique_ptr<Object>> g_object_storage;
-std::unordered_map<jobject, uint32_t> g_jni_ref_counts;
+std::unique_ptr<Object> g_object_slots[kJniSegmentCapacity];
+std::unique_ptr<PseudoArray> g_array_slots[kJniSegmentCapacity];
+uint32_t g_slot_ref_counts[kJniSegmentCapacity] = {};
+std::unordered_map<jobject, uint32_t> g_raw_ref_counts;
+uint8_t g_singleton_slots[kJniSegmentCapacity] = {};
 std::shared_ptr<void> g_segment_owners[kJniSegmentCapacity];
-std::unordered_set<jclass> g_known_classes;
 // One handle per Class. Class slots are never freed, so the table holds at
 // most one slot per distinct class.
 std::unordered_map<const Class*, jclass> g_class_handles;
 std::unordered_map<std::string, jobject> g_singleton_objects;
-std::unordered_set<jobject> g_singleton_handles;
 std::unordered_map<std::string, std::shared_ptr<Class>> g_fallback_classes;
-std::unordered_set<jstring> g_known_strings;
-std::unordered_map<jarray, std::unique_ptr<PseudoArray>> g_array_storage;
 static std::atomic<uint8_t> g_segment_types[kJniSegmentCapacity] = {};
 std::vector<int> g_free_slots;
 
@@ -67,9 +85,41 @@ uint32_t JniIndexFromHandle(jobject obj) {
                                kJniHandleShift);
 }
 
+bool IsSegmentHandle(jobject obj) {
+  const uintptr_t value = reinterpret_cast<uintptr_t>(obj);
+  return value != 0 && (value & 0xffff) == 0 &&
+         (value >> kJniHandleShift) < kJniSegmentCapacity;
+}
+
+bool IsStringHandle(jobject obj) {
+  if (!IsSegmentHandle(obj)) return false;
+  const uint32_t index = JniIndexFromHandle(obj);
+  return index > 0 && index < kJniSegmentCapacity &&
+         g_segment_types[index].load(std::memory_order_acquire) ==
+             static_cast<uint8_t>(SegmentType::kString);
+}
+
+LocalFrame TakeLocalFrame() {
+  LocalFrame frame;
+  if (!g_local_frame_pool.empty()) {
+    frame = std::move(g_local_frame_pool.back());
+    g_local_frame_pool.pop_back();
+    frame.clear();
+  }
+  return frame;
+}
+
+void IndexLocalFrame(LocalFrame& frame) {
+  frame.index.reserve(frame.entries.size() * 2);
+  for (std::size_t i = 0; i < frame.entries.size(); ++i) {
+    frame.index.emplace(frame.entries[i].object, i);
+  }
+  frame.indexed = true;
+}
+
 void EnsureLocalFrame() {
   if (g_local_frames.empty()) {
-    g_local_frames.emplace_back();
+    g_local_frames.push_back(TakeLocalFrame());
   }
 }
 
@@ -78,7 +128,27 @@ void RegisterLocalRef(jobject obj) {
     return;
   }
   EnsureLocalFrame();
-  ++g_local_frames.back()[obj];
+  LocalFrame& frame = g_local_frames.back();
+  if (frame.indexed) {
+    auto it = frame.index.find(obj);
+    if (it != frame.index.end()) {
+      ++frame.entries[it->second].count;
+      return;
+    }
+    it = frame.index.emplace(obj, frame.entries.size()).first;
+    frame.entries.push_back({obj, 1});
+    return;
+  }
+  for (LocalRefEntry& entry : frame.entries) {
+    if (entry.object == obj) {
+      ++entry.count;
+      return;
+    }
+  }
+  frame.entries.push_back({obj, 1});
+  if (frame.entries.size() > LocalFrame::kLinearLimit) {
+    IndexLocalFrame(frame);
+  }
 }
 
 void UnregisterLocalRef(jobject obj) {
@@ -87,12 +157,28 @@ void UnregisterLocalRef(jobject obj) {
   }
   for (auto frame = g_local_frames.rbegin(); frame != g_local_frames.rend();
        ++frame) {
-    auto it = frame->find(obj);
-    if (it != frame->end()) {
-      if (--it->second == 0) {
-        frame->erase(it);
+    if (frame->indexed) {
+      auto it = frame->index.find(obj);
+      if (it == frame->index.end()) continue;
+      const std::size_t index = it->second;
+      if (--frame->entries[index].count != 0) return;
+      const LocalRefEntry moved = frame->entries.back();
+      frame->entries[index] = moved;
+      frame->entries.pop_back();
+      frame->index.erase(it);
+      if (index < frame->entries.size()) {
+        frame->index[moved.object] = index;
       }
       return;
+    }
+    for (auto it = frame->entries.begin(); it != frame->entries.end(); ++it) {
+      if (it->object == obj) {
+        if (--it->count == 0) {
+          *it = frame->entries.back();
+          frame->entries.pop_back();
+        }
+        return;
+      }
     }
   }
 }
@@ -102,10 +188,11 @@ void UnregisterLocalRef(jobject obj) {
 void ReleaseThreadLocalRefs() {
   std::vector<LocalFrame> frames = std::move(g_local_frames);
   g_local_frames.clear();
+  g_local_frame_pool.clear();
   for (const LocalFrame& frame : frames) {
-    for (const auto& [obj, count] : frame) {
-      for (uint32_t i = 0; i < count; ++i) {
-        ReleaseJniReference(obj);
+    for (const auto& entry : frame.entries) {
+      for (uint32_t i = 0; i < entry.count; ++i) {
+        ReleaseJniReference(entry.object);
       }
     }
   }
@@ -116,30 +203,44 @@ void RetainJniReference(jobject obj) {
     return;
   }
   std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
-  ++g_jni_ref_counts[obj];
+  if (IsSegmentHandle(obj)) {
+    const uint32_t index = JniIndexFromHandle(obj);
+    if (index > 0 && index < kJniSegmentCapacity) {
+      ++g_slot_ref_counts[index];
+      return;
+    }
+  }
+  ++g_raw_ref_counts[obj];
 }
 
 void ReportHandleTableFull();
 
-int AllocateSegmentSlot(void* value, std::shared_ptr<void> owner = nullptr,
-                        SegmentType type = SegmentType::kObject) {
-  std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
-  int index = 0;
+int AllocateSlotIndexLocked() {
   if (!g_free_slots.empty()) {
-    index = g_free_slots.back();
+    const int index = g_free_slots.back();
     g_free_slots.pop_back();
-  } else if (g_jni_ref_index > 0 &&
-             static_cast<uint32_t>(g_jni_ref_index) < kJniSegmentCapacity) {
-    index = g_jni_ref_index++;
-  } else {
-    ReportHandleTableFull();
-    return 0;
+    return index;
   }
-  my_segment[index] = value;
-  g_segment_owners[index] = std::move(owner);
-  g_segment_types[index].store(static_cast<uint8_t>(type),
+  if (g_jni_ref_index > 0 &&
+      static_cast<uint32_t>(g_jni_ref_index) < kJniSegmentCapacity) {
+    return g_jni_ref_index++;
+  }
+  ReportHandleTableFull();
+  return 0;
+}
+
+void ClearSlotLocked(uint32_t index) {
+  g_segment_types[index].store(static_cast<uint8_t>(SegmentType::kEmpty),
                                std::memory_order_release);
-  return index;
+  my_segment[index] = nullptr;
+  g_segment_owners[index].reset();
+  g_singleton_slots[index] = 0;
+  g_slot_ref_counts[index] = 0;
+}
+
+void FreeSlotLocked(uint32_t index) {
+  ClearSlotLocked(index);
+  g_free_slots.push_back(static_cast<int>(index));
 }
 
 std::shared_ptr<Class> FallbackClassForName(const std::string& class_name) {
@@ -160,7 +261,8 @@ std::shared_ptr<Class> ClassFromJClass(jclass clazz) {
   }
   const uint32_t index = JniIndexFromHandle(reinterpret_cast<jobject>(clazz));
   Class* cls = nullptr;
-  if (index > 0 && index < kJniSegmentCapacity) {
+  if (IsSegmentHandle(reinterpret_cast<jobject>(clazz)) && index > 0 &&
+      index < kJniSegmentCapacity) {
     cls = reinterpret_cast<Class*>(my_segment[index]);
     if (g_segment_owners[index]) {
       return std::static_pointer_cast<Class>(g_segment_owners[index]);
@@ -184,27 +286,36 @@ jclass StoreClass(std::shared_ptr<Class> cls) {
       cached != g_class_handles.end()) {
     return cached->second;
   }
-  int index = AllocateSegmentSlot(raw_ptr, cls, SegmentType::kClass);
+  int index = AllocateSlotIndexLocked();
   if (index <= 0) {
     return nullptr;
   }
+  my_segment[index] = raw_ptr;
+  g_segment_owners[index] = std::move(cls);
+  g_slot_ref_counts[index] = 0;
+  g_segment_types[index].store(static_cast<uint8_t>(SegmentType::kClass),
+                               std::memory_order_release);
   jclass handle = reinterpret_cast<jclass>(
       JniHandleFromIndex(static_cast<uint32_t>(index)));
-  g_known_classes.insert(handle);
   g_class_handles.emplace(raw_ptr, handle);
   return handle;
 }
 
-jobject StoreObject(std::unique_ptr<Object> object) {
+jobject StoreObject(std::unique_ptr<Object> object, bool is_string) {
   std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
-  Object* raw_ptr = object.get();
-  int index = AllocateSegmentSlot(raw_ptr, nullptr, SegmentType::kObject);
+  int index = AllocateSlotIndexLocked();
   if (index <= 0) {
     return nullptr;
   }
-  jobject handle = JniHandleFromIndex(static_cast<uint32_t>(index));
-  g_object_storage[handle] = std::move(object);
-  g_jni_ref_counts[handle] = 1;
+  jobject handle =
+      JniHandleFromIndex(static_cast<uint32_t>(index));
+  my_segment[index] = object.get();
+  g_object_slots[index] = std::move(object);
+  g_slot_ref_counts[index] = 1;
+  g_segment_types[index].store(
+      static_cast<uint8_t>(is_string ? SegmentType::kString
+                                     : SegmentType::kObject),
+      std::memory_order_release);
   RegisterLocalRef(handle);
   return handle;
 }
@@ -217,63 +328,70 @@ void ReleaseJniReference(jobject obj) {
   if (g_shutting_down_jnivm) {
     return;
   }
-  // Every live object and array holds a count, so a handle without one was
-  // already released. Releasing it again would queue its slot twice.
-  auto ref_it = g_jni_ref_counts.find(obj);
-  if (ref_it == g_jni_ref_counts.end()) {
+  if (IsSegmentHandle(obj)) {
+    const uint32_t index = JniIndexFromHandle(obj);
+    if (index == 0 || index >= kJniSegmentCapacity) {
+      return;
+    }
+    uint32_t& count = g_slot_ref_counts[index];
+    if (count == 0) {
+      return;
+    }
+    if (--count > 0) {
+      return;
+    }
+    const uint8_t type = g_segment_types[index].load(std::memory_order_acquire);
+    if (type == static_cast<uint8_t>(SegmentType::kEmpty) ||
+        type == static_cast<uint8_t>(SegmentType::kClass)) {
+      return;
+    }
+    if (g_singleton_slots[index] != 0) {
+      return;
+    }
+    if (type == static_cast<uint8_t>(SegmentType::kArray)) {
+      std::unique_ptr<PseudoArray> dying = std::move(g_array_slots[index]);
+      ClearSlotLocked(index);
+      g_free_slots.push_back(static_cast<int>(index));
+      if (dying != nullptr) {
+        std::vector<jobject> elements = std::move(dying->objects);
+        // Release after detaching the array: elements may recursively erase
+        // other arrays. Keep dying alive until those releases have completed.
+        for (jobject element : elements) {
+          ReleaseJniReference(element);
+        }
+      }
+      return;
+    }
+    std::unique_ptr<Object> dying = std::move(g_object_slots[index]);
+    ClearSlotLocked(index);
+    g_free_slots.push_back(static_cast<int>(index));
+    // dying destroys the object and releases its object fields after the slot
+    // is already reusable, matching the previous storage-erase order.
+    return;
+  }
+  auto ref_it = g_raw_ref_counts.find(obj);
+  if (ref_it == g_raw_ref_counts.end()) {
     return;
   }
   if (ref_it->second > 1) {
     --ref_it->second;
     return;
   }
-  g_jni_ref_counts.erase(ref_it);
-
-  auto arr_it = g_array_storage.find(reinterpret_cast<jarray>(obj));
-  if (arr_it != g_array_storage.end()) {
-    std::unique_ptr<PseudoArray> dying_array = std::move(arr_it->second);
-    std::vector<jobject> elements = std::move(dying_array->objects);
-    g_array_storage.erase(arr_it);
-    // Release after detaching the array: elements may recursively erase other
-    // arrays. Keep dying_array alive until those releases have completed.
-    for (jobject element : elements) {
-      ReleaseJniReference(element);
-    }
-    return;
-  }
-  if (g_known_classes.find(reinterpret_cast<jclass>(obj)) !=
-      g_known_classes.end()) {
-    return;
-  }
-  if (g_singleton_handles.count(obj) != 0) {
-    return;
-  }
-  const uint32_t index = JniIndexFromHandle(obj);
-  if (index > 0 && index < kJniSegmentCapacity) {
-    g_segment_types[index].store(static_cast<uint8_t>(SegmentType::kEmpty),
-                                 std::memory_order_release);
-    my_segment[index] = nullptr;
-    g_segment_owners[index].reset();
-    g_free_slots.push_back(static_cast<int>(index));
-  }
-  g_known_strings.erase(reinterpret_cast<jstring>(obj));
-  std::unique_ptr<Object> dying_object;
-  auto obj_it = g_object_storage.find(obj);
-  if (obj_it != g_object_storage.end()) {
-    dying_object = std::move(obj_it->second);
-    g_object_storage.erase(obj_it);
-  }
+  g_raw_ref_counts.erase(ref_it);
 }
 
 PseudoJavaObject* PseudoObjectFromRef(jobject obj) {
   if (__builtin_expect(obj == nullptr, 0)) {
     return nullptr;
   }
+  if (!IsSegmentHandle(obj)) {
+    return nullptr;
+  }
   const uint32_t index = JniIndexFromHandle(obj);
   if (__builtin_expect(index > 0 && index < kJniSegmentCapacity, 1)) {
     const uint8_t type = g_segment_types[index].load(std::memory_order_acquire);
-    if (__builtin_expect(type == static_cast<uint8_t>(SegmentType::kObject),
-                         1)) {
+    if (type == static_cast<uint8_t>(SegmentType::kObject) ||
+        type == static_cast<uint8_t>(SegmentType::kString)) {
       void* raw_ptr = my_segment[index];
       if (__builtin_expect(raw_ptr != nullptr, 1)) {
         return static_cast<PseudoJavaObject*>(
@@ -282,12 +400,6 @@ PseudoJavaObject* PseudoObjectFromRef(jobject obj) {
     }
   }
   return nullptr;
-}
-
-bool IsSegmentHandle(jobject obj) {
-  const uintptr_t value = reinterpret_cast<uintptr_t>(obj);
-  return value != 0 && (value & 0xffff) == 0 &&
-         (value >> kJniHandleShift) < kJniSegmentCapacity;
 }
 
 jobject MakeObjectForClass(const std::string& class_name) {
@@ -311,7 +423,12 @@ jobject SingletonObject(const std::string& class_name) {
   }
   jobject object = MakeObjectForClass(class_name);
   g_singleton_objects[class_name] = object;
-  g_singleton_handles.insert(object);
+  if (IsSegmentHandle(object)) {
+    const uint32_t index = JniIndexFromHandle(object);
+    if (index > 0 && index < kJniSegmentCapacity) {
+      g_singleton_slots[index] = 1;
+    }
+  }
   return object;
 }
 
@@ -329,7 +446,36 @@ std::string_view ObjectClassName(jobject obj) {
 
 void MarkSingletonHandle(jobject obj) {
   std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
-  g_singleton_handles.insert(obj);
+  if (!IsSegmentHandle(obj)) return;
+  const uint32_t index = JniIndexFromHandle(obj);
+  if (index > 0 && index < kJniSegmentCapacity) {
+    g_singleton_slots[index] = 1;
+  }
+}
+
+size_t LiveObjectSlotCountLocked() {
+  size_t count = 0;
+  const int limit = std::min<int>(g_jni_ref_index, kJniSegmentCapacity);
+  for (int i = 1; i < limit; ++i) {
+    const uint8_t type = g_segment_types[i].load(std::memory_order_relaxed);
+    if (type == static_cast<uint8_t>(SegmentType::kObject) ||
+        type == static_cast<uint8_t>(SegmentType::kString)) {
+      ++count;
+    }
+  }
+  return count;
+}
+
+size_t LiveArraySlotCountLocked() {
+  size_t count = 0;
+  const int limit = std::min<int>(g_jni_ref_index, kJniSegmentCapacity);
+  for (int i = 1; i < limit; ++i) {
+    if (g_segment_types[i].load(std::memory_order_relaxed) ==
+        static_cast<uint8_t>(SegmentType::kArray)) {
+      ++count;
+    }
+  }
+  return count;
 }
 
 // Logs once per process which classes hold the live handles, so the leak
@@ -342,8 +488,15 @@ void ReportHandleTableFull() {
   }
   reported = true;
   std::unordered_map<std::string_view, std::size_t> live_by_class;
-  for (const auto& entry : g_object_storage) {
-    std::string_view name = ObjectClassName(entry.first);
+  const int limit = std::min<int>(g_jni_ref_index, kJniSegmentCapacity);
+  for (int i = 1; i < limit; ++i) {
+    const uint8_t type = g_segment_types[i].load(std::memory_order_relaxed);
+    if (type != static_cast<uint8_t>(SegmentType::kObject) &&
+        type != static_cast<uint8_t>(SegmentType::kString)) {
+      continue;
+    }
+    jobject handle = JniHandleFromIndex(static_cast<uint32_t>(i));
+    std::string_view name = ObjectClassName(handle);
     ++live_by_class[name.empty() ? std::string_view("<unknown>") : name];
   }
   std::vector<std::pair<std::string_view, std::size_t>> ranked(
@@ -356,8 +509,8 @@ void ReportHandleTableFull() {
   fprintf(stderr,
           "[JNI] handle table full (%u slots): %zu objects, %zu classes, "
           "%zu arrays live; new objects return null\n",
-          kJniSegmentCapacity, g_object_storage.size(),
-          g_class_handles.size(), g_array_storage.size());
+          kJniSegmentCapacity, LiveObjectSlotCountLocked(),
+          g_class_handles.size(), LiveArraySlotCountLocked());
   for (std::size_t i = 0; i < shown; ++i) {
     fprintf(stderr, "[JNI]   %zu x %.*s\n", ranked[i].second,
             static_cast<int>(ranked[i].first.size()), ranked[i].first.data());
@@ -366,8 +519,19 @@ void ReportHandleTableFull() {
 
 PseudoArray* ArrayFromRef(jarray array) {
   std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
-  auto it = g_array_storage.find(array);
-  return it == g_array_storage.end() ? nullptr : it->second.get();
+  if (!IsSegmentHandle(reinterpret_cast<jobject>(array))) {
+    return nullptr;
+  }
+  const uint32_t index =
+      JniIndexFromHandle(reinterpret_cast<jobject>(array));
+  if (index == 0 || index >= kJniSegmentCapacity) {
+    return nullptr;
+  }
+  if (g_segment_types[index].load(std::memory_order_acquire) !=
+      static_cast<uint8_t>(SegmentType::kArray)) {
+    return nullptr;
+  }
+  return g_array_slots[index].get();
 }
 
 jbyteArray MakeByteArray(jsize len) {
@@ -376,9 +540,17 @@ jbyteArray MakeByteArray(jsize len) {
   if (len > 0) {
     array->bytes.resize(static_cast<std::size_t>(len));
   }
-  jbyteArray ref = reinterpret_cast<jbyteArray>(array.get());
-  g_array_storage[ref] = std::move(array);
-  g_jni_ref_counts[reinterpret_cast<jobject>(ref)] = 1;
+  int index = AllocateSlotIndexLocked();
+  if (index <= 0) {
+    return nullptr;
+  }
+  jbyteArray ref = reinterpret_cast<jbyteArray>(
+      JniHandleFromIndex(static_cast<uint32_t>(index)));
+  my_segment[index] = array.get();
+  g_array_slots[index] = std::move(array);
+  g_slot_ref_counts[index] = 1;
+  g_segment_types[index].store(static_cast<uint8_t>(SegmentType::kArray),
+                               std::memory_order_release);
   RegisterLocalRef(reinterpret_cast<jobject>(ref));
   return ref;
 }
@@ -389,9 +561,17 @@ jfloatArray MakeFloatArray(jsize len) {
   if (len > 0) {
     array->floats.resize(static_cast<std::size_t>(len));
   }
-  jfloatArray ref = reinterpret_cast<jfloatArray>(array.get());
-  g_array_storage[ref] = std::move(array);
-  g_jni_ref_counts[reinterpret_cast<jobject>(ref)] = 1;
+  int index = AllocateSlotIndexLocked();
+  if (index <= 0) {
+    return nullptr;
+  }
+  jfloatArray ref = reinterpret_cast<jfloatArray>(
+      JniHandleFromIndex(static_cast<uint32_t>(index)));
+  my_segment[index] = array.get();
+  g_array_slots[index] = std::move(array);
+  g_slot_ref_counts[index] = 1;
+  g_segment_types[index].store(static_cast<uint8_t>(SegmentType::kArray),
+                               std::memory_order_release);
   RegisterLocalRef(reinterpret_cast<jobject>(ref));
   return ref;
 }
@@ -402,18 +582,43 @@ jobjectArray MakeObjectArray(jsize len, jobject init) {
   if (len > 0) {
     array->objects.resize(static_cast<std::size_t>(len), init);
     if (init != nullptr) {
-      g_jni_ref_counts[init] += static_cast<uint32_t>(len);
+      if (IsSegmentHandle(init)) {
+        const uint32_t init_index = JniIndexFromHandle(init);
+        if (init_index > 0 && init_index < kJniSegmentCapacity) {
+          g_slot_ref_counts[init_index] += static_cast<uint32_t>(len);
+        }
+      } else {
+        g_raw_ref_counts[init] += static_cast<uint32_t>(len);
+      }
     }
   }
-  jobjectArray ref = reinterpret_cast<jobjectArray>(array.get());
-  g_array_storage[ref] = std::move(array);
-  g_jni_ref_counts[reinterpret_cast<jobject>(ref)] = 1;
+  int index = AllocateSlotIndexLocked();
+  if (index <= 0) {
+    return nullptr;
+  }
+  jobjectArray ref = reinterpret_cast<jobjectArray>(
+      JniHandleFromIndex(static_cast<uint32_t>(index)));
+  my_segment[index] = array.get();
+  g_array_slots[index] = std::move(array);
+  g_slot_ref_counts[index] = 1;
+  g_segment_types[index].store(static_cast<uint8_t>(SegmentType::kArray),
+                               std::memory_order_release);
   RegisterLocalRef(reinterpret_cast<jobject>(ref));
   return ref;
 }
 
 PseudoJavaObject::~PseudoJavaObject() {
-  for (const auto& field : object_fields) ReleaseJniReference(field.second);
+  for (std::uint8_t i = 0; i < inline_field_count; ++i) {
+    if (inline_fields[i].kind == FieldKind::kObject &&
+        inline_fields[i].object != nullptr) {
+      ReleaseJniReference(inline_fields[i].object);
+    }
+  }
+  for (const FieldEntry& entry : extra_fields) {
+    if (entry.kind == FieldKind::kObject && entry.object != nullptr) {
+      ReleaseJniReference(entry.object);
+    }
+  }
 }
 
 jobject NewLocalJniReference(jobject obj) {
@@ -431,23 +636,28 @@ void DeleteLocalJniReference(jobject obj) {
 
 void PushLocalJniFrame() {
   EnsureLocalFrame();
-  g_local_frames.emplace_back();
+  g_local_frames.push_back(TakeLocalFrame());
 }
 
 jobject PopLocalJniFrame(jobject result) {
   EnsureLocalFrame();
   RetainJniReference(result);
   LocalFrame frame = std::move(g_local_frames.back());
-  if (g_local_frames.size() > 1)
+  if (g_local_frames.size() > 1) {
     g_local_frames.pop_back();
-  else
+  } else {
     g_local_frames.back().clear();
-  for (const auto& [obj, count] : frame) {
-    for (uint32_t i = 0; i < count; ++i) {
-      ReleaseJniReference(obj);
+  }
+  for (const LocalRefEntry& entry : frame.entries) {
+    for (uint32_t i = 0; i < entry.count; ++i) {
+      ReleaseJniReference(entry.object);
     }
   }
   RegisterLocalRef(result);
+  if (g_local_frame_pool.size() < 8) {
+    frame.clear();
+    g_local_frame_pool.push_back(std::move(frame));
+  }
   return result;
 }
 

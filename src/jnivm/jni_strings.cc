@@ -182,20 +182,14 @@ static std::shared_ptr<Class> StringClass() {
 jstring MakeString(const char* utf) {
   std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
   auto object = std::make_unique<PseudoStringObject>(StringClass(), utf);
-  jobject handle = StoreObject(std::move(object));
-  jstring str = reinterpret_cast<jstring>(handle);
-  g_known_strings.insert(str);
-  return str;
+  return reinterpret_cast<jstring>(StoreObject(std::move(object), true));
 }
 
 jstring MakeUtf16String(const jchar* utf16, jsize length) {
   std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
   auto object =
       std::make_unique<PseudoStringObject>(StringClass(), utf16, length);
-  jobject handle = StoreObject(std::move(object));
-  jstring str = reinterpret_cast<jstring>(handle);
-  g_known_strings.insert(str);
-  return str;
+  return reinterpret_cast<jstring>(StoreObject(std::move(object), true));
 }
 
 std::string_view StringViewFromJString(jstring str) {
@@ -291,7 +285,7 @@ const char* StringChars(jstring str) {
   if (!str) {
     return nullptr;
   }
-  if (g_known_strings.find(str) != g_known_strings.end()) {
+  if (IsStringHandle(reinterpret_cast<jobject>(str))) {
     auto* string_object = static_cast<PseudoStringObject*>(
         PseudoObjectFromRef(reinterpret_cast<jobject>(str)));
     return string_object != nullptr ? string_object->modified_utf8.c_str() : "";
@@ -307,7 +301,7 @@ const jchar* StringUtf16Chars(jstring str) {
   if (!str) {
     return nullptr;
   }
-  if (g_known_strings.find(str) != g_known_strings.end()) {
+  if (IsStringHandle(reinterpret_cast<jobject>(str))) {
     auto* string_object = static_cast<PseudoStringObject*>(
         PseudoObjectFromRef(reinterpret_cast<jobject>(str)));
     return string_object && !string_object->chars.empty()
@@ -322,7 +316,7 @@ const jchar* StringUtf16Chars(jstring str) {
 
 jsize StringUtf16Length(jstring str) {
   std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
-  if (g_known_strings.find(str) != g_known_strings.end()) {
+  if (IsStringHandle(reinterpret_cast<jobject>(str))) {
     auto* string_object = static_cast<PseudoStringObject*>(
         PseudoObjectFromRef(reinterpret_cast<jobject>(str)));
     return string_object != nullptr
@@ -338,7 +332,7 @@ jsize StringUtf16Length(jstring str) {
 
 jsize StringModifiedUtf8Length(jstring str) {
   std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
-  if (g_known_strings.find(str) != g_known_strings.end()) {
+  if (IsStringHandle(reinterpret_cast<jobject>(str))) {
     auto* string_object = static_cast<PseudoStringObject*>(
         PseudoObjectFromRef(reinterpret_cast<jobject>(str)));
     return string_object != nullptr
