@@ -120,6 +120,8 @@ TEST(LinkerRegistryTest, KeepsHostIndependentBionicAbiOwnedByLibc) {
             reinterpret_cast<void *>(mocktail_bionic_getaddrinfo));
   EXPECT_EQ(symbols.at("freeaddrinfo"),
             reinterpret_cast<void *>(mocktail_bionic_freeaddrinfo));
+  EXPECT_EQ(symbols.at("getnameinfo"),
+            reinterpret_cast<void *>(mocktail_bionic_getnameinfo));
   EXPECT_EQ(symbols.at("gethostbyname"),
             reinterpret_cast<void *>(mocktail_bionic_gethostbyname));
   EXPECT_EQ(symbols.at("__cmsg_nxthdr"),
@@ -187,6 +189,8 @@ TEST(LinkerRegistryTest, KeepsHostIndependentBionicAbiOwnedByLibc) {
             reinterpret_cast<void *>(mocktail_bionic_getaddrinfo));
   EXPECT_EQ(linker::GetBionicSymbols().at("freeaddrinfo"),
             reinterpret_cast<void *>(mocktail_bionic_freeaddrinfo));
+  EXPECT_EQ(linker::GetBionicSymbols().at("getnameinfo"),
+            reinterpret_cast<void *>(mocktail_bionic_getnameinfo));
   EXPECT_EQ(linker::GetBionicSymbols().at("gethostbyname"),
             reinterpret_cast<void *>(mocktail_bionic_gethostbyname));
   EXPECT_EQ(linker::GetBionicSymbols().at("getuid"),

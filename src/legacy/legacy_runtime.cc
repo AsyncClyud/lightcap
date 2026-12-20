@@ -46,6 +46,7 @@
 #include <SDL3/SDL_video.h>
 
 #include "compat/bionic_abi_exports.h"
+#include "compat/bionic_dns_runtime.h"
 #include "compat/bionic_prctl_runtime.h"
 #include "compat/bionic_pthread_create_runtime.h"
 #include "compat/bionic_socket_runtime.h"
@@ -1197,6 +1198,15 @@ extern "C" hostent* mocktail_gethostbyname(const char* name) {
   return result;
 }
 
+extern "C" int mocktail_getnameinfo(const sockaddr* address,
+                                    socklen_t address_length, char* host,
+                                    std::size_t host_length, char* service,
+                                    std::size_t service_length, int flags) {
+  return mocktail::compat::BionicGetNameInfo(
+      address, address_length, host, host_length, service, service_length,
+      flags);
+}
+
 extern "C" int mocktail_mprotect(void* addr, size_t len, int prot) {
   if (addr == nullptr || len == 0) {
     errno = EINVAL;
@@ -1231,6 +1241,8 @@ void RegisterBionicDnsWrappers() {
                          reinterpret_cast<void*>(mocktail_freeaddrinfo));
   linker::RegisterSymbol("gethostbyname",
                          reinterpret_cast<void*>(mocktail_gethostbyname));
+  linker::RegisterSymbol("getnameinfo",
+                         reinterpret_cast<void*>(mocktail_getnameinfo));
 }
 
 void RegisterBionicPathWrappers() {

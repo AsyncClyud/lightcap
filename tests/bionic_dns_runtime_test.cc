@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 #include <netdb.h>
+#include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 
@@ -177,6 +178,58 @@ TEST(BionicDnsRuntimeTest, NullHintsPreserveLocalResolutionAndGuestFlags) {
     EXPECT_EQ(current->ai_flags & ~0x0000040f, 0);
   }
 }
+
+TEST(BionicDnsRuntimeTest, NameInfoTranslatesBionicFlagsToHostFlags) {
+  sockaddr_in address{};
+  address.sin_family = AF_INET;
+  address.sin_port = htons(80);
+  ASSERT_EQ(inet_pton(AF_INET, "127.0.0.1", &address.sin_addr), 1);
+
+  char host[256] = "unchanged";
+  char service[32] = "unchanged";
+  // Bionic numeric flags 0x0a are glibc NI_NAMEREQD | NI_NUMERICSERV.
+  EXPECT_EQ(BionicGetNameInfo(reinterpret_cast<const sockaddr*>(&address),
+                              sizeof(address), host, sizeof(host), service,
+                              sizeof(service), 0x0000000a),
+            0);
+  EXPECT_STREQ(host, "127.0.0.1");
+  EXPECT_STREQ(service, "80");
+
+  // Bionic NI_NUMERICHOST alone is not glibc NI_NUMERICSERV.
+  EXPECT_EQ(BionicGetNameInfo(reinterpret_cast<const sockaddr*>(&address),
+                              sizeof(address), host, sizeof(host), service,
+                              sizeof(service), 0x00000002),
+            0);
+  EXPECT_STREQ(host, "127.0.0.1");
+}
+
+TEST(BionicDnsRuntimeTest, NameInfoRejectsUnsupportedFlagsAndMapsErrors) {
+  sockaddr_in address{};
+  address.sin_family = AF_INET;
+  address.sin_port = htons(80);
+  ASSERT_EQ(inet_pton(AF_INET, "127.0.0.1", &address.sin_addr), 1);
+  char host[8] = {};
+  char service[8] = {};
+  EXPECT_EQ(BionicGetNameInfo(reinterpret_cast<const sockaddr*>(&address),
+                              sizeof(address), host, sizeof(host), service,
+                              sizeof(service), 0x00000020),
+            3);
+  EXPECT_EQ(BionicGetNameInfo(nullptr, 0, host, sizeof(host), service,
+                              sizeof(service), 0),
+            4);
+
+  sockaddr bad_family{};
+  bad_family.sa_family = AF_UNSPEC;
+  EXPECT_EQ(BionicGetNameInfo(&bad_family, sizeof(bad_family), host,
+                              sizeof(host), service, sizeof(service), 0),
+            5);
+
+  EXPECT_EQ(BionicGetNameInfo(reinterpret_cast<const sockaddr*>(&address),
+                              sizeof(address), host, 1, service, sizeof(service),
+                              0x00000002 | 0x00000008),
+            14);
+}
+
 
 }  // namespace
 }  // namespace compat

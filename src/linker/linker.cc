@@ -376,6 +376,8 @@ void RegisterBionicHostLibcRuntimeForLibc() {
   RegisterSyntheticSymbol(
       "libc.so", "freeaddrinfo",
       reinterpret_cast<void*>(mocktail_bionic_freeaddrinfo));
+  RegisterSyntheticSymbol("libc.so", "getnameinfo",
+                          reinterpret_cast<void*>(mocktail_bionic_getnameinfo));
   RegisterSyntheticSymbol(
       "libc.so", "gethostbyname",
       reinterpret_cast<void*>(mocktail_bionic_gethostbyname));
@@ -385,6 +387,8 @@ void RegisterBionicHostLibcRuntimeForLibc() {
                  reinterpret_cast<void*>(mocktail_bionic_getaddrinfo));
   RegisterSymbol("freeaddrinfo",
                  reinterpret_cast<void*>(mocktail_bionic_freeaddrinfo));
+  RegisterSymbol("getnameinfo",
+                 reinterpret_cast<void*>(mocktail_bionic_getnameinfo));
   RegisterSymbol("gethostbyname",
                  reinterpret_cast<void*>(mocktail_bionic_gethostbyname));
   RegisterSyntheticSymbol("libc.so", "__cmsg_nxthdr",

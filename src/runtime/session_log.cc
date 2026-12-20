@@ -263,6 +263,68 @@ class TerminalWriter final {
   std::thread thread_;
 };
 
+// Writes the session log on its own thread so a slow or stalled disk cannot
+// back up the tee's pipes and block the game's write() calls. Every chunk is
+// kept; only a terminal copy is ever dropped.
+class LogWriter final {
+ public:
+  explicit LogWriter(int descriptor)
+      : descriptor_(descriptor), thread_([this] { Run(); }) {
+    thread_.detach();
+  }
+
+  void Write(const char* bytes, std::size_t size) {
+    if (size == 0) return;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      queue_.emplace_back(bytes, size);
+    }
+    ready_.notify_one();
+  }
+
+  void Finish() {
+    std::unique_lock<std::mutex> lock(mutex_);
+    stopping_ = true;
+    ready_.notify_one();
+    drained_.wait(lock, [this] { return finished_; });
+  }
+
+ private:
+  void Run() {
+    bool active = true;
+    std::unique_lock<std::mutex> lock(mutex_);
+    for (;;) {
+      ready_.wait(lock, [this] { return stopping_ || !queue_.empty(); });
+      if (queue_.empty()) {
+        if (stopping_) break;
+        continue;
+      }
+      std::string chunk = std::move(queue_.front());
+      queue_.pop_front();
+      lock.unlock();
+      if (active && !WriteAll(descriptor_, chunk.data(), chunk.size())) {
+        active = false;
+      }
+      lock.lock();
+    }
+    lock.unlock();
+    if (active) (void)fsync(descriptor_);
+    close(descriptor_);
+    lock.lock();
+    finished_ = true;
+    drained_.notify_all();
+  }
+
+  int descriptor_;
+  std::mutex mutex_;
+  std::condition_variable ready_;
+  std::condition_variable drained_;
+  std::deque<std::string> queue_;
+  bool stopping_ = false;
+  bool finished_ = false;
+  std::thread thread_;
+};
+
 void RunTeeProcess(int stdout_reader, int stderr_reader, int log_descriptor,
                    int original_stdout, int original_stderr) {
   (void)signal(SIGPIPE, SIG_IGN);
@@ -280,7 +342,7 @@ void RunTeeProcess(int stdout_reader, int stderr_reader, int log_descriptor,
   // Intentionally leaked: the thread may be blocked on a terminal that never
   // reads, and _exit ends it with the process.
   auto* terminal = new TerminalWriter();
-  bool log_active = true;
+  LogWriter log_writer(log_descriptor);
   std::array<char, 32768> buffer{};
   while (sources[0].active || sources[1].active) {
     std::array<pollfd, 2> descriptors = {
@@ -301,9 +363,7 @@ void RunTeeProcess(int stdout_reader, int stderr_reader, int log_descriptor,
       const ssize_t bytes = read(source.reader, buffer.data(), buffer.size());
       if (bytes > 0) {
         const std::size_t size = static_cast<std::size_t>(bytes);
-        if (log_active && !WriteAll(log_descriptor, buffer.data(), size)) {
-          log_active = false;
-        }
+        log_writer.Write(buffer.data(), size);
         terminal->Write(source.output, buffer.data(), size);
       } else if (bytes == 0 || errno != EINTR) {
         close(source.reader);
@@ -312,8 +372,7 @@ void RunTeeProcess(int stdout_reader, int stderr_reader, int log_descriptor,
       }
     }
   }
-  if (log_active) (void)fsync(log_descriptor);
-  close(log_descriptor);
+  log_writer.Finish();
   terminal->Drain(std::chrono::seconds(1));
 }
 

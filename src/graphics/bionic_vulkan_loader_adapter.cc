@@ -414,7 +414,12 @@ PFN_vkVoidFunction HostDeviceProc(VkDevice device, const char* name) {
              : nullptr;
 }
 
-static std::atomic<uint64_t> g_dispatch_generation{1};
+// Command buffer allocation is the most frequent binding change, while a
+// device's functions only change on device creation or teardown. Separate
+// generations keep one kind of change from invalidating the other hot caches.
+static std::atomic<uint64_t> g_queue_dispatch_generation{1};
+static std::atomic<uint64_t> g_device_dispatch_generation{1};
+static std::atomic<uint64_t> g_command_buffer_dispatch_generation{1};
 
 // Direct-mapped dispatch caches, indexed by handle bits. One entry per kind
 // thrashed when a frame recorded or submitted several command buffers in
@@ -474,8 +479,22 @@ class AdapterCallScope final {
 
 bool AdapterCallInProgress() { return t_adapter_call_depth > 0; }
 
+void InvalidateQueueDispatchCaches() {
+  g_queue_dispatch_generation.fetch_add(1, std::memory_order_release);
+}
+
+void InvalidateDeviceDispatchCaches() {
+  g_device_dispatch_generation.fetch_add(1, std::memory_order_release);
+}
+
+void InvalidateCommandBufferDispatchCaches() {
+  g_command_buffer_dispatch_generation.fetch_add(1, std::memory_order_release);
+}
+
 void InvalidateFastDispatchCaches() {
-  g_dispatch_generation.fetch_add(1, std::memory_order_release);
+  InvalidateQueueDispatchCaches();
+  InvalidateDeviceDispatchCaches();
+  InvalidateCommandBufferDispatchCaches();
 }
 
 static const AdapterState::DeviceDispatch kEmptyDeviceDispatch{};
@@ -484,7 +503,8 @@ const AdapterState::DeviceDispatch& HostDispatchForQueue(VkQueue queue) {
   if (queue == VK_NULL_HANDLE) {
     return kEmptyDeviceDispatch;
   }
-  const uint64_t gen = g_dispatch_generation.load(std::memory_order_acquire);
+  const uint64_t gen =
+      g_queue_dispatch_generation.load(std::memory_order_acquire);
   if (auto* entry = t_queue_cache.Hit(queue, gen)) {
     return entry->dispatch;
   }
@@ -517,7 +537,8 @@ const AdapterState::DeviceDispatch& HostDispatchForDevice(VkDevice device) {
   if (device == VK_NULL_HANDLE) {
     return kEmptyDeviceDispatch;
   }
-  const uint64_t gen = g_dispatch_generation.load(std::memory_order_acquire);
+  const uint64_t gen =
+      g_device_dispatch_generation.load(std::memory_order_acquire);
   if (auto* entry = t_device_cache.Hit(device, gen)) {
     return entry->dispatch;
   }
@@ -543,7 +564,8 @@ const AdapterState::DeviceDispatch& HostDispatchForCommandBuffer(
   if (command_buffer == VK_NULL_HANDLE) {
     return kEmptyDeviceDispatch;
   }
-  const uint64_t gen = g_dispatch_generation.load(std::memory_order_acquire);
+  const uint64_t gen =
+      g_command_buffer_dispatch_generation.load(std::memory_order_acquire);
   if (auto* entry = t_command_buffer_cache.Hit(command_buffer, gen)) {
     return entry->dispatch;
   }
@@ -654,7 +676,7 @@ void RegisterHostQueueBinding(VkDevice device, VkQueue queue) {
   } else {
     state.queue_bindings.push_back({queue, device});
   }
-  InvalidateFastDispatchCaches();
+  InvalidateQueueDispatchCaches();
 }
 
 template <typename Predicate>
@@ -681,7 +703,7 @@ void RegisterHostCommandBuffers(VkDevice device, VkCommandPool command_pool,
     }
     state.command_buffer_bindings[command_buffer] = {device, command_pool};
   }
-  InvalidateFastDispatchCaches();
+  InvalidateCommandBufferDispatchCaches();
 }
 
 void RemoveHostCommandBuffers(VkDevice device, VkCommandPool command_pool,
@@ -701,7 +723,7 @@ void RemoveHostCommandBuffers(VkDevice device, VkCommandPool command_pool,
       state.command_buffer_bindings.erase(binding);
     }
   }
-  InvalidateFastDispatchCaches();
+  InvalidateCommandBufferDispatchCaches();
 }
 
 void RemoveHostCommandPoolBindings(VkDevice device,
@@ -712,7 +734,7 @@ void RemoveHostCommandPoolBindings(VkDevice device,
       &state, [device, command_pool](const auto& binding) {
         return binding.device == device && binding.command_pool == command_pool;
       });
-  InvalidateFastDispatchCaches();
+  InvalidateCommandBufferDispatchCaches();
 }
 
 // Drops dispatch state as the game's instance goes. A library's devices can

@@ -4,6 +4,7 @@
 #include <netdb.h>
 #include <sys/socket.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -34,6 +35,9 @@ bool IsBlockedCrashReportUploadHost(std::string_view host) noexcept;
 int BionicGetAddressInfo(const char* node, const char* service,
                          const BionicAddressInfo* hints,
                          BionicAddressInfo** result) noexcept;
+int BionicGetNameInfo(const sockaddr* address, socklen_t address_length,
+                      char* host, std::size_t host_length, char* service,
+                      std::size_t service_length, int flags) noexcept;
 void BionicFreeAddressInfo(BionicAddressInfo* info) noexcept;
 hostent* BionicGetHostByName(const char* name) noexcept;
 
@@ -47,6 +51,10 @@ int mocktail_bionic_getaddrinfo(
     const mocktail::compat::BionicAddressInfo* hints,
     mocktail::compat::BionicAddressInfo** result);
 void mocktail_bionic_freeaddrinfo(mocktail::compat::BionicAddressInfo* info);
+int mocktail_bionic_getnameinfo(
+    const sockaddr* address, socklen_t address_length, char* host,
+    std::size_t host_length, char* service, std::size_t service_length,
+    int flags);
 hostent* mocktail_bionic_gethostbyname(const char* name);
 
 }  // extern "C"

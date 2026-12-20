@@ -10,6 +10,12 @@ Release notes on GitHub are taken from the matching section here.
 - Vulkan ETC2 emulation releases synchronous decode scratch after an idle spell and on device
   destruction, and forgets per-device buffer, memory, command-buffer, and retired-image state when a
   Vulkan device is destroyed, so recreating a device does not retain stale RAM or handle state.
+- Session logs are written on a background thread, so a slow or stalled disk no longer blocks the
+  game's logging calls.
+- Vulkan dispatch keeps its queue, device, and command-buffer caches valid across unrelated binding
+  changes, and the CPU texture upscaler uses SIMD for its filter work.
+- BC7 texture encoding stops as soon as a block fits exactly.
+- Android `getnameinfo` calls translate Bionic flags and error codes instead of passing them to glibc.
 
 ## [0.6.2] - 2026-12-18
 

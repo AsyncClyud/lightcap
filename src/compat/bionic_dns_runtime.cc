@@ -22,6 +22,11 @@ struct AddressInfoFlag {
   int host;
 };
 
+struct NameInfoFlag {
+  int bionic;
+  int host;
+};
+
 // Bundled Android netdb.h AI_MASK includes only these five flags.
 constexpr std::array<AddressInfoFlag, 5> kAddressInfoFlags = {{
     {0x00000001, AI_PASSIVE},
@@ -54,6 +59,33 @@ int BionicAddressInfoFlags(int host_flags) noexcept {
   for (const AddressInfoFlag& entry : kAddressInfoFlags) {
     if ((host_flags & entry.host) != 0) {
       flags |= entry.bionic;
+    }
+  }
+  return flags;
+}
+
+// Bionic and glibc disagree on every getnameinfo flag except NI_DGRAM.
+constexpr std::array<NameInfoFlag, 5> kNameInfoFlags = {{
+    {0x00000001, NI_NOFQDN},
+    {0x00000002, NI_NUMERICHOST},
+    {0x00000004, NI_NAMEREQD},
+    {0x00000008, NI_NUMERICSERV},
+    {0x00000010, NI_DGRAM},
+}};
+
+constexpr int SupportedBionicNameInfoFlags() noexcept {
+  int flags = 0;
+  for (const NameInfoFlag& entry : kNameInfoFlags) {
+    flags |= entry.bionic;
+  }
+  return flags;
+}
+
+int HostNameInfoFlags(int bionic_flags) noexcept {
+  int flags = 0;
+  for (const NameInfoFlag& entry : kNameInfoFlags) {
+    if ((bionic_flags & entry.bionic) != 0) {
+      flags |= entry.host;
     }
   }
   return flags;
@@ -247,6 +279,22 @@ int BionicGetAddressInfo(const char* node, const char* service,
   return copied ? 0 : kBionicAddressInfoMemory;
 }
 
+int BionicGetNameInfo(const sockaddr* address, socklen_t address_length,
+                      char* host, std::size_t host_length, char* service,
+                      std::size_t service_length, int flags) noexcept {
+  if (address == nullptr) {
+    return kBionicAddressInfoFailure;
+  }
+  if ((flags & ~SupportedBionicNameInfoFlags()) != 0) {
+    return kBionicAddressInfoBadFlags;
+  }
+  const int host_error = ::getnameinfo(
+      address, address_length, host, static_cast<socklen_t>(host_length),
+      service, static_cast<socklen_t>(service_length),
+      HostNameInfoFlags(flags));
+  return BionicAddressInfoError(host_error);
+}
+
 void BionicFreeAddressInfo(BionicAddressInfo* info) noexcept {
   while (info != nullptr) {
     BionicAddressInfo* next = info->ai_next;
@@ -278,6 +326,15 @@ extern "C" int mocktail_bionic_getaddrinfo(
 extern "C" void mocktail_bionic_freeaddrinfo(
     mocktail::compat::BionicAddressInfo* info) {
   mocktail::compat::BionicFreeAddressInfo(info);
+}
+
+extern "C" int mocktail_bionic_getnameinfo(
+    const sockaddr* address, socklen_t address_length, char* host,
+    std::size_t host_length, char* service, std::size_t service_length,
+    int flags) {
+  return mocktail::compat::BionicGetNameInfo(
+      address, address_length, host, host_length, service, service_length,
+      flags);
 }
 
 extern "C" hostent* mocktail_bionic_gethostbyname(const char* name) {
