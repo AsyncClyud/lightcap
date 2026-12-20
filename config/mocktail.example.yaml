@@ -96,6 +96,9 @@ performance:
   # available to Roblox worker pools; `latency` preserves Roblox-managed pool
   # sizes and coalesces midphase work. Supported: auto, latency, throughput.
   physics_worker_mode: throughput
+  # Integer (default: 4): upscale factor for ETC2 textures of 64 px or less,
+  # as 1, 2, 4, or 8. 1 turns it off for textures without an override.
+  small_texture_upscale: 4
   # Integer MiB (default: 0): hard RAM cap for the Mocktail process tree.
   # 0 disables the cap. cgroup v2 also disables swap; other Linux systems use
   # an RSS+swap watchdog. 6144 is a conservative starting point for 32 GiB RAM.

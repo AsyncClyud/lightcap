@@ -9,7 +9,7 @@
 namespace mocktail::graphics {
 namespace {
 
-constexpr const char *kEglExportNames[] = {
+constexpr const char* kEglExportNames[] = {
     "eglBindAPI",
     "eglChooseConfig",
     "eglCreateContext",
@@ -33,7 +33,7 @@ constexpr const char *kEglExportNames[] = {
     "eglTerminate",
 };
 
-std::string CanonicalPath(const std::string &path) {
+std::string CanonicalPath(const std::string& path) {
   char resolved[PATH_MAX + 1] = {};
   if (::realpath(path.c_str(), resolved) == nullptr) {
     return path;
@@ -68,7 +68,7 @@ bool BionicEglBridge::Load() {
   error_.clear();
   library_path_.clear();
 
-  const char *directory_override =
+  const char* directory_override =
       std::getenv("MOCKTAIL_RUNTIME_LIBRARY_DIR");
   const std::string directory =
       directory_override != nullptr && directory_override[0] != '\0'
@@ -81,9 +81,9 @@ bool BionicEglBridge::Load() {
   library_path_ = CanonicalPath(directory + "/libEGL.so");
 
   ::dlerror();
-  void *loaded_handle = ::dlopen(library_path_.c_str(), RTLD_NOW | RTLD_LOCAL);
+  void* loaded_handle = ::dlopen(library_path_.c_str(), RTLD_NOW | RTLD_LOCAL);
   if (loaded_handle == nullptr) {
-    const char *loader_error = ::dlerror();
+    const char* loader_error = ::dlerror();
     error_ = "could not load exact EGL bridge '" + library_path_ + "'";
     if (loader_error != nullptr) {
       error_ += ": ";
@@ -92,17 +92,20 @@ bool BionicEglBridge::Load() {
     return false;
   }
 
-  for (const char *name : kEglExportNames) {
+  const auto fail = [&]() {
+    ::dlclose(loaded_handle);
+    exports_.clear();
+    return false;
+  };
+  for (const char* name : kEglExportNames) {
     ::dlerror();
-    void *address = ::dlsym(loaded_handle, name);
-    const char *loader_error = ::dlerror();
+    void* address = ::dlsym(loaded_handle, name);
+    const char* loader_error = ::dlerror();
     if (address == nullptr || loader_error != nullptr) {
       error_ = "exact EGL bridge is missing export '";
       error_ += name;
       error_ += "'";
-      ::dlclose(loaded_handle);
-      exports_.clear();
-      return false;
+      return fail();
     }
 
     Dl_info origin = {};
@@ -111,9 +114,7 @@ bool BionicEglBridge::Load() {
       error_ = "EGL export '";
       error_ += name;
       error_ += "' did not resolve from the exact Mocktail bridge";
-      ::dlclose(loaded_handle);
-      exports_.clear();
-      return false;
+      return fail();
     }
     exports_.emplace(name, address);
   }

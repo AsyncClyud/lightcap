@@ -6,8 +6,6 @@
 #include "mocktail/graphics/texture_override.h"
 
 #include <algorithm>
-#include <limits>
-
 #include <atomic>
 #include <condition_variable>
 #include <cstdio>
@@ -15,14 +13,15 @@
 #include <cstring>
 #include <deque>
 #include <future>
-#include <map>
 #include <iterator>
+#include <limits>
+#include <map>
 #include <memory>
-#include <optional>
-#include <string>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <shared_mutex>
+#include <string>
 #include <thread>
 #include <unordered_map>
 #include <utility>

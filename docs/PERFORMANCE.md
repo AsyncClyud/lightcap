@@ -165,10 +165,12 @@ PNG: the smaller axis's ratio, rounded down to a power of two, up to 8×. A
 colour texture of that size, not only the one the override replaces, which
 is why larger textures don't take it. The session log names each size once.
 
-`MOCKTAIL_SMALL_TEXTURE_UPSCALE` sets the factor for one run: 1 turns it off
-for textures without an override, and 2, 4 or 8 apply, with other numbers
-rounded down to a power of two. There is no config setting; an old
-`graphics.small_texture_upscale` is ignored.
+`performance.small_texture_upscale` (Small texture upscale in Settings >
+Performance) sets the factor: 1 turns it off for textures without an override,
+and 2, 4 or 8 apply. It defaults to 4 and takes effect at the next launch.
+`MOCKTAIL_SMALL_TEXTURE_UPSCALE` overrides it for one run; any number is
+accepted, clamped to 1..8 and rounded down to a power of two. The retired
+`graphics.small_texture_upscale` key is still ignored.
 
 At startup Lightcap times the card's BC7 encoder on a few textures, minus the
 round trip of an empty submit, in both its full and fast modes. An RTX 4090

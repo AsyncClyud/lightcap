@@ -190,16 +190,8 @@ struct GlesTextOverlayCompositor::Impl {
 
   explicit Impl(GlesTextOverlaySource input) : source(input) {}
   ~Impl() {
-    if (context != nullptr && SDL_GL_GetCurrentContext() == context) {
-      for (Layer &layer : layers) {
-        if (layer.texture != 0)
-          gl.DeleteTextures(1, &layer.texture);
-      }
-      if (vertex_array != 0)
-        gl.DeleteVertexArrays(1, &vertex_array);
-      if (program != 0)
-        gl.DeleteProgram(program);
-    }
+    if (context != nullptr && SDL_GL_GetCurrentContext() == context)
+      ReleaseResources();
   }
 
   void ReleaseLayer(Layer &layer) {
@@ -211,6 +203,18 @@ struct GlesTextOverlayCompositor::Impl {
   void ReleaseAllLayers() {
     for (Layer &layer : layers)
       ReleaseLayer(layer);
+  }
+
+  void ReleaseResources() {
+    ReleaseAllLayers();
+    if (vertex_array != 0) {
+      gl.DeleteVertexArrays(1, &vertex_array);
+      vertex_array = 0;
+    }
+    if (program != 0) {
+      gl.DeleteProgram(program);
+      program = 0;
+    }
   }
 
   void ReleaseAllLayersIfCurrent() {
@@ -288,13 +292,18 @@ void main() { color = texture(image, uv); }
       char log[1024] = "unable to create the GLES text program";
       if (program != 0)
         gl.GetProgramInfoLog(program, sizeof(log), nullptr, log);
+      ReleaseResources();
       return Fail(log);
     }
     bounds_location = gl.GetUniformLocation(program, "bounds");
     image_location = gl.GetUniformLocation(program, "image");
     gl.GenVertexArrays(1, &vertex_array);
     gl.GetIntegerv(GL_MAX_TEXTURE_SIZE, &max_texture_size);
-    return vertex_array != 0 && bounds_location >= 0 && image_location >= 0;
+    if (vertex_array == 0 || bounds_location < 0 || image_location < 0) {
+      ReleaseResources();
+      return false;
+    }
+    return true;
   }
 
   bool Upload(Layer &layer, const MocktailTextOverlayFrameInfo &frame) {

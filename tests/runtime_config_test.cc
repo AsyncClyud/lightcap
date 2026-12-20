@@ -54,6 +54,7 @@ TEST(RuntimeConfigTest, UsesSupportedDefaults) {
   EXPECT_EQ(config.performance().physics_worker_mode,
             PhysicsWorkerMode::kThroughput);
   EXPECT_TRUE(config.performance().physics_worker_mode_valid);
+  EXPECT_EQ(config.performance().small_texture_upscale, 4U);
   EXPECT_EQ(config.audio_output_device(), "default");
   EXPECT_TRUE(config.audio_output_device_valid());
   EXPECT_EQ(config.audio_input_device(), "default");
@@ -104,6 +105,7 @@ TEST(RuntimeConfigTest, ReadsTypedRuntimeValues) {
       {"MOCKTAIL_MEMORY_LIMIT_MB", "6144"},
       {"MOCKTAIL_GAMEMODE", "off"},
       {"MOCKTAIL_PHYSICS_WORKER_MODE", "latency"},
+      {"MOCKTAIL_SMALL_TEXTURE_UPSCALE", "8"},
       {"MOCKTAIL_AUDIO_OUTPUT_DEVICE", "USB Headset"},
       {"MOCKTAIL_AUDIO_INPUT_DEVICE", "id:42"},
       {"MOCKTAIL_HTTP_PROXY_HOST", "proxy.example.test"},
@@ -146,6 +148,7 @@ TEST(RuntimeConfigTest, ReadsTypedRuntimeValues) {
   EXPECT_TRUE(config.performance().game_mode_valid);
   EXPECT_EQ(config.performance().physics_worker_mode,
             PhysicsWorkerMode::kLatency);
+  EXPECT_EQ(config.performance().small_texture_upscale, 8U);
   EXPECT_EQ(config.audio_output_device(), "USB Headset");
   EXPECT_TRUE(config.audio_output_device_valid());
   EXPECT_EQ(config.audio_input_device(), "id:42");
@@ -169,6 +172,28 @@ TEST(RuntimeConfigTest, ReadsTypedRuntimeValues) {
   EXPECT_EQ(config.discord_rpc().images.small, "linux");
   EXPECT_EQ(config.discord_rpc().images.small_text, "On Linux");
   EXPECT_TRUE(config.discord_rpc_valid());
+}
+
+TEST(RuntimeConfigTest, NormalizesSmallTextureUpscaleFromEnvironment) {
+  const auto upscale = [](std::string value) {
+    return RuntimeConfig::FromEnvironment(
+               MapEnvironment({{"MOCKTAIL_SMALL_TEXTURE_UPSCALE",
+                                std::move(value)}}))
+        .performance()
+        .small_texture_upscale;
+  };
+  EXPECT_EQ(upscale(""), 4U);
+  EXPECT_EQ(upscale("auto"), 4U);
+  EXPECT_EQ(upscale("-1"), 4U);
+  EXPECT_EQ(upscale("0"), 1U);
+  EXPECT_EQ(upscale("1"), 1U);
+  EXPECT_EQ(upscale("2"), 2U);
+  EXPECT_EQ(upscale("3"), 2U);
+  EXPECT_EQ(upscale("4"), 4U);
+  EXPECT_EQ(upscale("7"), 4U);
+  EXPECT_EQ(upscale("8"), 8U);
+  EXPECT_EQ(upscale("9"), 8U);
+  EXPECT_EQ(upscale("2x"), 2U);
 }
 
 TEST(RuntimeConfigTest, BuildsBracketedIpv6ProxyUrl) {

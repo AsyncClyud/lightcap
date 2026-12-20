@@ -34,6 +34,7 @@ struct PerformancePolicy {
   bool game_mode_valid = true;
   PhysicsWorkerMode physics_worker_mode = PhysicsWorkerMode::kAuto;
   bool physics_worker_mode_valid = true;
+  std::uint32_t small_texture_upscale = 4;
 
   bool memory_limit_enabled() const {
     return memory_limit_valid && memory_limit_mb != 0;
@@ -46,7 +47,17 @@ struct PerformancePolicy {
 PerformancePolicy ParsePerformancePolicy(
     std::string_view multithreaded_rendering,
     std::string_view memory_limit_mb = "0", std::string_view game_mode = "auto",
-    std::string_view physics_worker_mode = "auto");
+    std::string_view physics_worker_mode = "auto",
+    std::string_view small_texture_upscale = "4");
+
+// Parses a power-of-two texture upscale factor (1, 2, 4, or 8).
+bool ParseSmallTextureUpscale(std::string_view value,
+                              std::uint32_t* upscale);
+
+// Mirrors the graphics engine's MOCKTAIL_SMALL_TEXTURE_UPSCALE semantics:
+// non-numeric defaults to 4, values clamp to 1..8, then round down to a power
+// of two. Empty is treated as the default.
+std::uint32_t SmallTextureUpscaleFromEnvironment(std::string_view value);
 
 // Respects CPU affinity and falls back to the available logical count.
 int DetectAvailablePhysicalCoreCount();

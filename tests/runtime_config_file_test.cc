@@ -108,6 +108,7 @@ TEST(RuntimeConfigBootstrapTest, CreatesCompletePrivateFirstRunFile) {
   EXPECT_EQ(loaded.config.performance().game_mode, GameModePolicy::kAuto);
   EXPECT_EQ(loaded.config.performance().physics_worker_mode,
             PhysicsWorkerMode::kThroughput);
+  EXPECT_EQ(loaded.config.performance().small_texture_upscale, 4U);
   EXPECT_EQ(loaded.config.audio_output_device(), "default");
   EXPECT_EQ(loaded.config.audio_input_device(), "default");
   EXPECT_FALSE(loaded.config.input_capabilities().touch_enabled);
@@ -146,6 +147,9 @@ TEST(RuntimeConfigBootstrapTest,
            "serial.\n  multithreaded_rendering: false",
            "# sizes and coalesces midphase work. Supported: auto, latency, "
            "throughput.\n  physics_worker_mode: throughput",
+           "# Integer (default: 4): upscale factor for ETC2 textures of 64 px "
+           "or less,\n  # as 1, 2, 4, or 8. 1 turns it off for textures "
+           "without an override.\n  small_texture_upscale: 4",
            "# Integer MiB (default: 0): hard RAM cap for the Mocktail process "
            "tree.\n  # 0 disables the cap.",
            "# String (default: auto): request Feral GameMode when its host "
@@ -1650,10 +1654,10 @@ graphics:
             std::string::npos);
 }
 
-// The setting is retired: an old config still loads, and the upscale stays
-// at the engine's default.
+// The old graphics key is retired: it still loads, but the upscale comes
+// from the default or the new performance key.
 TEST(RuntimeConfigFileTest, IgnoresTheRetiredSmallTextureUpscale) {
-  for (const char* saved : {"1", "2", "4", "adaptive", "auto"}) {
+  for (const char* saved : {"1", "2", "4", "8", "adaptive", "auto"}) {
     SCOPED_TRACE(saved);
     unsetenv("MOCKTAIL_SMALL_TEXTURE_UPSCALE");
     TemporaryDirectory temporary;
@@ -1663,11 +1667,56 @@ TEST(RuntimeConfigFileTest, IgnoresTheRetiredSmallTextureUpscale) {
     const RuntimeConfigLoadResult loaded =
         LoadRuntimeConfig(MapEnvironment(), file);
     ASSERT_TRUE(loaded) << loaded.error;
+    EXPECT_EQ(loaded.config.performance().small_texture_upscale, 4U);
     std::string error;
     ASSERT_TRUE(ExportRuntimeConfigEnvironment(loaded.config, &error))
         << error;
-    EXPECT_EQ(getenv("MOCKTAIL_SMALL_TEXTURE_UPSCALE"), nullptr);
+    ASSERT_NE(getenv("MOCKTAIL_SMALL_TEXTURE_UPSCALE"), nullptr);
+    EXPECT_STREQ(getenv("MOCKTAIL_SMALL_TEXTURE_UPSCALE"), "4");
   }
+  unsetenv("MOCKTAIL_SMALL_TEXTURE_UPSCALE");
+}
+
+TEST(RuntimeConfigFileTest, ValidatesAndExportsSmallTextureUpscale) {
+  TemporaryDirectory temporary;
+  const std::pair<const char*, std::uint32_t> valid[] = {
+      {"1", 1}, {"2", 2}, {"4", 4}, {"8", 8}};
+  for (const auto& [value, expected] : valid) {
+    SCOPED_TRACE(value);
+    const std::filesystem::path file = temporary.Write(
+        std::string("version: 1\nperformance:\n  small_texture_upscale: ") +
+        value + "\n");
+    const RuntimeConfigLoadResult loaded =
+        LoadRuntimeConfig(MapEnvironment(), file);
+    ASSERT_TRUE(loaded) << loaded.error;
+    EXPECT_EQ(loaded.config.performance().small_texture_upscale, expected);
+    std::string error;
+    ASSERT_TRUE(ExportRuntimeConfigEnvironment(loaded.config, &error))
+        << error;
+    ASSERT_NE(getenv("MOCKTAIL_SMALL_TEXTURE_UPSCALE"), nullptr);
+    EXPECT_STREQ(getenv("MOCKTAIL_SMALL_TEXTURE_UPSCALE"), value);
+  }
+  unsetenv("MOCKTAIL_SMALL_TEXTURE_UPSCALE");
+
+  for (const char* value : {"0", "3", "9", "adaptive", "auto"}) {
+    SCOPED_TRACE(value);
+    const std::filesystem::path file = temporary.Write(
+        std::string("version: 1\nperformance:\n  small_texture_upscale: ") +
+        value + "\n");
+    const RuntimeConfigLoadResult loaded =
+        LoadRuntimeConfig(MapEnvironment(), file);
+    EXPECT_FALSE(Clean(loaded));
+    EXPECT_NE(Why(loaded).find("performance.small_texture_upscale"),
+              std::string::npos);
+  }
+
+  const RuntimeConfig normalized = RuntimeConfig::FromEnvironment(
+      MapEnvironment({{"MOCKTAIL_SMALL_TEXTURE_UPSCALE", "3"}}));
+  EXPECT_EQ(normalized.performance().small_texture_upscale, 2U);
+  std::string error;
+  ASSERT_TRUE(ExportRuntimeConfigEnvironment(normalized, &error)) << error;
+  EXPECT_STREQ(getenv("MOCKTAIL_SMALL_TEXTURE_UPSCALE"), "2");
+  unsetenv("MOCKTAIL_SMALL_TEXTURE_UPSCALE");
 }
 
 TEST(RuntimeConfigFileTest, RejectsNonBooleanTextureCompression) {

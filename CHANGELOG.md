@@ -5,6 +5,12 @@ Release notes on GitHub are taken from the matching section here.
 
 ## [Unreleased]
 
+### Added
+
+- Settings > Performance has Small texture upscale (`performance.small_texture_upscale`), choosing
+  1× (off), 2×, 4× or 8× for textures of 64 px or less. It defaults to 4×, requires a restart, and
+  `MOCKTAIL_SMALL_TEXTURE_UPSCALE` still overrides it for one run.
+
 ### Changed
 
 - Vulkan ETC2 emulation releases synchronous decode scratch after an idle spell and on device

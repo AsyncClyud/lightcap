@@ -174,6 +174,7 @@ TEST_F(SettingsModelTest, EveryConfigKeyHasARow) {
            "performance.multithreaded_rendering",
            "performance.physics_worker_mode", "performance.memory_limit_mb",
            "performance.gamemode", "performance.mangohud",
+           "performance.small_texture_upscale",
            "audio.output_device", "audio.input_device",
            "window.width", "window.height", "window.title", "window.high_dpi",
            "input.raw_mouse", "input.system_cursor", "input.hardware_cursor",
@@ -1377,6 +1378,27 @@ TEST_F(SettingsModelTest, ProxyTypeAndLoginNeedAFixedProxy) {
   loaded = LoadFile();
   ASSERT_TRUE(loaded) << loaded.error;
   EXPECT_FALSE(loaded.config.network_proxy().has_value());
+}
+
+TEST_F(SettingsModelTest, SmallTextureUpscaleOffersPowerOfTwoFactors) {
+  const Setting& upscale = Find("performance.small_texture_upscale");
+  EXPECT_EQ(upscale.kind, SettingKind::kChoice);
+  EXPECT_EQ(upscale.default_value, "4");
+  EXPECT_FALSE(upscale.live);
+  ASSERT_EQ(upscale.choices.size(), 4U);
+  EXPECT_EQ(upscale.choices[0].value, "1");
+  EXPECT_EQ(upscale.choices[0].label, "1× (off)");
+  EXPECT_EQ(upscale.choices[1].value, "2");
+  EXPECT_EQ(upscale.choices[2].value, "4");
+  EXPECT_EQ(upscale.choices[3].value, "8");
+
+  SettingsDocument document(file_);
+  std::string error;
+  ASSERT_TRUE(document.Load(&error)) << error;
+  ASSERT_TRUE(document.Set(upscale.key, "8", &error)) << error;
+  const runtime::RuntimeConfigLoadResult loaded = LoadFile();
+  ASSERT_TRUE(loaded) << loaded.error;
+  EXPECT_EQ(loaded.config.performance().small_texture_upscale, 8U);
 }
 
 TEST_F(SettingsModelTest, NumberRowsKeepToTheRangeTheLoaderAccepts) {

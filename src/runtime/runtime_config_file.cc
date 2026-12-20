@@ -196,6 +196,7 @@ bool ValidateAndMap(const ValueMap& yaml, ValueMap* environment,
       "performance.memory_limit_mb",
       "performance.gamemode",
       "performance.mangohud",
+      "performance.small_texture_upscale",
       "audio.output_device",
       "audio.input_device",
        "window.width",
@@ -493,6 +494,16 @@ bool ValidateAndMap(const ValueMap& yaml, ValueMap* environment,
       return false;
     }
     (*environment)["MANGOHUD"] = parsed ? "1" : "0";
+  }
+  if (const auto upscale = value("performance.small_texture_upscale");
+      upscale.has_value()) {
+    std::uint32_t parsed = 0;
+    if (!ParseSmallTextureUpscale(*upscale, &parsed)) {
+      *error = "performance.small_texture_upscale must be 1, 2, 4, or 8";
+      return false;
+    }
+    (*environment)["MOCKTAIL_SMALL_TEXTURE_UPSCALE"] =
+        std::to_string(parsed);
   }
   if (const auto output_device = value("audio.output_device");
       output_device.has_value()) {
@@ -1270,6 +1281,9 @@ bool ExportRuntimeConfigEnvironment(const RuntimeConfig& config,
       SetEnvironmentValue("MOCKTAIL_GAMEMODE",
                           GameModePolicyName(config.performance().game_mode),
                           error) &&
+      SetEnvironmentValue(
+          "MOCKTAIL_SMALL_TEXTURE_UPSCALE",
+          std::to_string(config.performance().small_texture_upscale), error) &&
       SetEnvironmentValue("MOCKTAIL_AUDIO_OUTPUT_DEVICE",
                           config.audio_output_device(), error) &&
       SetEnvironmentValue("MOCKTAIL_AUDIO_INPUT_DEVICE",

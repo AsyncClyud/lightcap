@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstdlib>
 #include <fstream>
 #include <limits>
 #include <nlohmann/json.hpp>
@@ -105,15 +106,53 @@ int CalculateThroughputWorkerCount(int available_physical_cores) {
   return std::max(1, available_physical_cores);
 }
 
+bool ParseSmallTextureUpscale(std::string_view value,
+                              std::uint32_t* upscale) {
+  if (upscale == nullptr) {
+    return false;
+  }
+  if (value != "1" && value != "2" && value != "4" && value != "8") {
+    return false;
+  }
+  *upscale = static_cast<std::uint32_t>(value.front() - '0');
+  return true;
+}
+
+std::uint32_t SmallTextureUpscaleFromEnvironment(std::string_view value) {
+  if (value.empty() || value.front() < '0' || value.front() > '9') {
+    return 4;
+  }
+  const std::string text(value);
+  const long parsed = std::strtol(text.c_str(), nullptr, 10);
+  if (parsed < 1) {
+    return 1;
+  }
+  const std::uint32_t clamped =
+      parsed > 8 ? 8 : static_cast<std::uint32_t>(parsed);
+  if (clamped >= 8) {
+    return 8;
+  }
+  if (clamped >= 4) {
+    return 4;
+  }
+  if (clamped >= 2) {
+    return 2;
+  }
+  return 1;
+}
+
 PerformancePolicy ParsePerformancePolicy(
     std::string_view multithreaded_rendering, std::string_view memory_limit_mb,
-    std::string_view game_mode, std::string_view physics_worker_mode) {
+    std::string_view game_mode, std::string_view physics_worker_mode,
+    std::string_view small_texture_upscale) {
   PerformancePolicy policy;
   policy.multithreaded_rendering = multithreaded_rendering == "1" ||
                                    multithreaded_rendering == "true" ||
                                    multithreaded_rendering == "on";
   policy.physics_worker_mode_valid =
       ParsePhysicsWorkerMode(physics_worker_mode, &policy.physics_worker_mode);
+  policy.small_texture_upscale =
+      SmallTextureUpscaleFromEnvironment(small_texture_upscale);
   if (policy.multithreaded_rendering ||
       policy.physics_worker_mode == PhysicsWorkerMode::kThroughput) {
     policy.physical_core_count = DetectAvailablePhysicalCoreCount();
