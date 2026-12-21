@@ -106,6 +106,44 @@ int CalculateThroughputWorkerCount(int available_physical_cores) {
   return std::max(1, available_physical_cores);
 }
 
+bool ParseEnginePumpRestSetting(std::string_view value,
+                                EnginePumpRestSetting* setting) {
+  if (setting == nullptr) {
+    return false;
+  }
+  if (value.empty() || value == "auto") {
+    *setting = EnginePumpRestSetting::kAuto;
+    return true;
+  }
+  if (value == "sleep") {
+    *setting = EnginePumpRestSetting::kSleep;
+    return true;
+  }
+  if (value == "tpause") {
+    *setting = EnginePumpRestSetting::kTpause;
+    return true;
+  }
+  if (value == "spin") {
+    *setting = EnginePumpRestSetting::kSpin;
+    return true;
+  }
+  return false;
+}
+
+std::string_view EnginePumpRestSettingName(EnginePumpRestSetting setting) {
+  switch (setting) {
+    case EnginePumpRestSetting::kAuto:
+      return "auto";
+    case EnginePumpRestSetting::kSleep:
+      return "sleep";
+    case EnginePumpRestSetting::kTpause:
+      return "tpause";
+    case EnginePumpRestSetting::kSpin:
+      return "spin";
+  }
+  return "auto";
+}
+
 bool ParseSmallTextureUpscale(std::string_view value,
                               std::uint32_t* upscale) {
   if (upscale == nullptr) {
@@ -144,7 +182,9 @@ std::uint32_t SmallTextureUpscaleFromEnvironment(std::string_view value) {
 PerformancePolicy ParsePerformancePolicy(
     std::string_view multithreaded_rendering, std::string_view memory_limit_mb,
     std::string_view game_mode, std::string_view physics_worker_mode,
-    std::string_view small_texture_upscale) {
+    std::string_view small_texture_upscale,
+    std::string_view engine_pump_rest, std::string_view etc2_gpu_decode,
+    std::string_view luau_codegen_menu_switch) {
   PerformancePolicy policy;
   policy.multithreaded_rendering = multithreaded_rendering == "1" ||
                                    multithreaded_rendering == "true" ||
@@ -153,6 +193,14 @@ PerformancePolicy ParsePerformancePolicy(
       ParsePhysicsWorkerMode(physics_worker_mode, &policy.physics_worker_mode);
   policy.small_texture_upscale =
       SmallTextureUpscaleFromEnvironment(small_texture_upscale);
+  if (!ParseEnginePumpRestSetting(engine_pump_rest, &policy.engine_pump_rest)) {
+    policy.engine_pump_rest = EnginePumpRestSetting::kAuto;
+  }
+  policy.etc2_gpu_decode = etc2_gpu_decode != "0";
+  policy.luau_codegen_menu_switch =
+      !luau_codegen_menu_switch.empty() && luau_codegen_menu_switch != "0" &&
+      luau_codegen_menu_switch != "false" &&
+      luau_codegen_menu_switch != "off";
   if (policy.multithreaded_rendering ||
       policy.physics_worker_mode == PhysicsWorkerMode::kThroughput) {
     policy.physical_core_count = DetectAvailablePhysicalCoreCount();

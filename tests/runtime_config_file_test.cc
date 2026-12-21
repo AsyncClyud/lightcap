@@ -109,6 +109,10 @@ TEST(RuntimeConfigBootstrapTest, CreatesCompletePrivateFirstRunFile) {
   EXPECT_EQ(loaded.config.performance().physics_worker_mode,
             PhysicsWorkerMode::kThroughput);
   EXPECT_EQ(loaded.config.performance().small_texture_upscale, 4U);
+  EXPECT_EQ(loaded.config.performance().engine_pump_rest,
+            EnginePumpRestSetting::kAuto);
+  EXPECT_TRUE(loaded.config.performance().etc2_gpu_decode);
+  EXPECT_TRUE(loaded.config.performance().luau_codegen_menu_switch);
   EXPECT_EQ(loaded.config.audio_output_device(), "default");
   EXPECT_EQ(loaded.config.audio_input_device(), "default");
   EXPECT_FALSE(loaded.config.input_capabilities().touch_enabled);
@@ -150,6 +154,19 @@ TEST(RuntimeConfigBootstrapTest,
            "# Integer (default: 4): upscale factor for ETC2 textures of 64 px "
            "or less,\n  # as 1, 2, 4, or 8. 1 turns it off for textures "
            "without an override.\n  small_texture_upscale: 4",
+           "# String (default: auto): how the main thread rests between "
+           "engine updates:\n  # auto, sleep, tpause, or spin. auto sleeps "
+           "under a performance governor and\n  # uses tpause or spin "
+           "otherwise. Requires a restart.\n  engine_pump_rest: auto",
+           "# Boolean (default: true): decode ETC2 textures on the graphics "
+           "card instead\n  # of the CPU. Turn off to keep decoding on the "
+           "CPU. Requires a restart.\n  etc2_gpu_decode: true",
+           "# Boolean (default: true): keep native Luau codegen on in menus "
+           "and off in\n  # games. Off leaves Roblox's own fast flag alone. "
+           "Requires a restart.\n  luau_codegen_menu_switch: true",
+           "# String (default: en): language of the launcher and its "
+           "settings: en\n  # (English), de (Deutsch), or ru (Русский).\n"
+           "  # language: en",
            "# Integer MiB (default: 0): hard RAM cap for the Mocktail process "
            "tree.\n  # 0 disables the cap.",
            "# String (default: auto): request Feral GameMode when its host "
@@ -700,6 +717,9 @@ performance:
   physics_worker_mode: latency
   memory_limit_mb: 6144
   gamemode: off
+  engine_pump_rest: tpause
+  etc2_gpu_decode: false
+  luau_codegen_menu_switch: false
 audio:
   output_device: Built-in Audio Analog Stereo
 window:
@@ -754,6 +774,10 @@ updates:
   EXPECT_GT(loaded.config.performance().physical_core_count, 0);
   EXPECT_EQ(loaded.config.performance().memory_limit_mb, 6144U);
   EXPECT_EQ(loaded.config.performance().game_mode, GameModePolicy::kOff);
+  EXPECT_EQ(loaded.config.performance().engine_pump_rest,
+            EnginePumpRestSetting::kTpause);
+  EXPECT_FALSE(loaded.config.performance().etc2_gpu_decode);
+  EXPECT_FALSE(loaded.config.performance().luau_codegen_menu_switch);
   EXPECT_EQ(loaded.config.audio_output_device(),
             "Built-in Audio Analog Stereo");
   EXPECT_EQ(loaded.config.window().width, 1920);
@@ -1893,6 +1917,76 @@ TEST(RuntimeConfigFileTest, FleasionCanClearTheRobloxCacheOnLaunch) {
   file = temporary.Write("integrations:\n  fleasion:\n    enabled: true\n"
                          "    clear_cache_on_launch: sometimes\n");
   EXPECT_FALSE(Clean(LoadRuntimeConfig(MapEnvironment(), file)));
+}
+
+TEST(RuntimeConfigFileTest, ValidatesAndExportsPerformanceToggles) {
+  TemporaryDirectory temporary;
+  for (const char* value : {"auto", "sleep", "tpause", "spin"}) {
+    SCOPED_TRACE(value);
+    const auto file = temporary.Write(
+        std::string("version: 1\nperformance:\n  engine_pump_rest: ") + value +
+        "\n");
+    const auto loaded = LoadRuntimeConfig(MapEnvironment(), file);
+    ASSERT_TRUE(loaded) << loaded.error;
+    std::string error;
+    ASSERT_TRUE(ExportRuntimeConfigEnvironment(loaded.config, &error))
+        << error;
+    ASSERT_NE(getenv("MOCKTAIL_ENGINE_PUMP_REST"), nullptr);
+    EXPECT_STREQ(getenv("MOCKTAIL_ENGINE_PUMP_REST"), value);
+  }
+  unsetenv("MOCKTAIL_ENGINE_PUMP_REST");
+
+  const auto invalid_pump = temporary.Write(
+      "version: 1\nperformance:\n  engine_pump_rest: busy\n");
+  const auto rejected_pump =
+      LoadRuntimeConfig(MapEnvironment(), invalid_pump);
+  EXPECT_FALSE(Clean(rejected_pump));
+  EXPECT_NE(Why(rejected_pump).find("performance.engine_pump_rest"),
+            std::string::npos);
+
+  const auto file = temporary.Write(R"yaml(
+version: 1
+performance:
+  etc2_gpu_decode: false
+  luau_codegen_menu_switch: false
+)yaml");
+  const auto loaded = LoadRuntimeConfig(MapEnvironment(), file);
+  ASSERT_TRUE(loaded) << loaded.error;
+  EXPECT_FALSE(loaded.config.performance().etc2_gpu_decode);
+  EXPECT_FALSE(loaded.config.performance().luau_codegen_menu_switch);
+  std::string error;
+  ASSERT_TRUE(ExportRuntimeConfigEnvironment(loaded.config, &error)) << error;
+  EXPECT_STREQ(getenv("MOCKTAIL_ETC2_GPU_DECODE"), "0");
+  EXPECT_STREQ(getenv("MOCKTAIL_LUAU_CODEGEN_MENU_SWITCH"), "0");
+  unsetenv("MOCKTAIL_ETC2_GPU_DECODE");
+  unsetenv("MOCKTAIL_LUAU_CODEGEN_MENU_SWITCH");
+
+  const auto invalid_toggle = temporary.Write(R"yaml(
+version: 1
+performance:
+  etc2_gpu_decode: maybe
+)yaml");
+  const auto rejected_toggle =
+      LoadRuntimeConfig(MapEnvironment(), invalid_toggle);
+  EXPECT_FALSE(Clean(rejected_toggle));
+  EXPECT_NE(Why(rejected_toggle).find("performance.etc2_gpu_decode"),
+            std::string::npos);
+}
+
+TEST(RuntimeConfigFileTest, ValidatesLauncherLanguage) {
+  TemporaryDirectory temporary;
+  for (const char* value : {"en", "de", "ru"}) {
+    SCOPED_TRACE(value);
+    const auto file = temporary.Write(
+        std::string("version: 1\nlauncher:\n  language: ") + value + "\n");
+    const auto loaded = LoadRuntimeConfig(MapEnvironment(), file);
+    ASSERT_TRUE(loaded) << loaded.error;
+  }
+  const auto invalid =
+      temporary.Write("version: 1\nlauncher:\n  language: fr\n");
+  const auto rejected = LoadRuntimeConfig(MapEnvironment(), invalid);
+  EXPECT_FALSE(Clean(rejected));
+  EXPECT_NE(Why(rejected).find("launcher.language"), std::string::npos);
 }
 
 }  // namespace

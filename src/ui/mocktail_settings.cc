@@ -46,6 +46,7 @@
 #include "accessible_rows.h"
 #include "fflag_editor.h"
 #include "launcher_pages.h"
+#include "ui/launcher_language.h"
 #include "ui/launcher_model.h"
 #include "plugins_page.h"
 #include "icon_names.h"
@@ -227,7 +228,9 @@ struct SettingsWindow {
   guint game_timer = 0;
 };
 
-std::string Text(std::string_view text) { return std::string(text); }
+std::string Text(std::string_view text) {
+  return std::string(lightcap::ui::TranslateLauncherText(text));
+}
 
 bool HideDescendant(GtkWidget* parent, const char* name) {
   for (GtkWidget* child = gtk_widget_get_first_child(parent); child != nullptr;
@@ -3152,8 +3155,9 @@ void SetSidebarHeader(GtkListBoxRow* row, GtkListBoxRow* before,
     gtk_list_box_row_set_header(row, nullptr);
     return;
   }
-  char* upper = g_utf8_strup(page.section.data(),
-                             static_cast<gssize>(page.section.size()));
+  const std::string section = Text(page.section);
+  char* upper =
+      g_utf8_strup(section.data(), static_cast<gssize>(section.size()));
   GtkWidget* label = gtk_label_new(upper);
   g_free(upper);
   gtk_label_set_xalign(GTK_LABEL(label), 0);
@@ -3171,7 +3175,8 @@ void OnPageSelected(GtkListBox*, GtkListBoxRow* row, gpointer user_data) {
     return;
   }
   const SidebarEntry& page = PageOf(*window, row);
-  gtk_stack_set_visible_child_name(window->stack, Text(page.name).c_str());
+  gtk_stack_set_visible_child_name(window->stack,
+                                   std::string(page.name).c_str());
   adw_navigation_page_set_title(window->content_page,
                                 Text(page.title).c_str());
 }
@@ -3850,7 +3855,7 @@ GtkWidget* BuildPages(SettingsWindow* window) {
       gtk_box_append(GTK_BOX(groups), BuildAboutGroup(window));
     }
     gtk_stack_add_named(GTK_STACK(stack), page_widget,
-                        Text(page.name).c_str());
+                        std::string(page.name).c_str());
   }
   return stack;
 }
@@ -4041,6 +4046,10 @@ void OnActivate(GtkApplication* application, gpointer user_data) {
   std::string error;
   const bool loaded = window->document.Load(&error);
   if (loaded) {
+    lightcap::ui::SetLauncherLanguageFromValue(
+        lightcap::ui::LauncherLanguageInUse(
+            window->document.Value(lightcap::ui::kLauncherLanguageKey),
+            std::getenv(lightcap::ui::kLauncherLanguageVariable)));
     FindAudioDevices(window);
     content = BuildSplitView(window, ADW_APPLICATION_WINDOW(window_widget));
     RefreshRows(window);

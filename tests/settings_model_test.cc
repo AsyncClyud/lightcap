@@ -175,6 +175,8 @@ TEST_F(SettingsModelTest, EveryConfigKeyHasARow) {
            "performance.physics_worker_mode", "performance.memory_limit_mb",
            "performance.gamemode", "performance.mangohud",
            "performance.small_texture_upscale",
+           "performance.engine_pump_rest", "performance.etc2_gpu_decode",
+           "performance.luau_codegen_menu_switch",
            "audio.output_device", "audio.input_device",
            "window.width", "window.height", "window.title", "window.high_dpi",
            "input.raw_mouse", "input.system_cursor", "input.hardware_cursor",
@@ -182,6 +184,7 @@ TEST_F(SettingsModelTest, EveryConfigKeyHasARow) {
            "launcher.open_game_directly", "launcher.home_background",
            "launcher.home_background_image", "launcher.window_opacity",
            "launcher.background_color", "launcher.font",
+           "launcher.language",
            "overlay.location", "overlay.location_offset", "overlay.fps",
            "overlay.ping", "overlay.position",
            "network.use_system_proxy", "network.proxy_scheme",
@@ -1399,6 +1402,42 @@ TEST_F(SettingsModelTest, SmallTextureUpscaleOffersPowerOfTwoFactors) {
   const runtime::RuntimeConfigLoadResult loaded = LoadFile();
   ASSERT_TRUE(loaded) << loaded.error;
   EXPECT_EQ(loaded.config.performance().small_texture_upscale, 8U);
+}
+
+TEST_F(SettingsModelTest, PerformanceRowsForEnginePumpAndCpuToggles) {
+  const Setting& pump = Find("performance.engine_pump_rest");
+  EXPECT_EQ(pump.kind, SettingKind::kChoice);
+  EXPECT_EQ(pump.default_value, "auto");
+  ASSERT_EQ(pump.choices.size(), 4U);
+  EXPECT_EQ(pump.choices[0].value, "auto");
+  EXPECT_EQ(pump.choices[1].value, "sleep");
+  EXPECT_EQ(pump.choices[2].value, "tpause");
+  EXPECT_EQ(pump.choices[3].value, "spin");
+
+  const Setting& etc2 = Find("performance.etc2_gpu_decode");
+  EXPECT_EQ(etc2.kind, SettingKind::kToggle);
+  EXPECT_EQ(etc2.default_value, "true");
+  const Setting& luau = Find("performance.luau_codegen_menu_switch");
+  EXPECT_EQ(luau.kind, SettingKind::kToggle);
+  EXPECT_EQ(luau.default_value, "true");
+}
+
+TEST_F(SettingsModelTest, LanguageRowOffersEnglishGermanAndRussian) {
+  const Setting& language = Find("launcher.language");
+  EXPECT_EQ(language.kind, SettingKind::kChoice);
+  EXPECT_EQ(language.default_value, "en");
+  ASSERT_EQ(language.choices.size(), 3U);
+  EXPECT_EQ(language.choices[0].value, "en");
+  EXPECT_EQ(language.choices[0].label, "English");
+  EXPECT_EQ(language.choices[1].value, "de");
+  EXPECT_EQ(language.choices[1].label, "Deutsch");
+  EXPECT_EQ(language.choices[2].value, "ru");
+  EXPECT_EQ(language.choices[2].label, "Русский");
+  SettingsDocument document(file_);
+  std::string error;
+  ASSERT_TRUE(document.Load(&error)) << error;
+  ASSERT_TRUE(document.Set(language.key, "de", &error)) << error;
+  EXPECT_EQ(document.Value(language.key), "de");
 }
 
 TEST_F(SettingsModelTest, NumberRowsKeepToTheRangeTheLoaderAccepts) {

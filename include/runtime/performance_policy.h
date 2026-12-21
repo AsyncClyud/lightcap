@@ -19,6 +19,17 @@ enum class PhysicsWorkerMode {
   kThroughput,
 };
 
+enum class EnginePumpRestSetting {
+  kAuto,
+  kSleep,
+  kTpause,
+  kSpin,
+};
+
+bool ParseEnginePumpRestSetting(std::string_view value,
+                                EnginePumpRestSetting* setting);
+std::string_view EnginePumpRestSettingName(EnginePumpRestSetting setting);
+
 bool ParsePhysicsWorkerMode(std::string_view value, PhysicsWorkerMode* mode);
 std::string_view PhysicsWorkerModeName(PhysicsWorkerMode mode);
 
@@ -35,6 +46,9 @@ struct PerformancePolicy {
   PhysicsWorkerMode physics_worker_mode = PhysicsWorkerMode::kAuto;
   bool physics_worker_mode_valid = true;
   std::uint32_t small_texture_upscale = 4;
+  EnginePumpRestSetting engine_pump_rest = EnginePumpRestSetting::kAuto;
+  bool etc2_gpu_decode = true;
+  bool luau_codegen_menu_switch = true;
 
   bool memory_limit_enabled() const {
     return memory_limit_valid && memory_limit_mb != 0;
@@ -48,7 +62,10 @@ PerformancePolicy ParsePerformancePolicy(
     std::string_view multithreaded_rendering,
     std::string_view memory_limit_mb = "0", std::string_view game_mode = "auto",
     std::string_view physics_worker_mode = "auto",
-    std::string_view small_texture_upscale = "4");
+    std::string_view small_texture_upscale = "4",
+    std::string_view engine_pump_rest = "auto",
+    std::string_view etc2_gpu_decode = "1",
+    std::string_view luau_codegen_menu_switch = "1");
 
 // Parses a power-of-two texture upscale factor (1, 2, 4, or 8).
 bool ParseSmallTextureUpscale(std::string_view value,

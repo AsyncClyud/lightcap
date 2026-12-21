@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "runtime/launcher_appearance.h"
+#include "ui/launcher_language.h"
 
 namespace lightcap::ui {
 
@@ -243,6 +244,24 @@ TEST(LauncherModelTest, NamesAndLabels) {
   EXPECT_EQ(PlayedAgo(now - 3 * 86400, now), "Monday");
   EXPECT_EQ(PlayedAgo(now - 30 * 86400, now), "Nov 10");
   EXPECT_EQ(PlayedAgo(now - 366 * 86400, now), "Dec 9, 2025");
+}
+
+TEST(LauncherModelTest, TranslatesLauncherTextAndElapsedTime) {
+  SetLauncherLanguage(LauncherLanguage::kGerman);
+  EXPECT_EQ(TranslateLauncherText("Jump back in"), "Weiterspielen");
+  EXPECT_EQ(PlayedAgo(Noon() - 120, Noon()), "vor 2 Minuten");
+  EXPECT_EQ(PlayedAgo(Noon() - 3600, Noon()), "vor 1 Stunde");
+  EXPECT_EQ(ServerKind(Played(1, Noon(), "private")), "Privat");
+  SetLauncherLanguage(LauncherLanguage::kRussian);
+  EXPECT_EQ(TranslateLauncherText("Servers"), "Серверы");
+  EXPECT_EQ(PlayedAgo(Noon() - 120, Noon()), "2 минуты назад");
+  EXPECT_EQ(PlayedAgo(Noon() - 300, Noon()), "5 минут назад");
+  EXPECT_EQ(PlayedAgo(Noon() - 7200, Noon()), "2 часа назад");
+  EXPECT_EQ(PlayedAgo(Noon() - 18000, Noon()), "5 часов назад");
+  EXPECT_EQ(LauncherLanguageInUse("en", "ru"), "ru");
+  EXPECT_EQ(LauncherLanguageInUse("de", "fr"), "en");
+  SetLauncherLanguage(LauncherLanguage::kEnglish);
+  EXPECT_EQ(PlayedAgo(Noon() - 120, Noon()), "2 minutes ago");
 }
 
 }  // namespace

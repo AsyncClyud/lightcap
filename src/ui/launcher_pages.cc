@@ -26,6 +26,7 @@
 #include "runtime/place_cache.h"
 #include "runtime/place_metadata.h"
 #include "runtime/server_history.h"
+#include "ui/launcher_language.h"
 #include "ui/launcher_model.h"
 #include "ui/settings_model.h"
 
@@ -35,6 +36,10 @@ using namespace mocktail::ui;
 namespace {
 
 using lightcap::session::PastServer;
+
+std::string Tr(std::string_view text) {
+  return std::string(TranslateLauncherText(text));
+}
 
 constexpr std::size_t kShelfSize = 3;
 constexpr int kShelfArtHeight = 128;
@@ -270,16 +275,16 @@ GtkWidget* RejoinButton(Launcher* launcher, const PastServer& server,
                         bool compact) {
   GtkWidget* button =
       compact ? gtk_button_new_from_icon_name("media-playback-start-symbolic")
-              : gtk_button_new_with_label("Rejoin");
+              : gtk_button_new_with_label(Tr("Rejoin").c_str());
   if (compact) {
     gtk_widget_add_css_class(button, "circular");
-    gtk_widget_set_tooltip_text(button, "Rejoin");
+    gtk_widget_set_tooltip_text(button, Tr("Rejoin").c_str());
   }
   gtk_widget_set_valign(button, GTK_ALIGN_CENTER);
   g_object_set_data_full(G_OBJECT(button), "link",
                          g_strdup(lightcap::session::RejoinLink(server).c_str()),
                          g_free);
-  SetAccessibleLabel(button, "Rejoin " + ServerName(server));
+  SetAccessibleLabel(button, Tr("Rejoin") + " " + ServerName(server));
   g_signal_connect(button, "clicked", G_CALLBACK(OnRejoin), launcher);
   return button;
 }
@@ -307,7 +312,7 @@ void OnQuickChoice(GObject* object, GParamSpec*, gpointer user_data) {
       // A custom rate needs a number, which the Graphics page asks for. The
       // tile goes back to the saved rate.
       launcher->host.open_page("graphics");
-      launcher->host.toast("Set a custom frame rate here");
+      launcher->host.toast(Tr("Set a custom frame rate here"));
       if (launcher->refresh_source == 0) {
         launcher->refresh_source = g_idle_add(OnRefreshIdle, launcher);
       }
@@ -360,7 +365,9 @@ bool SwitchOn(const Setting& setting, const std::string& value) {
 std::vector<std::string> ChoiceTexts(const Setting& setting, const std::string& value,
                                      guint* selected) {
   std::vector<std::string> labels;
-  for (const SettingChoice& choice : setting.choices) labels.emplace_back(choice.label);
+  for (const SettingChoice& choice : setting.choices) {
+    labels.emplace_back(Tr(choice.label));
+  }
   *selected = 0;
   if (setting.kind == SettingKind::kFrameRate) {
     const FrameRate rate = ParseFrameRate(value);
@@ -389,7 +396,7 @@ GtkWidget* QuickTile(Launcher* launcher, const Setting& setting) {
   gtk_widget_set_hexpand(text, TRUE);
   gtk_widget_set_valign(text, GTK_ALIGN_CENTER);
   gtk_box_append(GTK_BOX(tile), text);
-  GtkWidget* caption = Label(std::string(QuickSettingContext(setting.key)), "caption");
+  GtkWidget* caption = Label(Tr(QuickSettingContext(setting.key)), "caption");
   gtk_widget_add_css_class(caption, "dim-label");
   gtk_label_set_ellipsize(GTK_LABEL(caption), PANGO_ELLIPSIZE_END);
   gtk_label_set_max_width_chars(GTK_LABEL(caption), 10);
@@ -397,12 +404,12 @@ GtkWidget* QuickTile(Launcher* launcher, const Setting& setting) {
   const std::string value = launcher->host.value(setting.key);
   GtkWidget* control = nullptr;
   if (setting.kind == SettingKind::kToggle) {
-    GtkWidget* name = Label(std::string(setting.title), "heading");
+    GtkWidget* name = Label(Tr(setting.title), "heading");
     gtk_label_set_wrap(GTK_LABEL(name), TRUE);
     gtk_label_set_lines(GTK_LABEL(name), 2);
     gtk_label_set_ellipsize(GTK_LABEL(name), PANGO_ELLIPSIZE_END);
     gtk_label_set_max_width_chars(GTK_LABEL(name), 10);
-    gtk_widget_set_tooltip_text(name, std::string(setting.title).c_str());
+    gtk_widget_set_tooltip_text(name, Tr(setting.title).c_str());
     gtk_box_append(GTK_BOX(text), name);
     control = gtk_switch_new();
     gtk_switch_set_active(GTK_SWITCH(control), SwitchOn(setting, value));
@@ -426,13 +433,13 @@ GtkWidget* QuickTile(Launcher* launcher, const Setting& setting) {
     g_object_unref(list);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(control), selected);
     gtk_widget_add_css_class(control, "quick-choice");
-    gtk_widget_set_tooltip_text(control, std::string(setting.title).c_str());
+    gtk_widget_set_tooltip_text(control, Tr(setting.title).c_str());
     g_signal_connect(control, "notify::selected", G_CALLBACK(OnQuickChoice), launcher);
     gtk_box_append(GTK_BOX(text), control);
   }
   g_object_set_data(G_OBJECT(control), "tile", tile);
   g_object_set_data(G_OBJECT(control), "setting", const_cast<Setting*>(&setting));
-  SetAccessibleLabel(control, std::string(setting.title));
+  SetAccessibleLabel(control, Tr(setting.title));
   gtk_widget_set_sensitive(tile, launcher->host.active(setting.key));
   gtk_widget_set_hexpand(tile, TRUE);
   launcher->quick_controls.push_back(control);
@@ -576,7 +583,7 @@ void OnEditClicked(GtkButton* button, gpointer user_data) {
   picker->picked = QuickInUse(launcher);
 
   AdwDialog* dialog = adw_dialog_new();
-  adw_dialog_set_title(dialog, "Quick settings");
+  adw_dialog_set_title(dialog, Tr("Quick settings").c_str());
   adw_dialog_set_content_width(dialog, 460);
   adw_dialog_set_content_height(dialog, 620);
   g_object_set_data_full(G_OBJECT(dialog), "picker", picker,
@@ -585,10 +592,10 @@ void OnEditClicked(GtkButton* button, gpointer user_data) {
   GtkWidget* header = adw_header_bar_new();
   adw_header_bar_set_show_end_title_buttons(ADW_HEADER_BAR(header), FALSE);
   adw_header_bar_set_show_start_title_buttons(ADW_HEADER_BAR(header), FALSE);
-  GtkWidget* cancel = gtk_button_new_with_label("Cancel");
+  GtkWidget* cancel = gtk_button_new_with_label(Tr("Cancel").c_str());
   g_signal_connect(cancel, "clicked", G_CALLBACK(OnPickCancel), nullptr);
   adw_header_bar_pack_start(ADW_HEADER_BAR(header), cancel);
-  picker->done = gtk_button_new_with_label("Done");
+  picker->done = gtk_button_new_with_label(Tr("Done").c_str());
   gtk_widget_add_css_class(picker->done, "suggested-action");
   g_signal_connect(picker->done, "clicked", G_CALLBACK(OnPickDone), picker);
   adw_header_bar_pack_end(ADW_HEADER_BAR(header), picker->done);
@@ -599,14 +606,17 @@ void OnEditClicked(GtkButton* button, gpointer user_data) {
   gtk_widget_set_margin_start(body, 18);
   gtk_widget_set_margin_end(body, 18);
   GtkWidget* intro = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-  GtkWidget* hint =
-      Label("Pick up to " + std::to_string(kQuickSettingsMax) + " to show on Home.");
+  std::string pick_hint = Tr("Pick up to {n} to show on Home.");
+  if (const std::size_t at = pick_hint.find("{n}"); at != std::string::npos) {
+    pick_hint.replace(at, 3, std::to_string(kQuickSettingsMax));
+  }
+  GtkWidget* hint = Label(pick_hint);
   gtk_widget_add_css_class(hint, "dim-label");
   gtk_widget_set_hexpand(hint, TRUE);
   picker->count = Label("", "caption-heading");
-  GtkWidget* reset = gtk_button_new_with_label("Reset");
+  GtkWidget* reset = gtk_button_new_with_label(Tr("Reset").c_str());
   gtk_widget_add_css_class(reset, "flat");
-  gtk_widget_set_tooltip_text(reset, "Go back to the default four");
+  gtk_widget_set_tooltip_text(reset, Tr("Go back to the default four").c_str());
   g_signal_connect(reset, "clicked", G_CALLBACK(OnPickReset), picker);
   gtk_box_append(GTK_BOX(intro), hint);
   gtk_box_append(GTK_BOX(intro), picker->count);
@@ -620,15 +630,15 @@ void OnEditClicked(GtkButton* button, gpointer user_data) {
       group = adw_preferences_group_new();
       group_title = candidate.page_title;
       adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group),
-                                      std::string(group_title).c_str());
+                                      Tr(group_title).c_str());
       gtk_box_append(GTK_BOX(body), group);
     }
     GtkWidget* row = adw_action_row_new();
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row),
-                                  std::string(candidate.setting->title).c_str());
+                                  Tr(candidate.setting->title).c_str());
     adw_preferences_row_set_use_markup(ADW_PREFERENCES_ROW(row), FALSE);
     adw_action_row_set_subtitle(ADW_ACTION_ROW(row),
-                                std::string(candidate.context).c_str());
+                                Tr(candidate.context).c_str());
     GtkWidget* check = gtk_check_button_new();
     gtk_widget_set_valign(check, GTK_ALIGN_CENTER);
     g_object_set_data(G_OBJECT(check), "setting",
@@ -890,9 +900,11 @@ void FillBackground(Launcher* launcher) {
 
 void FillStatus(Launcher* launcher) {
   const bool ready = !launcher->host.roblox_version.empty();
-  const std::string text = launcher->game_running ? "Lightcap is running"
-                           : ready ? "Ready · Roblox " + launcher->host.roblox_version
-                                   : "Roblox downloads when you play";
+  const std::string text =
+      launcher->game_running
+          ? Tr("Lightcap is running")
+          : ready ? Tr("Ready · Roblox ") + launcher->host.roblox_version
+                  : Tr("Roblox downloads when you play");
   gtk_label_set_text(GTK_LABEL(launcher->status_title), text.c_str());
   gtk_widget_remove_css_class(launcher->status_dot, ready ? "warn" : "ok");
   gtk_widget_add_css_class(launcher->status_dot, ready ? "ok" : "warn");
@@ -905,8 +917,9 @@ GtkWidget* ShelfEmpty() {
   gtk_image_set_pixel_size(GTK_IMAGE(icon), 40);
   gtk_widget_add_css_class(icon, "dim-label");
   gtk_widget_set_margin_bottom(icon, 6);
-  GtkWidget* title = Label("No servers yet", "heading");
-  GtkWidget* hint = Label("Servers you join show up here, so you can go back to them.");
+  GtkWidget* title = Label(Tr("No servers yet"), "heading");
+  GtkWidget* hint =
+      Label(Tr("Servers you join show up here, so you can go back to them."));
   gtk_widget_add_css_class(hint, "dim-label");
   gtk_label_set_wrap(GTK_LABEL(hint), TRUE);
   gtk_label_set_justify(GTK_LABEL(hint), GTK_JUSTIFY_CENTER);
@@ -1067,7 +1080,8 @@ GtkWidget* BuildBanner(Launcher* launcher) {
   gtk_widget_set_valign(launcher->version_slot, GTK_ALIGN_CENTER);
   gtk_box_append(GTK_BOX(name), launcher->version_slot);
   gtk_box_append(GTK_BOX(words), name);
-  GtkWidget* tagline = Label("Roblox, running natively on Linux", "home-tagline");
+  GtkWidget* tagline =
+      Label(Tr("Roblox, running natively on Linux"), "home-tagline");
   gtk_label_set_ellipsize(GTK_LABEL(tagline), PANGO_ELLIPSIZE_END);
   gtk_box_append(GTK_BOX(words), tagline);
   gtk_box_append(GTK_BOX(top), words);
@@ -1085,7 +1099,7 @@ GtkWidget* BuildBanner(Launcher* launcher) {
   gtk_box_append(GTK_BOX(content), top);
 
   GtkWidget* quick_header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-  GtkWidget* quick_title = Label("QUICK SETTINGS", "caption-heading");
+  GtkWidget* quick_title = Label(Tr("QUICK SETTINGS"), "caption-heading");
   gtk_widget_add_css_class(quick_title, "accent");
   gtk_widget_set_hexpand(quick_title, TRUE);
   gtk_widget_set_valign(quick_title, GTK_ALIGN_CENTER);
@@ -1093,11 +1107,13 @@ GtkWidget* BuildBanner(Launcher* launcher) {
   GtkWidget* edit_content = adw_button_content_new();
   adw_button_content_set_icon_name(ADW_BUTTON_CONTENT(edit_content),
                                    "document-edit-symbolic");
-  adw_button_content_set_label(ADW_BUTTON_CONTENT(edit_content), "Edit");
+  adw_button_content_set_label(ADW_BUTTON_CONTENT(edit_content),
+                               Tr("Edit").c_str());
   gtk_button_set_child(GTK_BUTTON(launcher->edit), edit_content);
   gtk_widget_add_css_class(launcher->edit, "flat");
   gtk_widget_add_css_class(launcher->edit, "quick-edit");
-  gtk_widget_set_tooltip_text(launcher->edit, "Choose the quick settings");
+  gtk_widget_set_tooltip_text(launcher->edit,
+                              Tr("Choose the quick settings").c_str());
   gtk_widget_set_opacity(launcher->edit, 0);
   g_signal_connect(launcher->edit, "clicked", G_CALLBACK(OnEditClicked), launcher);
   GtkEventController* focus = gtk_event_controller_focus_new();
@@ -1139,9 +1155,9 @@ GtkWidget* BuildHome(Launcher* launcher) {
   GtkWidget* content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 24);
 
   GtkWidget* shelf_header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-  GtkWidget* shelf_title = Label("Jump back in", "heading");
+  GtkWidget* shelf_title = Label(Tr("Jump back in"), "heading");
   gtk_widget_set_hexpand(shelf_title, TRUE);
-  GtkWidget* all = gtk_button_new_with_label("All servers");
+  GtkWidget* all = gtk_button_new_with_label(Tr("All servers").c_str());
   gtk_widget_add_css_class(all, "flat");
   g_signal_connect(all, "clicked", G_CALLBACK(OnAllServers), launcher);
   gtk_box_append(GTK_BOX(shelf_header), shelf_title);
@@ -1178,20 +1194,27 @@ void OnClearResponse(AdwAlertDialog*, const char* response, gpointer user_data) 
   if (!lightcap::session::UpdateServerHistory(
           launcher->host.servers_file,
           [](lightcap::session::ServerList& list) { list.clear(); }, &error)) {
-    launcher->host.toast(error.empty() ? "Could not clear the history" : error);
+    launcher->host.toast(error.empty() ? Tr("Could not clear the history")
+                                       : error);
     return;
   }
   FillServers(launcher);
-  launcher->host.toast("Cleared the server history");
+  launcher->host.toast(Tr("Cleared the server history"));
 }
 
 void OnClearClicked(GtkButton* button, gpointer user_data) {
-  AdwDialog* question = adw_alert_dialog_new("Clear server history?", nullptr);
-  adw_alert_dialog_set_body(ADW_ALERT_DIALOG(question),
-                            "Lightcap forgets every server in the list, with "
-                            "the codes of private servers.");
-  adw_alert_dialog_add_responses(ADW_ALERT_DIALOG(question), "cancel", "Cancel",
-                                 "clear", "Clear", nullptr);
+  AdwDialog* question =
+      adw_alert_dialog_new(Tr("Clear server history?").c_str(), nullptr);
+  adw_alert_dialog_set_body(
+      ADW_ALERT_DIALOG(question),
+      Tr("Lightcap forgets every server in the list, with the codes of private "
+         "servers.")
+          .c_str());
+  const std::string cancel = Tr("Cancel");
+  const std::string clear = Tr("Clear");
+  adw_alert_dialog_add_responses(ADW_ALERT_DIALOG(question), "cancel",
+                                 cancel.c_str(), "clear", clear.c_str(),
+                                 nullptr);
   adw_alert_dialog_set_response_appearance(ADW_ALERT_DIALOG(question), "clear",
                                            ADW_RESPONSE_DESTRUCTIVE);
   adw_alert_dialog_set_default_response(ADW_ALERT_DIALOG(question), "cancel");
@@ -1211,12 +1234,15 @@ void FillServers(Launcher* launcher) {
     const bool off = launcher->host.value("launcher.server_history") == "0";
     GtkWidget* empty = adw_status_page_new();
     adw_status_page_set_icon_name(ADW_STATUS_PAGE(empty), "network-server-symbolic");
-    adw_status_page_set_title(ADW_STATUS_PAGE(empty),
-                              off ? "Server history is off" : "No servers yet");
+    adw_status_page_set_title(
+        ADW_STATUS_PAGE(empty),
+        Tr(off ? "Server history is off" : "No servers yet").c_str());
     adw_status_page_set_description(
         ADW_STATUS_PAGE(empty),
-        off ? "Turn it on in Advanced to keep the servers you join."
-            : "Servers you join are listed here, so you can go back to them.");
+        Tr(off ? "Turn it on in Advanced to keep the servers you join."
+               : "Servers you join are listed here, so you can go back to "
+                 "them.")
+            .c_str());
     gtk_widget_add_css_class(empty, "compact");
     gtk_box_append(GTK_BOX(launcher->servers), empty);
     return;
@@ -1374,11 +1400,11 @@ GtkWidget* BuildServers(Launcher* launcher) {
   gtk_widget_add_css_class(join, "card");
   gtk_widget_add_css_class(join, "join-card");
   GtkWidget* entry = gtk_entry_new();
-  gtk_entry_set_placeholder_text(GTK_ENTRY(entry),
-                                 "Join a game by ID or roblox.com link");
+  gtk_entry_set_placeholder_text(
+      GTK_ENTRY(entry), Tr("Join a game by ID or roblox.com link").c_str());
   gtk_widget_set_hexpand(entry, TRUE);
-  SetAccessibleLabel(entry, "Join a game");
-  GtkWidget* join_button = gtk_button_new_with_label("Join");
+  SetAccessibleLabel(entry, Tr("Join a game"));
+  GtkWidget* join_button = gtk_button_new_with_label(Tr("Join").c_str());
   g_object_set_data(G_OBJECT(entry), "entry", entry);
   g_object_set_data(G_OBJECT(join_button), "entry", entry);
   g_signal_connect(entry, "activate", G_CALLBACK(OnJoin), launcher);
@@ -1388,12 +1414,13 @@ GtkWidget* BuildServers(Launcher* launcher) {
   gtk_box_append(GTK_BOX(content), join);
 
   GtkWidget* header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-  GtkWidget* about = Label("Rejoin takes you back to the same server while it "
-                           "is still running.");
+  GtkWidget* about =
+      Label(Tr("Rejoin takes you back to the same server while it is still "
+               "running."));
   gtk_label_set_wrap(GTK_LABEL(about), TRUE);
   gtk_widget_add_css_class(about, "dim-label");
   gtk_widget_set_hexpand(about, TRUE);
-  GtkWidget* clear = gtk_button_new_with_label("Clear history");
+  GtkWidget* clear = gtk_button_new_with_label(Tr("Clear history").c_str());
   gtk_widget_add_css_class(clear, "flat");
   g_signal_connect(clear, "clicked", G_CALLBACK(OnClearClicked), launcher);
   gtk_box_append(GTK_BOX(header), about);
@@ -1424,17 +1451,17 @@ GtkWidget* BuildBar(Launcher* launcher) {
   gtk_widget_add_css_class(bar, "launch-bar");
   launcher->skip = gtk_switch_new();
   gtk_widget_set_valign(launcher->skip, GTK_ALIGN_CENTER);
-  SetAccessibleLabel(launcher->skip, "Skip launcher");
+  SetAccessibleLabel(launcher->skip, Tr("Skip launcher"));
   g_signal_connect(launcher->skip, "notify::active", G_CALLBACK(OnSkipChanged),
                    launcher);
   GtkWidget* text = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
   gtk_widget_set_valign(text, GTK_ALIGN_CENTER);
   gtk_widget_set_hexpand(text, TRUE);
   // Both shorten, so the bar never sets the window's minimum width.
-  GtkWidget* title = Label("Skip launcher", "heading");
+  GtkWidget* title = Label(Tr("Skip launcher"), "heading");
   gtk_label_set_ellipsize(GTK_LABEL(title), PANGO_ELLIPSIZE_END);
   gtk_box_append(GTK_BOX(text), title);
-  GtkWidget* detail = Label("Open Roblox directly next time", "caption");
+  GtkWidget* detail = Label(Tr("Open Roblox directly next time"), "caption");
   gtk_widget_add_css_class(detail, "dim-label");
   gtk_label_set_ellipsize(GTK_LABEL(detail), PANGO_ELLIPSIZE_END);
   gtk_box_append(GTK_BOX(text), detail);
@@ -1442,7 +1469,8 @@ GtkWidget* BuildBar(Launcher* launcher) {
   GtkWidget* play_content = adw_button_content_new();
   adw_button_content_set_icon_name(ADW_BUTTON_CONTENT(play_content),
                                    "media-playback-start-symbolic");
-  adw_button_content_set_label(ADW_BUTTON_CONTENT(play_content), "Play");
+  adw_button_content_set_label(ADW_BUTTON_CONTENT(play_content),
+                               Tr("Play").c_str());
   gtk_button_set_child(GTK_BUTTON(play), play_content);
   gtk_widget_add_css_class(play, "suggested-action");
   gtk_widget_add_css_class(play, "launch-play");
@@ -1507,8 +1535,9 @@ LauncherPages BuildLauncherPages(LauncherHost host) {
     launcher->game_running = running;
     FillStatus(launcher);
     gtk_widget_set_sensitive(launcher->play, !running);
-    gtk_widget_set_tooltip_text(launcher->play,
-                                running ? "Lightcap is already running" : nullptr);
+    gtk_widget_set_tooltip_text(
+        launcher->play,
+        running ? Tr("Lightcap is already running").c_str() : nullptr);
   };
   return pages;
 }

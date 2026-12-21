@@ -10,9 +10,20 @@ Release notes on GitHub are taken from the matching section here.
 - Settings > Performance has Small texture upscale (`performance.small_texture_upscale`), choosing
   1× (off), 2×, 4× or 8× for textures of 64 px or less. It defaults to 4×, requires a restart, and
   `MOCKTAIL_SMALL_TEXTURE_UPSCALE` still overrides it for one run.
+- Settings > Performance also has Engine pump rest (`performance.engine_pump_rest`: `auto`,
+  `sleep`, `tpause` or `spin`), ETC2 GPU decode (`performance.etc2_gpu_decode`, on by default) and
+  Luau codegen menu switch (`performance.luau_codegen_menu_switch`, on by default). They take effect
+  on the next launch, with `MOCKTAIL_ENGINE_PUMP_REST`, `MOCKTAIL_ETC2_GPU_DECODE` and
+  `MOCKTAIL_LUAU_CODEGEN_MENU_SWITCH` overriding them for one run.
+- Settings > Appearance > Launcher has Language (`launcher.language`), choosing English (`en`),
+  Deutsch (`de`) or Русский (`ru`) for the launcher, its Home and Servers pages and its settings
+  window. `LIGHTCAP_LAUNCHER_LANGUAGE` overrides it for one run.
 
 ### Changed
 
+- JNI method lookups reuse cached name-and-signature keys without allocating a temporary string,
+  and string charset checks and modified UTF-8 region copies avoid extra allocations and global
+  locks.
 - Vulkan ETC2 emulation releases synchronous decode scratch after an idle spell and on device
   destruction, and forgets per-device buffer, memory, command-buffer, and retired-image state when a
   Vulkan device is destroyed, so recreating a device does not retain stale RAM or handle state.

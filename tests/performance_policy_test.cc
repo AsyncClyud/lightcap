@@ -25,6 +25,25 @@ TEST(PerformancePolicyTest, ParsesDisabledByDefaultAndExplicitTrueValues) {
   EXPECT_GT(DetectAvailablePhysicalCoreCount(), 0);
 }
 
+TEST(PerformancePolicyTest, ParsesEnginePumpRestSetting) {
+  EnginePumpRestSetting setting = EnginePumpRestSetting::kSpin;
+  EXPECT_TRUE(ParseEnginePumpRestSetting("auto", &setting));
+  EXPECT_EQ(setting, EnginePumpRestSetting::kAuto);
+  EXPECT_TRUE(ParseEnginePumpRestSetting("sleep", &setting));
+  EXPECT_EQ(setting, EnginePumpRestSetting::kSleep);
+  EXPECT_TRUE(ParseEnginePumpRestSetting("tpause", &setting));
+  EXPECT_EQ(setting, EnginePumpRestSetting::kTpause);
+  EXPECT_TRUE(ParseEnginePumpRestSetting("spin", &setting));
+  EXPECT_EQ(setting, EnginePumpRestSetting::kSpin);
+  EXPECT_FALSE(ParseEnginePumpRestSetting("busy", &setting));
+  EXPECT_FALSE(ParseEnginePumpRestSetting("sleep", nullptr));
+  EXPECT_EQ(EnginePumpRestSettingName(EnginePumpRestSetting::kAuto), "auto");
+  EXPECT_EQ(EnginePumpRestSettingName(EnginePumpRestSetting::kSleep), "sleep");
+  EXPECT_EQ(EnginePumpRestSettingName(EnginePumpRestSetting::kTpause),
+            "tpause");
+  EXPECT_EQ(EnginePumpRestSettingName(EnginePumpRestSetting::kSpin), "spin");
+}
+
 TEST(PerformancePolicyTest, ParsesPhysicsWorkerMode) {
   PhysicsWorkerMode mode = PhysicsWorkerMode::kLatency;
   EXPECT_TRUE(ParsePhysicsWorkerMode("auto", &mode));

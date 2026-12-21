@@ -9,6 +9,7 @@
 #include <set>
 
 #include "runtime/launcher_appearance.h"
+#include "ui/launcher_language.h"
 
 namespace lightcap::ui {
 
@@ -72,8 +73,8 @@ std::string Format(std::time_t time, const char* format) {
 
 std::string DayLabel(std::time_t then, std::time_t now) {
   const int days = DaysBefore(then, now);
-  if (days <= 0) return "Today";
-  if (days == 1) return "Yesterday";
+  if (days <= 0) return std::string(TranslateLauncherText("Today"));
+  if (days == 1) return std::string(TranslateLauncherText("Yesterday"));
   if (days < 7) return Format(then, "%A");
   // An older year is named, so last December is not taken for this one.
   const bool same_year = Format(then, "%Y") == Format(now, "%Y");
@@ -95,10 +96,6 @@ std::vector<PastServer> RejoinableNewestFirst(
                      return a.last_played > b.last_played;
                    });
   return kept;
-}
-
-std::string Count(long count, const char* unit) {
-  return std::to_string(count) + " " + unit + (count == 1 ? "" : "s") + " ago";
 }
 
 }  // namespace
@@ -232,21 +229,29 @@ std::vector<PastServer> RecentServers(const std::vector<PastServer>& servers,
 
 std::string ServerName(const PastServer& server) {
   return server.place_name.empty()
-             ? "Place " + std::to_string(server.place_id)
+             ? std::string(TranslateLauncherText("Place ")) +
+                   std::to_string(server.place_id)
              : server.place_name;
 }
 
 std::string ServerKind(const PastServer& server) {
-  if (server.public_server) return "Public";
-  return server.join_type == "reserved" ? "Reserved" : "Private";
+  if (server.public_server) {
+    return std::string(TranslateLauncherText("Public"));
+  }
+  return std::string(TranslateLauncherText(
+      server.join_type == "reserved" ? "Reserved" : "Private"));
 }
 
 std::string PlayedAgo(std::int64_t played, std::time_t now) {
   const std::time_t then = static_cast<std::time_t>(played);
   const long seconds = static_cast<long>(std::difftime(now, then));
-  if (seconds < 60) return "Just now";
-  if (seconds < 3600) return Count(seconds / 60, "minute");
-  if (DaysBefore(then, now) == 0) return Count(seconds / 3600, "hour");
+  if (seconds < 60) return std::string(TranslateLauncherText("Just now"));
+  if (seconds < 3600) {
+    return FormatElapsedAgo(seconds / 60, ElapsedUnit::kMinute);
+  }
+  if (DaysBefore(then, now) == 0) {
+    return FormatElapsedAgo(seconds / 3600, ElapsedUnit::kHour);
+  }
   return DayLabel(then, now);
 }
 

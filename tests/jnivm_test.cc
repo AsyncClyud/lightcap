@@ -3809,5 +3809,22 @@ TEST(JniVmStorePurchaseTest, PromptNativePurchaseReachesTheHostOnEveryPath) {
   EXPECT_EQ(probe.requests.size(), 15u);
 }
 
+TEST_F(JniVmTest, ReusesMethodIdsForTheSameNameAndSignature) {
+  JNIEnv* env = vm_->GetJNIEnv();
+  jclass string_class = env->FindClass("java/lang/String");
+  ASSERT_NE(string_class, nullptr);
+  jmethodID first =
+      env->GetMethodID(string_class, "getBytes", "(Ljava/lang/String;)[B");
+  jmethodID second =
+      env->GetMethodID(string_class, "getBytes", "(Ljava/lang/String;)[B");
+  ASSERT_NE(first, nullptr);
+  EXPECT_EQ(first, second);
+  jmethodID no_args = env->GetMethodID(string_class, "getBytes", "()[B");
+  ASSERT_NE(no_args, nullptr);
+  EXPECT_NE(first, no_args);
+  EXPECT_EQ(env->GetMethodID(string_class, "getBytes", "()[B"), no_args);
+  EXPECT_EQ(env->GetMethodID(string_class, nullptr, "()[B"), nullptr);
+}
+
 } // namespace
 } // namespace jnivm

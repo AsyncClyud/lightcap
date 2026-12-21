@@ -126,7 +126,32 @@ bool IsThreadLocalEnvValid() {
 
 std::list<std::string> g_method_name_storage;
 std::list<std::string> g_method_signature_storage;
-std::unordered_map<std::string, jmethodID> g_method_ids;
+
+struct MethodIdKey {
+  std::string_view name;
+  std::string_view signature;
+};
+
+struct MethodIdKeyHash {
+  std::size_t operator()(const MethodIdKey& key) const noexcept {
+    const std::size_t name_hash = std::hash<std::string_view>{}(key.name);
+    const std::size_t signature_hash =
+        std::hash<std::string_view>{}(key.signature);
+    return name_hash ^
+           (signature_hash + 0x9e3779b97f4a7c15ULL + (name_hash << 6) +
+            (name_hash >> 2));
+  }
+};
+
+struct MethodIdKeyEqual {
+  bool operator()(const MethodIdKey& lhs, const MethodIdKey& rhs) const
+      noexcept {
+    return lhs.name == rhs.name && lhs.signature == rhs.signature;
+  }
+};
+
+std::unordered_map<MethodIdKey, jmethodID, MethodIdKeyHash, MethodIdKeyEqual>
+    g_method_ids;
 std::unordered_map<jobject, jlong> g_direct_buffer_capacities;
 bool g_android_graph_ready = false;
 bool g_fmod_initialized = true;
@@ -262,22 +287,21 @@ jmethodID StoreMethodId(const char* name, const char* sig) {
   if (!name) {
     return nullptr;
   }
-  std::string key = name;
-  key += ':';
-  key += sig ? sig : "";
-  auto it = g_method_ids.find(key);
+  const std::string_view signature = sig ? sig : "";
+  const MethodIdKey lookup{name, signature};
+  auto it = g_method_ids.find(lookup);
   if (it != g_method_ids.end()) {
     return it->second;
   }
   g_method_name_storage.emplace_back(name);
-  g_method_signature_storage.emplace_back(sig ? sig : "");
+  g_method_signature_storage.emplace_back(signature);
   const char* stored_name = g_method_name_storage.back().c_str();
   const char* stored_signature = g_method_signature_storage.back().c_str();
   g_method_descriptors.push_back(
       {stored_name, stored_signature, LookupJniMethod(stored_name)});
   jmethodID method_id =
       reinterpret_cast<jmethodID>(&g_method_descriptors.back());
-  g_method_ids[key] = method_id;
+  g_method_ids.emplace(MethodIdKey{stored_name, stored_signature}, method_id);
   return method_id;
 }
 

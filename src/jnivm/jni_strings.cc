@@ -214,14 +214,23 @@ std::string StringFromJString(jstring str) {
 }
 
 bool IsUtf8CharsetName(jstring charset_name) {
-  std::string normalized = StringFromJString(charset_name);
-  for (char& character : normalized) {
-    if (character >= 'A' && character <= 'Z') {
-      character = static_cast<char>(character - 'A' + 'a');
+  const std::string_view name = StringViewFromJString(charset_name);
+  const auto matches = [name](std::string_view expected) {
+    if (name.size() != expected.size()) {
+      return false;
     }
-  }
-  return normalized == "utf-8" || normalized == "utf8" ||
-         normalized == "unicode-1-1-utf-8";
+    for (std::size_t index = 0; index < name.size(); ++index) {
+      unsigned char character = static_cast<unsigned char>(name[index]);
+      if (character >= 'A' && character <= 'Z') {
+        character = static_cast<unsigned char>(character - 'A' + 'a');
+      }
+      if (character != static_cast<unsigned char>(expected[index])) {
+        return false;
+      }
+    }
+    return true;
+  };
+  return matches("utf-8") || matches("utf8") || matches("unicode-1-1-utf-8");
 }
 
 std::string JavaStringUtf8Bytes(const std::vector<jchar>& utf16) {
@@ -281,7 +290,6 @@ jbyteArray JavaStringGetUtf8Bytes(jobject obj, jstring charset_name) {
 }
 
 const char* StringChars(jstring str) {
-  std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
   if (!str) {
     return nullptr;
   }
@@ -297,7 +305,6 @@ const char* StringChars(jstring str) {
 }
 
 const jchar* StringUtf16Chars(jstring str) {
-  std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
   if (!str) {
     return nullptr;
   }
@@ -315,7 +322,6 @@ const jchar* StringUtf16Chars(jstring str) {
 }
 
 jsize StringUtf16Length(jstring str) {
-  std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
   if (IsStringHandle(reinterpret_cast<jobject>(str))) {
     auto* string_object = static_cast<PseudoStringObject*>(
         PseudoObjectFromRef(reinterpret_cast<jobject>(str)));
@@ -331,7 +337,6 @@ jsize StringUtf16Length(jstring str) {
 }
 
 jsize StringModifiedUtf8Length(jstring str) {
-  std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
   if (IsStringHandle(reinterpret_cast<jobject>(str))) {
     auto* string_object = static_cast<PseudoStringObject*>(
         PseudoObjectFromRef(reinterpret_cast<jobject>(str)));
@@ -350,7 +355,6 @@ void CopyStringRegion(jstring str, jsize start, jsize length, jchar* output) {
   if (str == nullptr || output == nullptr || start < 0 || length <= 0) {
     return;
   }
-  std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
   auto* string_object = static_cast<PseudoStringObject*>(
       PseudoObjectFromRef(reinterpret_cast<jobject>(str)));
   if (string_object == nullptr ||
@@ -368,7 +372,6 @@ void CopyStringModifiedUtf8Region(jstring str, jsize start, jsize length,
   if (str == nullptr || output == nullptr || start < 0 || length <= 0) {
     return;
   }
-  std::lock_guard<std::recursive_mutex> lock(g_jni_state_mutex);
   auto* string_object = static_cast<PseudoStringObject*>(
       PseudoObjectFromRef(reinterpret_cast<jobject>(str)));
   if (string_object == nullptr ||
@@ -378,9 +381,24 @@ void CopyStringModifiedUtf8Region(jstring str, jsize start, jsize length,
   const std::size_t count =
       std::min(static_cast<std::size_t>(length),
                string_object->chars.size() - static_cast<std::size_t>(start));
-  const std::string encoded = Utf16ToModifiedUtf8(
-      string_object->chars, static_cast<std::size_t>(start), count);
-  std::memcpy(output, encoded.data(), encoded.size());
+  const jchar* input = string_object->chars.data() + start;
+  char* target = output;
+  for (std::size_t index = 0; index < count; ++index) {
+    const std::uint32_t code_unit = input[index];
+    if (code_unit == 0) {
+      *target++ = static_cast<char>(0xc0);
+      *target++ = static_cast<char>(0x80);
+    } else if (code_unit <= 0x7f) {
+      *target++ = static_cast<char>(code_unit);
+    } else if (code_unit <= 0x7ff) {
+      *target++ = static_cast<char>(0xc0 | (code_unit >> 6));
+      *target++ = static_cast<char>(0x80 | (code_unit & 0x3f));
+    } else {
+      *target++ = static_cast<char>(0xe0 | (code_unit >> 12));
+      *target++ = static_cast<char>(0x80 | ((code_unit >> 6) & 0x3f));
+      *target++ = static_cast<char>(0x80 | (code_unit & 0x3f));
+    }
+  }
 }
 
 }  // namespace jnivm::internal

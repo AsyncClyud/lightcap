@@ -68,6 +68,9 @@ launcher:
   # background_color: "#1f1f23"
   # Optional font family for the launcher and its settings window.
   # font: "DejaVu Sans"
+  # String (default: en): language of the launcher and its settings: en
+  # (English), de (Deutsch), or ru (Русский).
+  # language: en
 
 auth:
   use_libsecret: false
@@ -118,6 +121,16 @@ performance:
   # Integer (default: 4): upscale factor for ETC2 textures of 64 px or less,
   # as 1, 2, 4, or 8. 1 turns it off for textures without an override.
   small_texture_upscale: 4
+  # String (default: auto): how the main thread rests between engine updates:
+  # auto, sleep, tpause, or spin. auto sleeps under a performance governor and
+  # uses tpause or spin otherwise. Requires a restart.
+  engine_pump_rest: auto
+  # Boolean (default: true): decode ETC2 textures on the graphics card instead
+  # of the CPU. Turn off to keep decoding on the CPU. Requires a restart.
+  etc2_gpu_decode: true
+  # Boolean (default: true): keep native Luau codegen on in menus and off in
+  # games. Off leaves Roblox's own fast flag alone. Requires a restart.
+  luau_codegen_menu_switch: true
   # Integer MiB (default: 0): hard RAM cap for the Mocktail process tree.
   # 0 disables the cap. cgroup v2 also disables swap; other Linux systems use
   # an RSS+swap watchdog. 6144 is a conservative starting point for 32 GiB RAM.

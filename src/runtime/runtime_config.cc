@@ -433,7 +433,10 @@ RuntimeConfig RuntimeConfig::FromEnvironment(const Environment& environment) {
       environment.GetOr("MOCKTAIL_MEMORY_LIMIT_MB", "0"),
       environment.GetOr("MOCKTAIL_GAMEMODE", "auto"),
       environment.GetOr("MOCKTAIL_PHYSICS_WORKER_MODE", "throughput"),
-      environment.GetOr("MOCKTAIL_SMALL_TEXTURE_UPSCALE", "4"));
+      environment.GetOr("MOCKTAIL_SMALL_TEXTURE_UPSCALE", "4"),
+      environment.GetOr("MOCKTAIL_ENGINE_PUMP_REST", "auto"),
+      environment.GetOr("MOCKTAIL_ETC2_GPU_DECODE", "1"),
+      environment.GetOr("MOCKTAIL_LUAU_CODEGEN_MENU_SWITCH", "1"));
   config.audio_output_device_ = environment.GetOr(
       "MOCKTAIL_AUDIO_OUTPUT_DEVICE", config.audio_output_device_);
   config.audio_output_device_valid_ =

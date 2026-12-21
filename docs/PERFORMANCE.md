@@ -127,6 +127,12 @@ chosen mode:
 `MOCKTAIL_ENGINE_PUMP_REST` forces a mode. `sleep` without the governor's help
 runs cooler for a few frames per second less; measure before keeping it.
 
+`performance.engine_pump_rest` (Engine pump rest in Settings > Performance)
+sets the same choice for every launch: `auto` (the default), `sleep`, `tpause`
+or `spin`. It takes effect at the next launch. `MOCKTAIL_ENGINE_PUMP_REST`
+overrides it for one run; `tpause` still falls back to the automatic choice on
+a CPU without WAITPKG.
+
 ## Small texture upscaling
 
 ETC2 colour textures of 64px or smaller get two sharper levels above their
@@ -229,7 +235,10 @@ and scales them, and on cards with BC support keeps them compressed as BC7.
 With GPU decode off, or for textures an override may replace, decoding and
 resampling is CPU
 work on up to 8 threads while textures load, which shows up as a burst rather
-than a steady load. The enlarged textures then stay in GPU memory for the
+than a steady load. `performance.etc2_gpu_decode` (ETC2 GPU decode in Settings
+> Performance) is on by default; turn it off to keep decoding on the CPU. It
+takes effect at the next launch, and `MOCKTAIL_ETC2_GPU_DECODE=0` overrides it
+for one run. The enlarged textures then stay in GPU memory for the
 session and cost
 extra sampling bandwidth on every frame that uses them. In Blade Ball the
 memory share is small: decoded textures came to 5.1 times their ETC2 size both
@@ -310,6 +319,13 @@ and your value applies everywhere. To keep the interpreter in the menus too:
   "FFlagDebugLuauCodegenAll": false
 }
 ```
+
+`performance.luau_codegen_menu_switch` (Luau codegen menu switch in Settings >
+Performance) keeps this menus-only switching on by default. Turning it off
+leaves Roblox's `FFlagDebugLuauCodegenAll` value alone, as when you set that
+flag in `fflags.json`. It takes effect at the next launch, and
+`MOCKTAIL_LUAU_CODEGEN_MENU_SWITCH=0` overrides it for one run. An explicit
+`FFlagDebugLuauCodegenAll` in `fflags.json` still turns the switch off.
 
 ## Frame rate and present mode
 

@@ -180,6 +180,7 @@ bool ValidateAndMap(const ValueMap& yaml, ValueMap* environment,
       "launcher.window_opacity",
       "launcher.background_color",
       "launcher.font",
+      "launcher.language",
       "appearance.theme",
       "graphics.backend",
       "graphics.frame_rate_limit",
@@ -197,6 +198,9 @@ bool ValidateAndMap(const ValueMap& yaml, ValueMap* environment,
       "performance.gamemode",
       "performance.mangohud",
       "performance.small_texture_upscale",
+      "performance.engine_pump_rest",
+      "performance.etc2_gpu_decode",
+      "performance.luau_codegen_menu_switch",
       "audio.output_device",
       "audio.input_device",
        "window.width",
@@ -505,6 +509,32 @@ bool ValidateAndMap(const ValueMap& yaml, ValueMap* environment,
     (*environment)["MOCKTAIL_SMALL_TEXTURE_UPSCALE"] =
         std::to_string(parsed);
   }
+  if (const auto pump_rest = value("performance.engine_pump_rest");
+      pump_rest.has_value()) {
+    EnginePumpRestSetting parsed = EnginePumpRestSetting::kAuto;
+    if (!ParseEnginePumpRestSetting(*pump_rest, &parsed)) {
+      *error = "performance.engine_pump_rest must be auto, sleep, tpause, or "
+               "spin";
+      return false;
+    }
+    (*environment)["MOCKTAIL_ENGINE_PUMP_REST"] =
+        std::string(EnginePumpRestSettingName(parsed));
+  }
+  for (const auto& [key, variable] : {
+           std::pair<std::string_view, std::string_view>(
+               "performance.etc2_gpu_decode", "MOCKTAIL_ETC2_GPU_DECODE"),
+           {"performance.luau_codegen_menu_switch",
+            "MOCKTAIL_LUAU_CODEGEN_MENU_SWITCH"},
+       }) {
+    if (const auto setting = value(key); setting.has_value()) {
+      bool parsed = false;
+      if (!ParseBoolean(*setting, &parsed)) {
+        *error = std::string(key) + " must be true or false";
+        return false;
+      }
+      (*environment)[std::string(variable)] = parsed ? "1" : "0";
+    }
+  }
   if (const auto output_device = value("audio.output_device");
       output_device.has_value()) {
     if (!IsValidDeviceProfileValue(*output_device, 512)) {
@@ -662,6 +692,13 @@ bool ValidateAndMap(const ValueMap& yaml, ValueMap* environment,
       return false;
     }
     (*environment)["LIGHTCAP_LAUNCHER_FONT"] = *font;
+  }
+  if (const auto language = value("launcher.language"); language.has_value()) {
+    if (*language != "en" && *language != "de" && *language != "ru") {
+      *error = "launcher.language must be en, de, or ru";
+      return false;
+    }
+    (*environment)["LIGHTCAP_LAUNCHER_LANGUAGE"] = *language;
   }
   if (const auto desktop_playability =
           value("compatibility.desktop_playability");
@@ -1284,6 +1321,17 @@ bool ExportRuntimeConfigEnvironment(const RuntimeConfig& config,
       SetEnvironmentValue(
           "MOCKTAIL_SMALL_TEXTURE_UPSCALE",
           std::to_string(config.performance().small_texture_upscale), error) &&
+      SetEnvironmentValue(
+          "MOCKTAIL_ENGINE_PUMP_REST",
+          std::string(EnginePumpRestSettingName(
+              config.performance().engine_pump_rest)),
+          error) &&
+      SetEnvironmentValue("MOCKTAIL_ETC2_GPU_DECODE",
+                          config.performance().etc2_gpu_decode ? "1" : "0",
+                          error) &&
+      SetEnvironmentValue(
+          "MOCKTAIL_LUAU_CODEGEN_MENU_SWITCH",
+          config.performance().luau_codegen_menu_switch ? "1" : "0", error) &&
       SetEnvironmentValue("MOCKTAIL_AUDIO_OUTPUT_DEVICE",
                           config.audio_output_device(), error) &&
       SetEnvironmentValue("MOCKTAIL_AUDIO_INPUT_DEVICE",

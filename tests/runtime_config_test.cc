@@ -55,6 +55,10 @@ TEST(RuntimeConfigTest, UsesSupportedDefaults) {
             PhysicsWorkerMode::kThroughput);
   EXPECT_TRUE(config.performance().physics_worker_mode_valid);
   EXPECT_EQ(config.performance().small_texture_upscale, 4U);
+  EXPECT_EQ(config.performance().engine_pump_rest,
+            EnginePumpRestSetting::kAuto);
+  EXPECT_TRUE(config.performance().etc2_gpu_decode);
+  EXPECT_TRUE(config.performance().luau_codegen_menu_switch);
   EXPECT_EQ(config.audio_output_device(), "default");
   EXPECT_TRUE(config.audio_output_device_valid());
   EXPECT_EQ(config.audio_input_device(), "default");
@@ -106,6 +110,9 @@ TEST(RuntimeConfigTest, ReadsTypedRuntimeValues) {
       {"MOCKTAIL_GAMEMODE", "off"},
       {"MOCKTAIL_PHYSICS_WORKER_MODE", "latency"},
       {"MOCKTAIL_SMALL_TEXTURE_UPSCALE", "8"},
+      {"MOCKTAIL_ENGINE_PUMP_REST", "sleep"},
+      {"MOCKTAIL_ETC2_GPU_DECODE", "0"},
+      {"MOCKTAIL_LUAU_CODEGEN_MENU_SWITCH", "0"},
       {"MOCKTAIL_AUDIO_OUTPUT_DEVICE", "USB Headset"},
       {"MOCKTAIL_AUDIO_INPUT_DEVICE", "id:42"},
       {"MOCKTAIL_HTTP_PROXY_HOST", "proxy.example.test"},
@@ -149,6 +156,10 @@ TEST(RuntimeConfigTest, ReadsTypedRuntimeValues) {
   EXPECT_EQ(config.performance().physics_worker_mode,
             PhysicsWorkerMode::kLatency);
   EXPECT_EQ(config.performance().small_texture_upscale, 8U);
+  EXPECT_EQ(config.performance().engine_pump_rest,
+            EnginePumpRestSetting::kSleep);
+  EXPECT_FALSE(config.performance().etc2_gpu_decode);
+  EXPECT_FALSE(config.performance().luau_codegen_menu_switch);
   EXPECT_EQ(config.audio_output_device(), "USB Headset");
   EXPECT_TRUE(config.audio_output_device_valid());
   EXPECT_EQ(config.audio_input_device(), "id:42");
@@ -194,6 +205,33 @@ TEST(RuntimeConfigTest, NormalizesSmallTextureUpscaleFromEnvironment) {
   EXPECT_EQ(upscale("8"), 8U);
   EXPECT_EQ(upscale("9"), 8U);
   EXPECT_EQ(upscale("2x"), 2U);
+}
+
+TEST(RuntimeConfigTest, ParsesEnginePumpRestAndPerformanceToggles) {
+  const auto policy = [](std::string name, std::string value) {
+    std::unordered_map<std::string, std::string> values;
+    values.emplace(std::move(name), std::move(value));
+    return RuntimeConfig::FromEnvironment(MapEnvironment(std::move(values)))
+        .performance();
+  };
+  EXPECT_EQ(policy("MOCKTAIL_ENGINE_PUMP_REST", "auto").engine_pump_rest,
+            EnginePumpRestSetting::kAuto);
+  EXPECT_EQ(policy("MOCKTAIL_ENGINE_PUMP_REST", "sleep").engine_pump_rest,
+            EnginePumpRestSetting::kSleep);
+  EXPECT_EQ(policy("MOCKTAIL_ENGINE_PUMP_REST", "tpause").engine_pump_rest,
+            EnginePumpRestSetting::kTpause);
+  EXPECT_EQ(policy("MOCKTAIL_ENGINE_PUMP_REST", "spin").engine_pump_rest,
+            EnginePumpRestSetting::kSpin);
+  EXPECT_EQ(policy("MOCKTAIL_ENGINE_PUMP_REST", "unknown").engine_pump_rest,
+            EnginePumpRestSetting::kAuto);
+  EXPECT_TRUE(policy("MOCKTAIL_ETC2_GPU_DECODE", "1").etc2_gpu_decode);
+  EXPECT_FALSE(policy("MOCKTAIL_ETC2_GPU_DECODE", "0").etc2_gpu_decode);
+  EXPECT_TRUE(policy("MOCKTAIL_LUAU_CODEGEN_MENU_SWITCH", "1")
+                  .luau_codegen_menu_switch);
+  EXPECT_FALSE(policy("MOCKTAIL_LUAU_CODEGEN_MENU_SWITCH", "0")
+                   .luau_codegen_menu_switch);
+  EXPECT_FALSE(policy("MOCKTAIL_LUAU_CODEGEN_MENU_SWITCH", "false")
+                   .luau_codegen_menu_switch);
 }
 
 TEST(RuntimeConfigTest, BuildsBracketedIpv6ProxyUrl) {

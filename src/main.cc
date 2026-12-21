@@ -1447,7 +1447,10 @@ int main(int argc, char* argv[]) {
       std::cout
           << "  [auth] explicit guest identity selected for production VM\n";
     }
-    unsetenv("MOCKTAIL_LUAU_CODEGEN_MENU_SWITCH");
+    if (mocktail::runtime::ClientSettingsSetLuauCodegenAll(
+            environment.GetOr("MOCKTAIL_CLIENT_SETTINGS_OVERRIDES_JSON", "{}"))) {
+      setenv("MOCKTAIL_LUAU_CODEGEN_MENU_SWITCH", "0", 1);
+    }
     std::filesystem::path assets = paths.DefaultAssetPath();
     if (environment.HasNonEmpty("MOCKTAIL_ASSET_PATH")) {
       assets = environment.GetOr("MOCKTAIL_ASSET_PATH", "");
@@ -1492,9 +1495,6 @@ int main(int argc, char* argv[]) {
       std::string desktop_client_settings;
       const std::string user_client_settings =
           environment.GetOr("MOCKTAIL_CLIENT_SETTINGS_OVERRIDES_JSON", "{}");
-      const bool user_set_luau_codegen =
-          mocktail::runtime::ClientSettingsSetLuauCodegenAll(
-              user_client_settings);
       if (!mocktail::runtime::MergeDesktopAppPolicyClientSettingsOverride(
               desktop_policy.policy_json, user_client_settings,
               &desktop_client_settings, &command_line_error)) {
@@ -1507,8 +1507,6 @@ int main(int argc, char* argv[]) {
         std::cerr << "[FATAL] Cannot export desktop Roblox app-policy\n";
         return EXIT_FAILURE;
       }
-      setenv("MOCKTAIL_LUAU_CODEGEN_MENU_SWITCH",
-             user_set_luau_codegen ? "0" : "1", 1);
       std::cout << "  [runtime] desktop app-policy ready: normalized="
                 << desktop_policy.normalized_policy_count
                 << " updated=" << (desktop_policy.updated ? 1 : 0)
