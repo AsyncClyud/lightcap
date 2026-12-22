@@ -2,6 +2,7 @@
 
 #include <sched.h>
 #include <strings.h>
+#include <sys/prctl.h>
 #include <sys/resource.h>
 #include <unistd.h>
 
@@ -55,6 +56,16 @@ std::vector<std::string> ClearHostMimallocEnvironment(std::string* error) {
 
 std::string ApplyInteractiveProcessLaunchPolicy() {
   std::ostringstream log;
+  // Same-user processes must not be able to attach with ptrace, read or write
+  // this process's memory, or read its /proc/<pid>/environ and /proc/<pid>/mem.
+  // PR_SET_DUMPABLE also survives thread creation; it is cleared by exec, so
+  // every fresh game process applies this before loading Roblox.
+  if (::prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) == 0) {
+    log << "  [process] cleared dumpability for other processes\n";
+  } else {
+    log << "  [process] cannot clear dumpability: " << std::strerror(errno)
+        << '\n';
+  }
   // Browser protocol handlers inherit the browser's scheduling policy. A
   // compute-heavy engine thread running FIFO/RR can exhaust RLIMIT_RTTIME and
   // receive SIGXCPU even when the ordinary CPU-time limit is unlimited.

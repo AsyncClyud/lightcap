@@ -615,6 +615,10 @@ int main(int argc, char* argv[]) {
       }
       return EXIT_FAILURE;
     }
+    // The settings window cannot read /proc once this process is made
+    // non-dumpable below, so leave an owner-only copy beside the lock file.
+    (void)mocktail::runtime::SaveRunningInstanceLaunchCommand(
+        instance_lock->path());
   }
   std::optional<mocktail::runtime::SingleInstanceLock> roblox_data_lock;
   if (command_line.options.mode == mocktail::runtime::CommandMode::kRun) {
@@ -1637,6 +1641,10 @@ int main(int argc, char* argv[]) {
     }
     // Guest atexit handlers target workers that cannot be joined. Host
     // shutdown is already complete here, so do not re-enter guest teardown.
+    if (instance_lock) {
+      mocktail::runtime::RemoveRunningInstanceLaunchCommand(
+          instance_lock->path());
+    }
     std::cout.flush();
     std::cerr.flush();
     std::_Exit(EXIT_SUCCESS);
@@ -1644,6 +1652,10 @@ int main(int argc, char* argv[]) {
   if (command_line.options.mode == mocktail::runtime::CommandMode::kRun) {
     failure_dialog = mocktail::runtime::FailureDialogMonitor();
     support_bundle_guard.Finish();
+    if (instance_lock) {
+      mocktail::runtime::RemoveRunningInstanceLaunchCommand(
+          instance_lock->path());
+    }
     std::cout.flush();
     std::cerr.flush();
     std::_Exit(runtime_status);

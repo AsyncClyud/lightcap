@@ -317,53 +317,22 @@ bool MergePerformanceClientSettingsOverrides(
   }
   if ((policy.multithreaded_rendering || throughput_mode) &&
       policy.physics_worker_mode != PhysicsWorkerMode::kLatency) {
-    const std::string workers = std::to_string(render_worker_count);
-    const std::string occlusion_workers =
-        std::to_string(std::max(1, render_worker_count / 2));
-
-    // ForceCacheSize settings are byte counts. Let Roblox size its mesh and
-    // SLIM content caches; values like 256/128 would cap them to a few bytes.
-    // Leave MSAA selection to Roblox or explicit client-settings overrides.
-    // Forcing one sample disables anti-aliasing even at maximum quality.
-    // Every name here exists in the supported builds. Shadow and texture
-    // sharpness stay with Roblox's quality level.
-    const std::array<ClientSetting, 36> rendering_settings = {{
-        {"FIntSmoothClusterTaskQueueMaxParallelTasks", workers},
-        {"FIntOcclusionWorkerThreadCount", occlusion_workers},
-        {"FFlagMovePrerenderV2", "True"},
-        {"FFlagUITextureCompressionDesktop", "True"},
-        {"FFlagTCTextureCompressionDesktop", "True"},
-        {"FFlagUITextureUncompressed", "False"},
-        {"FFlagPhysicsMeshCompression", "True"},
-        {"FFlagMeshLodApplyGeomMeshOptimizer", "False"},
-        {"FIntDefaultMeshCacheSizeMB", "64"},
-        {"FIntRenderMeshOrphanBudgetMB", "8"},
-        {"FIntTerrainGpuMeshMemoryTargetMib", "32"},
-        {"FIntAvatarMeshMemoryMax", "33554432"},
-        {"FIntSmoothTerrainPhysicsCacheSize", "32"},
-        {"FIntRenderTextureTotalBudgetMB", "128"},
-        {"FIntRenderTextureOrphanBudgetMB", "8"},
-        {"FFlagStreamingObserverMemoryOptimization", "True"},
-        {"FIntNetworkStreamingGCMaxMicroSecondLimit", "5000"},
-        {"FFlagfeatureFastClusterCacheEnabled", "True"},
-        {"FFlagEnableMultiVETextureManagerSharing", "True"},
-        {"FFlagVulkanCompressedTextureAliasing", "True"},
-        {"FFlagCurlUsePools", "True"},
-        {"FIntRenderTextureCompositorBudget", "32"},
-        {"FIntTextureCompositorLowResFactor", "2"},
-        {"FFlagContentProviderMmapAssets", "True"},
-        {"FIntInitialAudioAssetCacheSize", "32"},
-        {"FIntAvatarTextureMemoryMax", "33554432"},
-        {"FFlagEnableSLIMAvatars", "True"},
-        {"FFlagEnableSlimAvatarsDefaultEnabled", "True"},
-        {"FFlagLayeredClothingCacheOptimizations", "True"},
-        {"FFlagLuauStartupGcSuppression", "False"},
-        {"FIntLuauGcGoalCore", "120"},
-        {"FIntLuauGcStartupWorkingSetMb", "64"},
-        {"FIntTaskSchedulerMaxTempArenaSizeBytes", "16777216"},
-        {"FIntProjectedMaxBytesUsedForSoundsMB", "32"},
-        {"FIntAudioMetadataCacheSizeKB", "2048"},
-        {"FIntDefaultAudioDecodeBufferSizeMs", "50"},
+    // Values where Roblox's live PCDesktopClient settings differ from its
+    // GoogleAndroidApp settings. Keep these names and values in step with the
+    // live flag lists: names absent from the active build are ignored by
+    // Roblox, and a wrong prefix silently falls back to the Android default.
+    const std::array<ClientSetting, 11> rendering_settings = {{
+        {"FFlagFRMUseSteppedFrameTimeTarget", "True"},
+        {"FFlagFRMUseConstantFrameTimeTarget", "False"},
+        {"DFIntFRMConstantFrameTimeTargetMs", "0"},
+        {"FIntFRMConstantFrameTimeTargetMsStatic", "0"},
+        {"DFIntParallelNarrowPhaseSerialCutoff", "50"},
+        {"DFIntTextureCompositorActiveJobs", "8"},
+        {"FIntRenderTextureOrphanMinBudgetMB", "64"},
+        {"FIntRenderTextureProcessingBudgetMilliseconds", "16"},
+        {"DFIntMeshNLoDs", "5"},
+        {"FIntTerrainArraySliceSize", "256"},
+        {"FIntOcclusionWorkerThreadCount", "2"},
     }};
     apply_settings(rendering_settings);
   }

@@ -244,6 +244,77 @@ TEST_F(RunningInstanceTest, ReadsHowAProcessWasStarted) {
   EXPECT_FALSE(ReadLaunchCommand(-1).has_value());
 }
 
+TEST_F(RunningInstanceTest, ReadsOwnLaunchCommandAfterDumpabilityIsCleared) {
+  ASSERT_EXIT(
+      {
+        if (setenv("LIGHTCAP_SELF_TEST", "1", 1) != 0 ||
+            prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0) {
+          std::_Exit(10);
+        }
+        const std::optional<LaunchCommand> command =
+            ReadLaunchCommand(getpid());
+        if (!command.has_value() || command->arguments.empty()) std::_Exit(11);
+        bool found_environment = false;
+        for (const std::string& variable : command->environment) {
+          if (variable == "LIGHTCAP_SELF_TEST=1") found_environment = true;
+        }
+        std::_Exit(
+            found_environment && !command->working_directory.empty() ? 0 : 12);
+      },
+      ::testing::ExitedWithCode(0), "");
+}
+
+TEST_F(RunningInstanceTest, SavesAndRemovesTheRestartLaunchCommand) {
+  const std::filesystem::path saved_path =
+      std::filesystem::path(lock_.string() + ".launch.json");
+  ASSERT_TRUE(SaveRunningInstanceLaunchCommand(lock_));
+  ASSERT_TRUE(std::filesystem::exists(saved_path));
+  EXPECT_EQ(std::filesystem::status(saved_path).permissions() &
+                (std::filesystem::perms::group_all |
+                 std::filesystem::perms::others_all),
+            std::filesystem::perms::none);
+  RemoveRunningInstanceLaunchCommand(lock_);
+  EXPECT_FALSE(std::filesystem::exists(saved_path));
+}
+
+TEST_F(RunningInstanceTest, RestartUsesSavedLaunchCommandWhenProcIsHidden) {
+  StartHolder(false, true);
+  if (ReadLaunchCommand(holder_).has_value()) {
+    GTEST_SKIP() << "this user can read every process, as root can";
+  }
+  const std::filesystem::path program = directory_ / "program.sh";
+  const std::filesystem::path marker = directory_ / "marker";
+  std::ofstream(program)
+      << "#!/bin/sh\nprintf '%s|%s' \"$1\" \"$LIGHTCAP_TEST\" > '"
+      << marker.string() << "'\n";
+  std::filesystem::permissions(program, std::filesystem::perms::owner_all);
+  const std::string saved =
+      std::string(R"({"pid":)") + std::to_string(holder_) +
+      R"(,"arguments":["renamed","first"],"environment":["LIGHTCAP_TEST=saved"],"working_directory":")" +
+      std::filesystem::canonical(directory_).string() + R"("})";
+  const std::filesystem::path saved_path =
+      std::filesystem::path(lock_.string() + ".launch.json");
+  std::ofstream(saved_path) << saved;
+  std::filesystem::permissions(
+      saved_path,
+      std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
+  std::string error;
+  ASSERT_TRUE(
+      RestartRunningInstance(lock_, program, milliseconds(5000), &error))
+      << error;
+  EXPECT_EQ(waitpid(holder_, nullptr, 0), holder_);
+  holder_ = -1;
+  for (int attempt = 0; attempt < 100 && !std::filesystem::exists(marker);
+       ++attempt) {
+    std::this_thread::sleep_for(milliseconds(20));
+  }
+  ASSERT_TRUE(std::filesystem::exists(marker));
+  std::string text;
+  std::getline(std::ifstream(marker), text);
+  EXPECT_EQ(text, "first|saved");
+  std::filesystem::remove(saved_path);
+}
+
 TEST_F(RunningInstanceTest, StartDetachedPassesArgumentsAndEnvironment) {
   const std::filesystem::path marker = directory_ / "marker";
   const std::filesystem::path program = directory_ / "program.sh";

@@ -130,9 +130,9 @@ TEST(PerformancePolicyTest, SizesFullMultithreadingFromPhysicalCoreCount) {
   EXPECT_EQ(parsed.at("DFIntTaskSchedulerTargetFps"), "240");
   EXPECT_EQ(parsed.at("FIntTaskSchedulerThreadMin"), "14");
   EXPECT_EQ(parsed.at("FIntTaskSchedulerAsyncTasksMinimumThreadCount"), "14");
-  EXPECT_EQ(parsed.at("FIntSmoothClusterTaskQueueMaxParallelTasks"), "14");
-  EXPECT_EQ(parsed.at("FIntOcclusionWorkerThreadCount"), "7");
-  EXPECT_EQ(parsed.at("FFlagMovePrerenderV2"), "True");
+  EXPECT_FALSE(parsed.contains("FIntSmoothClusterTaskQueueMaxParallelTasks"));
+  EXPECT_EQ(parsed.at("FIntOcclusionWorkerThreadCount"), "2");
+  EXPECT_FALSE(parsed.contains("FFlagMovePrerenderV2"));
   EXPECT_FALSE(parsed.contains("FIntTaskSchedulerAutoThreadLimit"));
   EXPECT_FALSE(parsed.contains("FFlagTaskSchedulerLimitTargetFpsTo2402"));
 }
@@ -142,15 +142,15 @@ TEST(PerformancePolicyTest, AcceptsIdenticalExplicitModeValues) {
   std::string error;
   ASSERT_TRUE(MergePerformanceClientSettingsOverrides(
       {true, 14},
-      R"({"FIntOcclusionWorkerThreadCount":"7","FFlagMovePrerenderV2":"True"})",
+      R"({"DFIntParallelNarrowPhaseSerialCutoff":"50","FIntOcclusionWorkerThreadCount":"2"})",
       &merged, &error))
       << error;
 
   const nlohmann::json parsed =
       nlohmann::json::parse(merged, nullptr, false, true);
   ASSERT_TRUE(parsed.is_object());
-  EXPECT_EQ(parsed.at("FIntOcclusionWorkerThreadCount"), "7");
-  EXPECT_EQ(parsed.at("FFlagMovePrerenderV2"), "True");
+  EXPECT_EQ(parsed.at("DFIntParallelNarrowPhaseSerialCutoff"), "50");
+  EXPECT_EQ(parsed.at("FIntOcclusionWorkerThreadCount"), "2");
 }
 
 TEST(PerformancePolicyTest, WorkerModesRetainRobloxManagedAssetCacheSizes) {
@@ -165,7 +165,7 @@ TEST(PerformancePolicyTest, WorkerModesRetainRobloxManagedAssetCacheSizes) {
     ASSERT_TRUE(MergePerformanceClientSettingsOverrides(
         policy, "{}", &merged, &error)) << error;
     const auto parsed = nlohmann::json::parse(merged);
-    EXPECT_EQ(parsed.at("FIntSmoothClusterTaskQueueMaxParallelTasks"), "14");
+    EXPECT_EQ(parsed.at("FIntRenderTextureOrphanMinBudgetMB"), "64");
     // ForceCacheSize values are bytes, not MiB; tiny fixed values cause
     // immediate eviction instead of preserving the normal asset caches.
     EXPECT_FALSE(parsed.contains("FIntMeshContentProviderForceCacheSize"));
@@ -232,8 +232,9 @@ TEST(PerformancePolicyTest, LatencyModePreservesRobloxManagedWorkerPools) {
   EXPECT_EQ(parsed.at("DFIntSimMidPhaseContactPipelineBatchSize"), "128");
   EXPECT_FALSE(parsed.contains("FIntTaskSchedulerThreadMin"));
   EXPECT_FALSE(parsed.contains("FIntTaskSchedulerAutoThreadLimit"));
-  EXPECT_FALSE(parsed.contains("FIntSmoothClusterTaskQueueMaxParallelTasks"));
+  EXPECT_FALSE(parsed.contains("DFIntParallelNarrowPhaseSerialCutoff"));
   EXPECT_FALSE(parsed.contains("FIntOcclusionWorkerThreadCount"));
+  EXPECT_FALSE(parsed.contains("DFIntTextureCompositorActiveJobs"));
 }
 
 TEST(PerformancePolicyTest, ThroughputModeUsesEveryPhysicalCore) {
@@ -252,8 +253,36 @@ TEST(PerformancePolicyTest, ThroughputModeUsesEveryPhysicalCore) {
   EXPECT_EQ(parsed.at("FIntTaskSchedulerAutoThreadLimit"), "14");
   EXPECT_EQ(parsed.at("FIntTaskSchedulerAsyncTasksMinimumThreadCount"), "3");
   EXPECT_EQ(parsed.at("DFIntSimMidPhaseContactPipelineBatchSize"), "128");
-  EXPECT_EQ(parsed.at("FIntSmoothClusterTaskQueueMaxParallelTasks"), "14");
-  EXPECT_EQ(parsed.at("FIntOcclusionWorkerThreadCount"), "7");
+  EXPECT_FALSE(parsed.contains("FIntSmoothClusterTaskQueueMaxParallelTasks"));
+  EXPECT_EQ(parsed.at("FIntOcclusionWorkerThreadCount"), "2");
+}
+
+TEST(PerformancePolicyTest, PresetUsesLiveDesktopAndroidDifferences) {
+  PerformancePolicy policy =
+      ParsePerformancePolicy("false", "0", "auto", "throughput");
+  policy.physical_core_count = 14;
+  std::string merged;
+  std::string error;
+  ASSERT_TRUE(
+      MergePerformanceClientSettingsOverrides(policy, "{}", &merged, &error))
+      << error;
+  const nlohmann::json parsed = nlohmann::json::parse(merged);
+  const std::pair<const char*, const char*> expected[] = {
+      {"FFlagFRMUseSteppedFrameTimeTarget", "True"},
+      {"FFlagFRMUseConstantFrameTimeTarget", "False"},
+      {"DFIntFRMConstantFrameTimeTargetMs", "0"},
+      {"FIntFRMConstantFrameTimeTargetMsStatic", "0"},
+      {"DFIntParallelNarrowPhaseSerialCutoff", "50"},
+      {"DFIntTextureCompositorActiveJobs", "8"},
+      {"FIntRenderTextureOrphanMinBudgetMB", "64"},
+      {"FIntRenderTextureProcessingBudgetMilliseconds", "16"},
+      {"DFIntMeshNLoDs", "5"},
+      {"FIntTerrainArraySliceSize", "256"},
+      {"FIntOcclusionWorkerThreadCount", "2"},
+  };
+  for (const auto& [name, value] : expected) {
+    EXPECT_EQ(parsed.at(name), value) << name;
+  }
 }
 
 TEST(PerformancePolicyTest, PresetSetsOnlyFlagsRobloxReadsAndLeavesVisualsAlone) {
@@ -266,8 +295,8 @@ TEST(PerformancePolicyTest, PresetSetsOnlyFlagsRobloxReadsAndLeavesVisualsAlone)
       MergePerformanceClientSettingsOverrides(policy, "{}", &merged, &error))
       << error;
   const nlohmann::json parsed = nlohmann::json::parse(merged);
-  // Absent from Roblox 2.742 and 2.746, set under the wrong type prefix, or
-  // changing shadows and texture sharpness.
+  // Absent from Roblox's live PC or Android settings, set under the wrong
+  // type prefix, or changing visuals/quality that stay with Roblox.
   for (const char* name : {
            "FFlagAdaptiveMeshCacheSizeForAndroid",
            "FFlagDeduplicateLodRemovalRegions",
@@ -298,6 +327,41 @@ TEST(PerformancePolicyTest, PresetSetsOnlyFlagsRobloxReadsAndLeavesVisualsAlone)
            "FIntTM2ShadowMapMaxMips",
            "FIntRenderShadowMapDepthCacheMemLimit",
            "FFlagRenderAllocateShadowMapResourcesOnDemand",
+           "FIntSmoothClusterTaskQueueMaxParallelTasks",
+           "FFlagMovePrerenderV2",
+           "FFlagUITextureCompressionDesktop",
+           "FFlagTCTextureCompressionDesktop",
+           "FFlagUITextureUncompressed",
+           "FFlagPhysicsMeshCompression",
+           "FFlagMeshLodApplyGeomMeshOptimizer",
+           "FIntDefaultMeshCacheSizeMB",
+           "FIntRenderMeshOrphanBudgetMB",
+           "FIntTerrainGpuMeshMemoryTargetMib",
+           "FIntAvatarMeshMemoryMax",
+           "FIntSmoothTerrainPhysicsCacheSize",
+           "FIntRenderTextureTotalBudgetMB",
+           "FIntRenderTextureOrphanBudgetMB",
+           "FFlagStreamingObserverMemoryOptimization",
+           "FIntNetworkStreamingGCMaxMicroSecondLimit",
+           "FFlagfeatureFastClusterCacheEnabled",
+           "FFlagEnableMultiVETextureManagerSharing",
+           "FFlagVulkanCompressedTextureAliasing",
+           "FFlagCurlUsePools",
+           "FIntRenderTextureCompositorBudget",
+           "FIntTextureCompositorLowResFactor",
+           "FFlagContentProviderMmapAssets",
+           "FIntInitialAudioAssetCacheSize",
+           "FIntAvatarTextureMemoryMax",
+           "FFlagEnableSLIMAvatars",
+           "FFlagEnableSlimAvatarsDefaultEnabled",
+           "FFlagLayeredClothingCacheOptimizations",
+           "FFlagLuauStartupGcSuppression",
+           "FIntLuauGcGoalCore",
+           "FIntLuauGcStartupWorkingSetMb",
+           "FIntTaskSchedulerMaxTempArenaSizeBytes",
+           "FIntProjectedMaxBytesUsedForSoundsMB",
+           "FIntAudioMetadataCacheSizeKB",
+           "FIntDefaultAudioDecodeBufferSizeMs",
        }) {
     EXPECT_FALSE(parsed.contains(name)) << name;
   }
@@ -329,19 +393,19 @@ TEST(PerformancePolicyTest, KeepsUserOverridesThatConflictWithPreset) {
   std::vector<std::string> kept;
   ASSERT_TRUE(MergePerformanceClientSettingsOverrides(
       {true, 14},
-      R"({"FIntOcclusionWorkerThreadCount":"2","FFlagMovePrerenderV2":true,)"
+      R"({"DFIntMeshNLoDs":"3","FFlagFRMUseSteppedFrameTimeTarget":true,)"
       R"("FIntDebugForceMSAASamples":4})",
       &merged, &error, &kept))
       << error;
   const nlohmann::json parsed = nlohmann::json::parse(merged);
-  EXPECT_EQ(parsed.at("FIntOcclusionWorkerThreadCount"), "2");
-  EXPECT_EQ(parsed.at("FFlagMovePrerenderV2"), true);
+  EXPECT_EQ(parsed.at("DFIntMeshNLoDs"), "3");
+  EXPECT_EQ(parsed.at("FFlagFRMUseSteppedFrameTimeTarget"), true);
   EXPECT_EQ(parsed.at("FIntDebugForceMSAASamples"), 4);
-  EXPECT_EQ(parsed.at("FFlagContentProviderMmapAssets"), "True");
+  EXPECT_EQ(parsed.at("FIntTerrainArraySliceSize"), "256");
   // The preset does not set MSAA, so that value passes through without
   // counting as a kept conflict.
-  EXPECT_EQ(kept, (std::vector<std::string>{"FIntOcclusionWorkerThreadCount",
-                                            "FFlagMovePrerenderV2"}));
+  EXPECT_EQ(kept, (std::vector<std::string>{"FFlagFRMUseSteppedFrameTimeTarget",
+                                            "DFIntMeshNLoDs"}));
 
   PerformancePolicy latency =
       ParsePerformancePolicy("true", "0", "auto", "latency");
@@ -359,10 +423,10 @@ TEST(PerformancePolicyTest, KeepsUserOverridesThatConflictWithPreset) {
 
   kept.clear();
   ASSERT_TRUE(MergeRuntimeClientSettingsOverrides(
-      ParseFrameRatePolicy(""), {true, 14},
-      R"({"FIntOcclusionWorkerThreadCount":"2"})", &merged, &error, &kept))
+      ParseFrameRatePolicy(""), {true, 14}, R"({"DFIntMeshNLoDs":"3"})",
+      &merged, &error, &kept))
       << error;
-  EXPECT_EQ(kept, (std::vector<std::string>{"FIntOcclusionWorkerThreadCount"}));
+  EXPECT_EQ(kept, (std::vector<std::string>{"DFIntMeshNLoDs"}));
 }
 
 TEST(PerformancePolicyTest, RejectsMalformedOverrides) {

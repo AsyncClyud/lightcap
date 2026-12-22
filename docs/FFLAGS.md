@@ -190,9 +190,13 @@ You don't need to set these.
 
 **Your value wins:**
 
-- **Performance preset:** sets CPU threads, memory, textures and audio for
-  your PC. On when **Physics worker mode** is `throughput` (default) or
-  `latency`, or **Multithreaded rendering** is on. The log says
+- **Performance preset:** sets the 11 client settings where Roblox's live
+  `PCDesktopClient` values differ from `GoogleAndroidApp`: stepped frame-time
+  targets, narrow-phase cutoff, texture compositor jobs, texture orphan and
+  processing budgets, mesh LODs, terrain slice size and occlusion workers. It
+  also sizes the task scheduler and physics workers for your CPU. On when
+  **Physics worker mode** is `throughput` (default) or `latency`, or
+  **Multithreaded rendering** is on. The log says
   `keeping … over the performance preset` when your flag replaces one. Full
   list: [`src/runtime/performance_policy.cc`](../src/runtime/performance_policy.cc).
 - `FIntRenderForceVideoMemorySize`: set from your RAM.

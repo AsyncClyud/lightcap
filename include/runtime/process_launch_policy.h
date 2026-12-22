@@ -13,10 +13,11 @@ std::vector<std::string> ClearHostMimallocEnvironment(std::string* error);
 
 // Call only for interactive launches, before creating any threads. Removes an
 // inherited soft CPU limit when the hard limit is unlimited, demotes the
-// calling thread from FIFO/RR scheduling, and strips inherited host MIMALLOC_*
-// environment variables before libroblox's embedded mimalloc initializes.
-// Returns diagnostics for the session log, including failures; never changes
-// hard limits or signal dispositions.
+// calling thread from FIFO/RR scheduling, clears process dumpability so other
+// programs cannot trace or read/write the game's memory, and strips inherited
+// host MIMALLOC_* environment variables before libroblox's embedded mimalloc
+// initializes. Returns diagnostics for the session log, including failures;
+// never changes hard limits or signal dispositions.
 std::string ApplyInteractiveProcessLaunchPolicy();
 
 }  // namespace mocktail::runtime

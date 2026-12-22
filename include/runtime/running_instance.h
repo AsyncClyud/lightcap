@@ -53,8 +53,18 @@ struct LaunchCommand {
 std::vector<std::string> ParseProcArguments(std::string_view cmdline);
 std::vector<std::string> ParseProcEnvironment(std::string_view variables);
 
-// Nothing when /proc cannot be read, as for another user's process.
+// Reads how a process was started. This process is read from its own
+// in-memory environment and /proc/self even after it stops being dumpable;
+// another process is read from /proc, so nothing is returned when that is
+// blocked, as for a non-dumpable or other-user process.
 std::optional<LaunchCommand> ReadLaunchCommand(pid_t pid);
+
+// Saves this game process's launch command beside `lock_file` for the settings
+// window, which cannot inspect a non-dumpable game through /proc. The file is
+// owner-only and tied to this process's pid; stale files are ignored and
+// removed on normal exit.
+bool SaveRunningInstanceLaunchCommand(const std::filesystem::path& lock_file);
+void RemoveRunningInstanceLaunchCommand(const std::filesystem::path& lock_file);
 
 // Starts `program` in a session of its own, so it keeps running after this
 // process exits. Empty arguments run it with just its path; an empty

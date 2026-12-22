@@ -19,8 +19,22 @@ Release notes on GitHub are taken from the matching section here.
   Deutsch (`de`) or Русский (`ru`) for the launcher, its Home and Servers pages and its settings
   window. `LIGHTCAP_LAUNCHER_LANGUAGE` overrides it for one run.
 
+### Security
+
+- The running game marks itself non-dumpable before Roblox starts, so other
+  same-user programs cannot attach with `ptrace`, read or change its memory
+  through `/proc/<pid>/mem` or `process_vm_*`, or read `/proc/<pid>/environ`.
+  Restarting from Settings uses an owner-only launch record beside the instance
+  lock, which is removed when the game exits.
+
 ### Changed
 
+- The performance preset now sets only the 11 client settings where Roblox's
+  live `PCDesktopClient` settings differ from `GoogleAndroidApp`: stepped
+  frame-time targets, narrow-phase cutoff, texture compositor jobs, texture
+  orphan and processing budgets, mesh LODs, terrain slice size and occlusion
+  workers. Flags absent from the live builds were dropped, and
+  `DFIntTextureCompositorActiveJobs` now uses the type prefix Roblox reads.
 - JNI method lookups reuse cached name-and-signature keys without allocating a temporary string,
   and string charset checks and modified UTF-8 region copies avoid extra allocations and global
   locks.

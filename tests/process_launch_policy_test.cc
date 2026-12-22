@@ -1,8 +1,10 @@
 #include "runtime/process_launch_policy.h"
 
+#include <fcntl.h>
 #include <gtest/gtest.h>
 #include <sched.h>
 #include <signal.h>
+#include <sys/prctl.h>
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -16,6 +18,23 @@
 
 namespace mocktail::runtime {
 namespace {
+
+TEST(ProcessLaunchPolicyTest, ClearsDumpabilityForOtherProcesses) {
+  ASSERT_EXIT(
+      {
+        const std::string diagnostics = ApplyInteractiveProcessLaunchPolicy();
+        if (prctl(PR_GET_DUMPABLE, 0, 0, 0, 0) != 0) std::_Exit(10);
+        const int descriptor = open("/proc/self/environ", O_RDONLY);
+        if (descriptor >= 0) {
+          close(descriptor);
+          std::_Exit(11);
+        }
+        std::_Exit(diagnostics.find("cleared dumpability") != std::string::npos
+                       ? 0
+                       : 12);
+      },
+      ::testing::ExitedWithCode(0), "");
+}
 
 TEST(ProcessLaunchPolicyTest, SurvivesInheritedSoftCpuLimit) {
   rlimit limit{};

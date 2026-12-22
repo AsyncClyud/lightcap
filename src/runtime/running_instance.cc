@@ -12,8 +12,12 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <thread>
+
+#define JSON_NOEXCEPTION 1
+#include <nlohmann/json.hpp>
 
 #include "runtime/launcher.h"
 
@@ -89,9 +93,109 @@ std::vector<std::string> ParseProcEnvironment(std::string_view variables) {
   return entries;
 }
 
+std::optional<LaunchCommand> ReadOwnLaunchCommand() {
+  bool read_arguments = false;
+  const std::string cmdline =
+      ReadProcFile("/proc/self/cmdline", &read_arguments);
+  if (!read_arguments || cmdline.empty()) {
+    return std::nullopt;
+  }
+  std::vector<std::string> environment;
+  for (char** entry = environ; entry != nullptr && *entry != nullptr; ++entry) {
+    environment.emplace_back(*entry);
+  }
+  std::error_code cwd_error;
+  const std::filesystem::path working_directory =
+      std::filesystem::current_path(cwd_error);
+  if (cwd_error) {
+    return std::nullopt;
+  }
+  return LaunchCommand{ParseProcArguments(cmdline), std::move(environment),
+                       working_directory};
+}
+
+std::filesystem::path LaunchCommandPath(
+    const std::filesystem::path& lock_file) {
+  if (lock_file.empty()) {
+    return {};
+  }
+  return std::filesystem::path(lock_file.string() + ".launch.json");
+}
+
+std::string ReadAllFromDescriptor(int descriptor, std::size_t limit) {
+  std::string text;
+  char buffer[4096];
+  for (;;) {
+    const ssize_t count = read(descriptor, buffer, sizeof(buffer));
+    if (count < 0 && errno == EINTR) {
+      continue;
+    }
+    if (count <= 0) {
+      return text;
+    }
+    if (text.size() + static_cast<std::size_t>(count) > limit) {
+      return {};
+    }
+    text.append(buffer, static_cast<std::size_t>(count));
+  }
+}
+
+std::optional<LaunchCommand> ReadSavedLaunchCommand(
+    const std::filesystem::path& lock_file, pid_t pid) {
+  const std::filesystem::path path = LaunchCommandPath(lock_file);
+  if (path.empty()) {
+    return std::nullopt;
+  }
+  const int descriptor = open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+  if (descriptor < 0) {
+    return std::nullopt;
+  }
+  struct stat status{};
+  if (fstat(descriptor, &status) != 0 || !S_ISREG(status.st_mode) ||
+      status.st_uid != getuid() ||
+      (status.st_mode & (S_IRWXG | S_IRWXO)) != 0) {
+    close(descriptor);
+    return std::nullopt;
+  }
+  const std::string text = ReadAllFromDescriptor(descriptor, 1024 * 1024);
+  close(descriptor);
+  if (text.empty()) {
+    return std::nullopt;
+  }
+  const nlohmann::json parsed = nlohmann::json::parse(text, nullptr, false);
+  if (parsed.is_discarded() || !parsed.is_object() || !parsed.contains("pid") ||
+      !parsed["pid"].is_number_integer() ||
+      parsed["pid"].get<long long>() != static_cast<long long>(pid) ||
+      !parsed.contains("arguments") || !parsed["arguments"].is_array() ||
+      !parsed.contains("environment") || !parsed["environment"].is_array() ||
+      !parsed.contains("working_directory") ||
+      !parsed["working_directory"].is_string()) {
+    return std::nullopt;
+  }
+  LaunchCommand command;
+  for (const auto& argument : parsed["arguments"]) {
+    if (!argument.is_string()) {
+      return std::nullopt;
+    }
+    command.arguments.push_back(argument.get<std::string>());
+  }
+  for (const auto& variable : parsed["environment"]) {
+    if (!variable.is_string()) {
+      return std::nullopt;
+    }
+    command.environment.push_back(variable.get<std::string>());
+  }
+  command.working_directory =
+      std::filesystem::path(parsed["working_directory"].get<std::string>());
+  return command;
+}
+
 std::optional<LaunchCommand> ReadLaunchCommand(pid_t pid) {
   if (pid <= 0) {
     return std::nullopt;
+  }
+  if (pid == getpid()) {
+    return ReadOwnLaunchCommand();
   }
   const std::string directory = "/proc/" + std::to_string(pid);
   bool read_arguments = false;
@@ -109,6 +213,61 @@ std::optional<LaunchCommand> ReadLaunchCommand(pid_t pid) {
   return LaunchCommand{ParseProcArguments(cmdline),
                        ParseProcEnvironment(variables),
                        std::move(working_directory)};
+}
+
+bool SaveRunningInstanceLaunchCommand(const std::filesystem::path& lock_file) {
+  const std::filesystem::path path = LaunchCommandPath(lock_file);
+  const std::optional<LaunchCommand> command = ReadOwnLaunchCommand();
+  if (path.empty() || !command.has_value()) {
+    return false;
+  }
+  nlohmann::json document = {
+      {"pid", static_cast<long long>(getpid())},
+      {"arguments", command->arguments},
+      {"environment", command->environment},
+      {"working_directory", command->working_directory.string()},
+  };
+  const std::string text = document.dump();
+  const std::filesystem::path temporary =
+      std::filesystem::path(path.string() + ".tmp." + std::to_string(getpid()));
+  const int descriptor =
+      open(temporary.c_str(),
+           O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
+  if (descriptor < 0) {
+    return false;
+  }
+  if (fchmod(descriptor, 0600) != 0) {
+    close(descriptor);
+    unlink(temporary.c_str());
+    return false;
+  }
+  std::size_t written = 0;
+  while (written < text.size()) {
+    const ssize_t count =
+        write(descriptor, text.data() + written, text.size() - written);
+    if (count < 0 && errno == EINTR) {
+      continue;
+    }
+    if (count <= 0) {
+      close(descriptor);
+      unlink(temporary.c_str());
+      return false;
+    }
+    written += static_cast<std::size_t>(count);
+  }
+  if (close(descriptor) != 0 || rename(temporary.c_str(), path.c_str()) != 0) {
+    unlink(temporary.c_str());
+    return false;
+  }
+  return true;
+}
+
+void RemoveRunningInstanceLaunchCommand(
+    const std::filesystem::path& lock_file) {
+  const std::filesystem::path path = LaunchCommandPath(lock_file);
+  if (!path.empty()) {
+    unlink(path.c_str());
+  }
 }
 
 bool CanRestartFromSettings(const Environment& environment) {
@@ -306,8 +465,11 @@ bool RestartRunningInstance(const std::filesystem::path& lock_file,
     *error = kUnreachableError;
     return false;
   }
-  const std::optional<LaunchCommand> command =
+  std::optional<LaunchCommand> command =
       instance.running ? ReadLaunchCommand(instance.pid) : std::nullopt;
+  if (instance.running && !command.has_value()) {
+    command = ReadSavedLaunchCommand(lock_file, instance.pid);
+  }
   if (instance.running && !command.has_value()) {
     *error = "cannot read how Lightcap was started, so it was left running";
     return false;
