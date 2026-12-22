@@ -549,6 +549,14 @@ int main(int argc, char* argv[]) {
       environment, paths,
       command_line.options.mode == mocktail::runtime::CommandMode::kRun);
   std::optional<mocktail::runtime::SingleInstanceLock> instance_lock;
+  struct LaunchCommandFileCleanup {
+    std::optional<std::filesystem::path> lock_file;
+    ~LaunchCommandFileCleanup() {
+      if (lock_file.has_value()) {
+        mocktail::runtime::RemoveRunningInstanceLaunchCommand(*lock_file);
+      }
+    }
+  } launch_command_file_cleanup;
   ExternalLaunchBrokerScope external_launch_broker;
   mocktail::runtime::ExternalLaunchBrokerOptions broker_options;
   const bool isolated_canary =
@@ -617,8 +625,10 @@ int main(int argc, char* argv[]) {
     }
     // The settings window cannot read /proc once this process is made
     // non-dumpable below, so leave an owner-only copy beside the lock file.
-    (void)mocktail::runtime::SaveRunningInstanceLaunchCommand(
-        instance_lock->path());
+    if (mocktail::runtime::SaveRunningInstanceLaunchCommand(
+            instance_lock->path())) {
+      launch_command_file_cleanup.lock_file = instance_lock->path();
+    }
   }
   std::optional<mocktail::runtime::SingleInstanceLock> roblox_data_lock;
   if (command_line.options.mode == mocktail::runtime::CommandMode::kRun) {

@@ -379,12 +379,6 @@ extern "C" int mocktail_bionic_setsockopt(int socket, int level,
                                             option_value, option_length);
 }
 
-extern "C" ssize_t mocktail_bionic_sendmsg(int socket,
-                                            const struct msghdr *message,
-                                            int flags) {
-  return mocktail::compat::BionicSendmsg(socket, message, flags);
-}
-
 namespace {
 
 std::atomic<MocktailDatagramObserver> g_datagram_observer{nullptr};
@@ -401,11 +395,84 @@ void NotifyDatagram(bool outgoing, const struct sockaddr *peer,
   errno = saved_errno;
 }
 
+// RbxTransport uses sendmsg/recvmsg/sendmmsg/recvmmsg on connected UDP
+// sockets, where the message header carries no peer address. Ask the kernel
+// for the connected peer so the monitor still sees those datagrams.
+void NotifyPeer(bool outgoing, int socket, const struct sockaddr *peer,
+                socklen_t peer_length, ssize_t bytes) {
+  if (bytes < 0 ||
+      g_datagram_observer.load(std::memory_order_acquire) == nullptr) {
+    return;
+  }
+  const int saved_errno = errno;
+  sockaddr_storage connected{};
+  if (peer == nullptr || peer_length == 0) {
+    socklen_t length = static_cast<socklen_t>(sizeof(connected));
+    if (::getpeername(socket, reinterpret_cast<sockaddr *>(&connected),
+                      &length) != 0) {
+      errno = saved_errno;
+      return;
+    }
+    peer = reinterpret_cast<const struct sockaddr *>(&connected);
+    peer_length = length;
+  }
+  NotifyDatagram(outgoing, peer, peer_length, bytes);
+  errno = saved_errno;
 }
+
+void NotifyMessage(bool outgoing, int socket, const struct msghdr *message,
+                   ssize_t bytes) {
+  if (message == nullptr) {
+    return;
+  }
+  NotifyPeer(outgoing, socket,
+             static_cast<const struct sockaddr *>(message->msg_name),
+             message->msg_namelen, bytes);
+}
+
+}  // namespace
 
 extern "C" void mocktail_bionic_set_datagram_observer(
     MocktailDatagramObserver observer) {
   g_datagram_observer.store(observer, std::memory_order_release);
+}
+
+extern "C" ssize_t mocktail_bionic_sendmsg(int socket,
+                                           const struct msghdr *message,
+                                           int flags) {
+  const ssize_t sent = mocktail::compat::BionicSendmsg(socket, message, flags);
+  NotifyMessage(true, socket, message, sent);
+  return sent;
+}
+
+extern "C" ssize_t mocktail_bionic_recvmsg(int socket, struct msghdr *message,
+                                           int flags) {
+  const ssize_t received = ::recvmsg(socket, message, flags);
+  NotifyMessage(false, socket, message, received);
+  return received;
+}
+
+extern "C" int mocktail_bionic_sendmmsg(int socket,
+                                        struct mmsghdr *messages,
+                                        unsigned int count, int flags) {
+  const int sent = ::sendmmsg(socket, messages, count, flags);
+  for (unsigned int index = 0; index < count && index < static_cast<unsigned int>(sent); ++index) {
+    NotifyMessage(true, socket, &messages[index].msg_hdr,
+                  static_cast<ssize_t>(messages[index].msg_len));
+  }
+  return sent;
+}
+
+extern "C" int mocktail_bionic_recvmmsg(int socket, struct mmsghdr *messages,
+                                        unsigned int count, int flags,
+                                        struct timespec *timeout) {
+  const int received = ::recvmmsg(socket, messages, count, flags, timeout);
+  for (unsigned int index = 0;
+       index < count && index < static_cast<unsigned int>(received); ++index) {
+    NotifyMessage(false, socket, &messages[index].msg_hdr,
+                  static_cast<ssize_t>(messages[index].msg_len));
+  }
+  return received;
 }
 
 extern "C" ssize_t mocktail_bionic_sendto(int socket, const void *buffer,
@@ -414,7 +481,7 @@ extern "C" ssize_t mocktail_bionic_sendto(int socket, const void *buffer,
                                            socklen_t destination_length) {
   const ssize_t sent = ::sendto(socket, buffer, length, flags, destination,
                                 destination_length);
-  NotifyDatagram(true, destination, destination_length, sent);
+  NotifyPeer(true, socket, destination, destination_length, sent);
   return sent;
 }
 
@@ -436,8 +503,8 @@ extern "C" ssize_t mocktail_bionic_recvfrom(int socket, void *buffer,
                                              socklen_t *source_length) {
   const ssize_t received =
       ::recvfrom(socket, buffer, length, flags, source, source_length);
-  if (received >= 0 && source_length != nullptr) {
-    NotifyDatagram(false, source, *source_length, received);
-  }
+  const socklen_t source_len =
+      source != nullptr && source_length != nullptr ? *source_length : 0;
+  NotifyPeer(false, socket, source, source_len, received);
   return received;
 }

@@ -476,6 +476,7 @@ void ServerInfoOverlay::Run() {
   std::uint64_t seen_join = monitor_.Snapshot().join;
   JoinNotice join_notice;
   std::string notice_title;
+  std::string notified_location;
   OverlayConfig config = config_;
   OverlayConfigReloader reloader =
       baseline_ ? OverlayConfigReloader(config_file_, *baseline_)
@@ -518,12 +519,21 @@ void ServerInfoOverlay::Run() {
     const ServerSnapshot server = monitor_.Snapshot();
     if (server.join != seen_join) {
       seen_join = server.join;
+      notified_location.clear();
       ArmJoinNotice(&join_notice, now);
     }
     const std::string& place = server.location;
     const bool in_game = server.in_game;
     const std::optional<int> ping = server.ping_ms;
     const int fps = server.fps;
+    // A retried lookup can land after the first notice has expired. Show the
+    // location when it first becomes known for this server visit.
+    if (looks_up && !place.empty() && place != notified_location) {
+      notified_location = place;
+      if (!join_notice.armed && now >= join_notice.until_us) {
+        ArmJoinNotice(&join_notice, now);
+      }
+    }
     const JoinNoticeText notice = UpdateJoinNotice(
         &join_notice, in_game, looks_up, !place.empty(),
         !server.address.empty(), now);

@@ -25,7 +25,19 @@ Release notes on GitHub are taken from the matching section here.
   same-user programs cannot attach with `ptrace`, read or change its memory
   through `/proc/<pid>/mem` or `process_vm_*`, or read `/proc/<pid>/environ`.
   Restarting from Settings uses an owner-only launch record beside the instance
-  lock, which is removed when the game exits.
+  lock, which is removed when the game exits or an early startup error returns.
+- Helper programs no longer inherit the game's Roblox cookie or proxy
+  credential environment variables. The settings window, which forwards the
+  cookie source to Play, marks itself non-dumpable and strips proxy secrets.
+
+### Fixed
+
+- The performance overlay and server location popup now observe Roblox's
+  `sendmsg`, `recvmsg`, `sendmmsg` and `recvmmsg` datagrams on connected UDP
+  sockets, so in-game packet activity advances frame rate and ping samples and
+  starts their HUD and join notice. A failed or unknown server location lookup
+  is retried with a backoff instead of staying unknown, and a location found on
+  a later retry shows its popup.
 
 ### Changed
 

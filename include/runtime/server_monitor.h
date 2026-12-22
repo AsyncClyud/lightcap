@@ -75,6 +75,7 @@ class ServerMonitor final {
   // Tick's own state; only Tick touches it.
   std::uint64_t seen_join_ = 0;
   bool looked_up_ = false;
+  std::int64_t lookup_retry_at_ = 0;
   std::map<std::string, std::string> places_;
   std::future<std::string> lookup_;
   std::string lookup_address_;

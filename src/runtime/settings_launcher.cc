@@ -2,11 +2,16 @@
 
 #include <unistd.h>
 
+#include <cstdlib>
+
 #include <cerrno>
 #include <cstring>
 #include <string>
 
+#include "runtime/helper_environment.h"
 #include "runtime/helper_program.h"
+
+extern char** environ;
 
 namespace mocktail {
 namespace runtime {
@@ -37,7 +42,8 @@ bool ExecSettingsWindow(const Environment& environment, bool settings_page,
   std::vector<char*> arguments;
   for (std::string& argument : strings) arguments.push_back(argument.data());
   arguments.push_back(nullptr);
-  execv(helper.c_str(), arguments.data());
+  const auto child_environment = BuildHelperEnvironment(environ, true);
+  execve(helper.c_str(), arguments.data(), child_environment.data());
   *error = "cannot start the settings window: " +
            std::string(std::strerror(errno));
   return false;

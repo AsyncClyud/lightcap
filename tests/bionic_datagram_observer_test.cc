@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -136,4 +137,104 @@ TEST(BionicDatagramObserverTest, FailedCallsReportNothingAndKeepErrno) {
   g_observed = nullptr;
 }
 
+
+TEST(BionicDatagramObserverTest, ConnectedSendmsgAndRecvmsgAreObserved) {
+  std::vector<Observed> observed;
+  g_observed = &observed;
+  sockaddr_in client_address{};
+  sockaddr_in server_address{};
+  const int client = BoundUdpSocket(&client_address);
+  const int server = BoundUdpSocket(&server_address);
+  ASSERT_GE(client, 0);
+  ASSERT_GE(server, 0);
+  ASSERT_EQ(connect(client, reinterpret_cast<sockaddr*>(&server_address),
+                    sizeof(server_address)),
+            0);
+  ASSERT_EQ(connect(server, reinterpret_cast<sockaddr*>(&client_address),
+                    sizeof(client_address)),
+            0);
+
+  mocktail_bionic_set_datagram_observer(&Record);
+  char payload[24] = {};
+  iovec send_vector{payload, sizeof(payload)};
+  msghdr send_message{};
+  send_message.msg_iov = &send_vector;
+  send_message.msg_iovlen = 1;
+  ASSERT_EQ(mocktail_bionic_sendmsg(client, &send_message, 0),
+            static_cast<ssize_t>(sizeof(payload)));
+
+  char receive_buffer[32] = {};
+  iovec receive_vector{receive_buffer, sizeof(receive_buffer)};
+  msghdr receive_message{};
+  receive_message.msg_iov = &receive_vector;
+  receive_message.msg_iovlen = 1;
+  ASSERT_EQ(mocktail_bionic_recvmsg(server, &receive_message, 0),
+            static_cast<ssize_t>(sizeof(payload)));
+  mocktail_bionic_set_datagram_observer(nullptr);
+
+  ASSERT_EQ(observed.size(), 2U);
+  EXPECT_TRUE(observed[0].outgoing);
+  EXPECT_EQ(observed[0].peer_port, ntohs(server_address.sin_port));
+  EXPECT_EQ(observed[0].bytes, static_cast<ssize_t>(sizeof(payload)));
+  EXPECT_FALSE(observed[1].outgoing);
+  EXPECT_EQ(observed[1].peer_port, ntohs(client_address.sin_port));
+  EXPECT_EQ(observed[1].bytes, static_cast<ssize_t>(sizeof(payload)));
+  close(client);
+  close(server);
+  g_observed = nullptr;
+}
+
+TEST(BionicDatagramObserverTest, BatchedMessagesAreObserved) {
+  std::vector<Observed> observed;
+  g_observed = &observed;
+  sockaddr_in client_address{};
+  sockaddr_in server_address{};
+  const int client = BoundUdpSocket(&client_address);
+  const int server = BoundUdpSocket(&server_address);
+  ASSERT_GE(client, 0);
+  ASSERT_GE(server, 0);
+  ASSERT_EQ(connect(client, reinterpret_cast<sockaddr*>(&server_address),
+                    sizeof(server_address)),
+            0);
+  ASSERT_EQ(connect(server, reinterpret_cast<sockaddr*>(&client_address),
+                    sizeof(client_address)),
+            0);
+
+  mocktail_bionic_set_datagram_observer(&Record);
+  char payloads[2][8] = {};
+  iovec send_vectors[2] = {{payloads[0], sizeof(payloads[0])},
+                           {payloads[1], sizeof(payloads[1])}};
+  mmsghdr send_messages[2] = {};
+  for (int index = 0; index < 2; ++index) {
+    send_messages[index].msg_hdr.msg_iov = &send_vectors[index];
+    send_messages[index].msg_hdr.msg_iovlen = 1;
+  }
+  ASSERT_EQ(mocktail_bionic_sendmmsg(client, send_messages, 2, 0), 2);
+
+  char receive_payloads[2][16] = {};
+  iovec receive_vectors[2] = {
+      {receive_payloads[0], sizeof(receive_payloads[0])},
+      {receive_payloads[1], sizeof(receive_payloads[1])}};
+  mmsghdr receive_messages[2] = {};
+  for (int index = 0; index < 2; ++index) {
+    receive_messages[index].msg_hdr.msg_iov = &receive_vectors[index];
+    receive_messages[index].msg_hdr.msg_iovlen = 1;
+  }
+  ASSERT_EQ(mocktail_bionic_recvmmsg(server, receive_messages, 2, 0, nullptr),
+            2);
+  mocktail_bionic_set_datagram_observer(nullptr);
+
+  ASSERT_EQ(observed.size(), 4U);
+  for (int index = 0; index < 2; ++index) {
+    EXPECT_TRUE(observed[index].outgoing);
+    EXPECT_EQ(observed[index].peer_port, ntohs(server_address.sin_port));
+    EXPECT_EQ(observed[index].bytes, 8);
+    EXPECT_FALSE(observed[index + 2].outgoing);
+    EXPECT_EQ(observed[index + 2].peer_port, ntohs(client_address.sin_port));
+    EXPECT_EQ(observed[index + 2].bytes, 8);
+  }
+  close(client);
+  close(server);
+  g_observed = nullptr;
+}
 }

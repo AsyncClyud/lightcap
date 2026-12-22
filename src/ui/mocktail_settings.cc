@@ -1,5 +1,6 @@
 #include <SDL3/SDL.h>
 #include <adwaita.h>
+#include <sys/prctl.h>
 #include <unistd.h>
 #include <fontconfig/fontconfig.h>
 // After fontconfig.h, which defines its types.
@@ -4073,6 +4074,9 @@ void OnActivate(GtkApplication* application, gpointer user_data) {
 }  // namespace
 
 int main(int argc, char* argv[]) {
+  // The settings window can carry the cookie source forwarded to Play. Keep
+  // other same-user programs from reading it through /proc/<pid>/environ.
+  (void)prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
   g_set_application_name("Lightcap");
   const mocktail::runtime::RuntimePaths paths =
       mocktail::runtime::RuntimePaths::FromEnvironment(

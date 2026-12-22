@@ -2,6 +2,7 @@
 #define MOCKTAIL_COMPAT_BIONIC_SOCKET_RUNTIME_H_
 
 #include <sys/socket.h>
+#include <time.h>
 
 extern "C" {
 
@@ -32,6 +33,15 @@ ssize_t mocktail_bionic_sendto_chk(int socket, const void *buffer,
 ssize_t mocktail_bionic_recvfrom(int socket, void *buffer, size_t length,
                                  int flags, struct sockaddr *source,
                                  socklen_t *source_length);
+
+ssize_t mocktail_bionic_recvmsg(int socket, struct msghdr *message, int flags);
+
+int mocktail_bionic_sendmmsg(int socket, struct mmsghdr *messages,
+                             unsigned int count, int flags);
+
+int mocktail_bionic_recvmmsg(int socket, struct mmsghdr *messages,
+                             unsigned int count, int flags,
+                             struct timespec *timeout);
 
 }  // extern "C"
 

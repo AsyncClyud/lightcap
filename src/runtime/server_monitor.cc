@@ -20,6 +20,9 @@ namespace {
 constexpr std::int64_t kSecondUs = 1000000;
 constexpr std::int64_t kInGameSilenceUs = 5 * kSecondUs;
 constexpr std::int64_t kStatsLogUs = 30 * kSecondUs;
+// A failed or unknown lookup is retried instead of leaving the popup saying
+// unknown for the rest of the server visit.
+constexpr std::int64_t kLookupRetryUs = 30 * kSecondUs;
 constexpr auto kTick = std::chrono::milliseconds(250);
 
 std::int64_t MonotonicMicros() {
@@ -185,6 +188,7 @@ void ServerMonitor::Tick(std::int64_t now) {
       next.port = shared.join_port;
       next.location.clear();
       looked_up_ = false;
+      lookup_retry_at_ = 0;
     }
   }
   if (lookup_.valid() &&
@@ -194,11 +198,18 @@ void ServerMonitor::Tick(std::int64_t now) {
       if (!found.empty()) places_.emplace(lookup_address_, found);
       std::fprintf(stderr, "  [server-info] server=%s location=%s\n",
                    lookup_address_.c_str(), found.empty() ? "unknown" : found.c_str());
-      if (lookup_address_ == next.address) next.location = found;
+      if (lookup_address_ == next.address) {
+        next.location = found;
+        if (found.empty()) {
+          looked_up_ = false;
+          lookup_retry_at_ = now + kLookupRetryUs;
+        }
+      }
     }
   }
   const bool wanted = wanted_.load(std::memory_order_relaxed) != 0;
-  if (wanted && !looked_up_ && !next.address.empty() && !lookup_.valid()) {
+  if (wanted && !looked_up_ && !next.address.empty() && !lookup_.valid() &&
+      now >= lookup_retry_at_) {
     looked_up_ = true;
     const auto cached = places_.find(next.address);
     if (cached != places_.end()) {

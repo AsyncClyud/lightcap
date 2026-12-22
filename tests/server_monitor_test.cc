@@ -102,5 +102,49 @@ TEST(ServerMonitorTest, TellsTheListenerEachSecondAndOnceWhenTheGameIsLeft) {
   EXPECT_EQ(heard.size(), after_leaving) << "nothing more until the next game";
 }
 
+TEST(ServerMonitorTest, RetriesAFailedLocationLookup) {
+  std::atomic<int> attempts{0};
+  ServerMonitor::Options options;
+  options.hook = false;
+  options.frames = [] { return std::uint64_t{0}; };
+  options.look_up = [&attempts](const std::string&,
+                                const std::atomic<bool>*) {
+    const int attempt = attempts.fetch_add(1) + 1;
+    return attempt == 1 ? std::string() : std::string("Paris, Ile-de-France, FR");
+  };
+  ServerMonitor monitor(std::move(options));
+  monitor.WantLocation(ServerMonitor::Wanter::kOverlay, true);
+  std::int64_t now = 10 * kSecond;
+  monitor.NoteJoin("128.116.1.2", 50000);
+  monitor.Tick(now);
+  for (int i = 0; i < 200 && attempts.load() == 0; ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    monitor.Tick(now += 1000);
+  }
+  ASSERT_EQ(attempts.load(), 1);
+  // Let the failed future finish and be consumed; no location yet.
+  for (int i = 0; i < 200 && !monitor.Snapshot().address.empty() &&
+                  monitor.Snapshot().location.empty();
+       ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    now += 1000;
+    monitor.Tick(now);
+  }
+  EXPECT_EQ(monitor.Snapshot().location, "");
+
+  // It does not hammer ipinfo on every tick while waiting to retry.
+  for (int i = 0; i < 10; ++i) monitor.Tick(now += kSecond);
+  EXPECT_EQ(attempts.load(), 1);
+
+  now += 31 * kSecond;
+  monitor.Tick(now);
+  for (int i = 0; i < 200 && monitor.Snapshot().location.empty(); ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    monitor.Tick(now += 1000);
+  }
+  EXPECT_EQ(attempts.load(), 2);
+  EXPECT_EQ(monitor.Snapshot().location, "Paris, Ile-de-France, FR");
+}
+
 }  // namespace
 }  // namespace mocktail::runtime

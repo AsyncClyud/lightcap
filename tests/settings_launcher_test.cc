@@ -124,6 +124,44 @@ TEST_F(SettingsLauncherTest, ExecReplacesTheProcessWithTheProgram) {
   }
 }
 
+TEST_F(SettingsLauncherTest, ExecKeepsTheCookieSourceButStripsOtherSecrets) {
+  const std::filesystem::path helper = WriteHelper(directory_ / "settings");
+  const std::filesystem::path probe = directory_ / "probe";
+  std::ofstream(helper)
+      << "#!/bin/sh\n"
+      << "{\n"
+      << "printf '%s\\n' \"${MOCKTAIL_ROBLOX_COOKIES-unset}\"\n"
+      << "printf '%s\\n' \"${MOCKTAIL_HTTP_PROXY_PASSWORD-unset}\"\n"
+      << "printf '%s\\n' \"${MOCKTAIL_CLIENT_SETTINGS_OVERRIDES_JSON-unset}\"\n"
+      << "printf '%s\\n' \"${LIGHTCAP_HELPER_KEEP-unset}\"\n"
+      << "} > '" << probe.string() << "'\n";
+  chmod(helper.c_str(), 0755);
+  const MapEnvironment environment(
+      {{"MOCKTAIL_SETTINGS_HELPER", helper.string()}});
+  setenv("MOCKTAIL_ROBLOX_COOKIES", "secret-cookie", 1);
+  setenv("MOCKTAIL_HTTP_PROXY_PASSWORD", "secret-password", 1);
+  setenv("MOCKTAIL_CLIENT_SETTINGS_OVERRIDES_JSON", "{}", 1);
+  setenv("LIGHTCAP_HELPER_KEEP", "visible", 1);
+  const pid_t child = fork();
+  ASSERT_GE(child, 0);
+  if (child == 0) {
+    std::string error;
+    ExecSettingsWindow(environment, false, {}, &error);
+    _exit(97);
+  }
+  int status = 0;
+  ASSERT_EQ(waitpid(child, &status, 0), child);
+  unsetenv("MOCKTAIL_ROBLOX_COOKIES");
+  unsetenv("MOCKTAIL_HTTP_PROXY_PASSWORD");
+  unsetenv("MOCKTAIL_CLIENT_SETTINGS_OVERRIDES_JSON");
+  unsetenv("LIGHTCAP_HELPER_KEEP");
+  ASSERT_TRUE(WIFEXITED(status));
+  EXPECT_EQ(WEXITSTATUS(status), 0);
+  std::ostringstream contents;
+  contents << std::ifstream(probe).rdbuf();
+  EXPECT_EQ(contents.str(), "secret-cookie\nunset\nunset\nvisible\n");
+}
+
 TEST_F(SettingsLauncherTest, ExecReportsAProgramThatIsNotInstalled) {
   const MapEnvironment environment(
       {{"MOCKTAIL_SETTINGS_HELPER", (directory_ / "missing").string()}});
